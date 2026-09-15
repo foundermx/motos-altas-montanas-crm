@@ -1,1 +1,186 @@
 @AGENTS.md
+
+# Motos de las Altas Montañas CRM — guía del proyecto
+
+CRM comercial **multi-tenant** (Next.js 16 App Router). Motos de las Altas Montañas es el *primer tenant*,
+no una condición del código. El core debe poder convertirse en el SaaS de Founder sin reconstruir tenancy,
+usuarios, memberships, roles, autorización, schema ni features principales.
+
+## Stack (pineado en package.json)
+
+Next 16.3 (App Router, Turbopack, `src/`), React 19, TypeScript strict (`noUncheckedIndexedAccess`),
+Tailwind v4 + shadcn/ui (base Radix, preset Nova) · Better Auth 1.7 (identidad) · Drizzle 0.45 + `postgres`
+· Zod 4 · react-hook-form · date-fns · recharts (vía `components/ui/chart`) · @dnd-kit · Vitest.
+PostgreSQL local con Docker (`pnpm db:up`, puerto 5433); Supabase Postgres en staging/producción; Vercel.
+
+**Next 16 difiere de tu entrenamiento**: `proxy.ts` (no middleware), `params`/`searchParams`/`cookies()`/
+`headers()` son **async**, `PageProps<'/ruta'>`/`LayoutProps` son helpers globales, `next lint` no existe
+(usamos `eslint .`), `revalidateTag` exige 2º arg. Docs locales: `node_modules/next/dist/docs/`.
+shadcn v4: `Field`/`FieldLabel`/`FieldError` reemplazan al viejo `Form`; `cn` viene de `@/lib/utils`.
+
+## Comandos
+
+```bash
+pnpm dev                 # http://localhost:3000
+pnpm typecheck           # next typegen + tsc (obligatorio antes de dar algo por terminado)
+pnpm lint                # eslint (react-hooks v7: no setState síncrono dentro de useEffect)
+pnpm test                # vitest (src/**/*.test.ts)
+pnpm format              # prettier
+pnpm db:up | db:down     # Postgres local (docker compose)
+pnpm db:generate         # nueva migración desde el schema (drizzle-kit)
+pnpm db:migrate          # aplica migraciones
+pnpm db:seed | db:reset  # datos demo (solo dev) / truncar todo
+pnpm tenant:create --name "X" --slug x --admin-email a@x.com --admin-name "A" --password "S3cret!!"
+```
+
+Usuarios seed (password `Password123!`): `admin@demo.local` (admin), `gerente@demo.local` (general_manager),
+`gerente.centro@demo.local` / `gerente.norte@demo.local` (branch_manager), `vendedor1..4@demo.local` (seller).
+
+## Estructura
+
+```
+src/
+  app/                 rutas (URLs en inglés, UI en español)
+    (auth)/login       (dashboard)/{prospects,pipeline,follow-ups,products,branches,users,catalogs,activity,settings}
+    api/auth/[...all]  proxy.ts (checks optimistas por cookie + bloqueo de sign-up público)
+  features/<feature>/  feature-first: actions/ queries/ schemas/ components/ services/ (solo lo necesario)
+  db/schema/*          Drizzle = source of truth (casing snake_case). relations.ts. seed/ (dev)
+  lib/
+    auth/              Better Auth (auth.ts, get-session.ts, set-user-password.ts, auth-client.ts)
+    tenant/            requireTenantContext() → TenantContext (tenantId, role, branchId, userId …)
+    permissions/       roles.ts, permissions.ts (matriz rol→permisos), can.ts, scope.ts
+    actions/           runAction() + ActionResult<T>
+    audit/             recordActivity() + diffChanges()
+    errors/            AppError (VALIDATION | UNAUTHENTICATED | FORBIDDEN | NOT_FOUND | CONFLICT | BUSINESS_RULE | INTERNAL)
+    validation/        primitivas Zod compartidas (uuidSchema, optionalTrimmed, paginationSchema, dateRangeSchema…)
+    utils/             format.ts (fechas/moneda/initials), search-params.ts, date-range.ts
+    integrations/      whatsapp/ (interfaz de proveedor; sin proveedor real en Fase 1)
+  components/ui        shadcn (no editar a mano salvo necesidad)
+  components/shared    PageHeader, EmptyState, StatusBadge, ConfirmDialog, DataTableShell, PaginationControls,
+                       SearchInput, FormError, SubmitButton, UserAvatar
+  components/layout    AppSidebar, AppHeader, nav-config.ts (permiso por item)
+drizzle/migrations     versionadas en git. NUNCA cambiar la DB a mano.
+```
+
+Archivos y carpetas en **kebab-case**. Variables/funciones camelCase, tipos/componentes PascalCase.
+
+## Modelo de dominio
+
+`users/sessions/accounts/verifications` (Better Auth, ids text) → `memberships` (`tenant_id`, `user_id`,
+`role`, `branch_id`, `is_active`; unique tenant+user) → `tenants`. Negocio (todas con `tenant_id`):
+`branches`, `products`, `pipeline_stages` (nombre/color/orden editables + `category` semántica fija:
+new|contacted|interested|follow_up|not_interested|converted — las métricas usan la categoría, nunca el nombre),
+`catalog_items` (`type`: contact_method|interaction_type|interaction_outcome|lead_source), `prospects`
+(soft delete `deleted_at`), `prospect_products`, `interactions`, `follow_ups` (pending|completed|cancelled),
+`activity_logs`.
+
+Roles (`memberships.role`): `admin` (Director/Admin), `general_manager`, `branch_manager`, `seller`.
+Etiquetas en `ROLE_LABELS`. Nunca comparar `role === "admin"` fuera de `lib/permissions`.
+
+**Integridad cross-tenant a nivel DB**: las tablas referenciadas exponen `unique(tenant_id, id)` y las
+referencias usan FKs compuestas `(tenant_id, x_id)`; los asignados usan `(tenant_id, user_id) →
+memberships`. Las FKs compuestas son `ON DELETE RESTRICT` a propósito (un `SET NULL` compuesto anularía
+`tenant_id`): sucursales, etapas, catálogos, productos y memberships se **desactivan**, no se borran.
+Al crear una tabla nueva: ¿es tenant-owned? → `tenant_id` + FK compuesta + índices `(tenant_id, …)`.
+
+## Patrón obligatorio para cualquier operación
+
+```
+UI (client) → Server Action → runAction: sesión → TenantContext → permiso → Zod → handler → ActionResult
+                                          handler: scope/row check → db.transaction → recordActivity
+Página (RSC) → query en features/<f>/queries → scopeCondition/assertCan → Drizzle → props serializables
+```
+
+### Action (`features/<f>/actions/<verb>-<entity>.ts`)
+
+```ts
+"use server";
+export async function updateBranch(input: unknown) {
+  return runAction(
+    {
+      schema: updateBranchSchema,          // features/<f>/schemas/*, Zod 4
+      permission: "branches:update",       // gate grueso (lib/permissions/permissions.ts)
+      handler: async ({ input, ctx }) => {
+        const before = await getBranchOrThrow(ctx, input.id);      // SIEMPRE filtra por ctx.tenantId
+        if (!canAccessBranch(ctx, before.id)) throw AppError.notFound("Sucursal"); // fuera de scope ⇒ NOT_FOUND
+        await db.transaction(async (tx) => {
+          await tx.update(branches).set(fields).where(and(eq(branches.id, input.id), eq(branches.tenantId, ctx.tenantId)));
+          await recordActivity(tx, { tenantId: ctx.tenantId, actorUserId: ctx.userId, action: "branch.updated",
+            entityType: "branch", entityId: input.id, entityLabel: fields.name, branchId: input.id,
+            changes: diffChanges(before, fields, AUDITED_FIELDS) });
+        });
+        revalidatePath("/branches");
+        return { id: input.id };
+      },
+    },
+    input,
+  );
+}
+```
+
+- `input: unknown` siempre; la validación real es la del servidor. `tenantId`/`userId` **nunca** vienen del cliente.
+- Errores esperados: `throw AppError.xxx()`; `runAction` los convierte en `{ status: "error", error }`. No hagas try/catch para eso.
+- Toda mutación importante registra `recordActivity` dentro de la misma transacción. Nuevas acciones → añadir al union `ActivityAction` en `lib/audit/record-activity.ts`.
+- Añade `permission` nuevo en `permissions.ts` + matriz `ROLE_PERMISSIONS` + test en `__tests__/can.test.ts` si hace falta.
+
+### Query (`features/<f>/queries/*.ts`, con `import "server-only"`)
+
+```ts
+const where = and(
+  scopeCondition(ctx, { tenantId: prospects.tenantId, branchId: prospects.branchId,
+                        assignedUserId: prospects.assignedUserId, deletedAt: prospects.deletedAt }),
+  filters.branchId ? eq(prospects.branchId, resolveBranchFilter(ctx, filters.branchId)!) : undefined,
+);
+```
+
+- `scopeCondition` es la ÚNICA fuente del scope tenant/sucursal/vendedor: úsala en listados, búsqueda,
+  pipeline, seguimientos, dashboard y métricas. Los filtros solo *reducen*; `resolveBranchFilter` impide ampliar.
+- Detalle por id: cargar con `eq(tenantId, ctx.tenantId)` y luego `assertCanAccessRecord(ctx, row, "Prospecto")`.
+- Paginar en servidor (`paginationSchema`), seleccionar solo columnas necesarias, evitar N+1 (joins/subqueries).
+- Opciones para selects (`getBranchOptions`, vendedores asignables…) también respetan el scope.
+
+### Página (`src/app/(dashboard)/<ruta>/page.tsx`, Server Component)
+
+```tsx
+export default async function ProspectsPage(props: PageProps<"/prospects">) {
+  const ctx = await requireTenantContextOrRedirect();
+  if (!can(ctx, "prospects:view")) forbidden();
+  const sp = await props.searchParams;                 // filtros desde la URL (server-side)
+  const data = await listProspects(ctx, parseFilters(sp));
+  return (<><AppHeader /><div className="flex flex-1 flex-col gap-4 p-4 md:p-6"><PageHeader … />…</div></>);
+}
+```
+
+Pasa a los client components solo datos serializables y flags `canX` derivados de `can(ctx, …)`
+(la UI oculta, el servidor autoriza). Tras una acción: `router.refresh()` en cliente y/o `revalidatePath` en la action.
+
+### Formulario (client) — copiar `features/branches/components/branch-form-sheet.tsx`
+
+react-hook-form + `zodResolver(formSchema)` (schema de formulario = strings) → action → `applyFieldErrors(form.setError, error)`
++ `FormError` para el mensaje general + `toast` (sonner). Sheets/Dialogs montan el formulario solo cuando
+`open` (sin `useEffect` para resetear). Componentes `Field*` de shadcn; `SubmitButton` con `pending`.
+
+## Reglas no negociables
+
+1. **Tenant isolation**: ninguna query/mutación sin `tenant_id = ctx.tenantId`. Un id de otro tenant ⇒ `NOT_FOUND`.
+2. **Autorización en servidor**: `{can && <Button/>}` es solo UX. Vendedor solo ve/edita sus prospectos;
+   gerente de sucursal solo su sucursal; los filtros no amplían permisos.
+3. **Validar con Zod en servidor** todo input de actions/filtros/searchParams.
+4. **Auditar** creación/edición/desactivación/cambios de estado, responsable o sucursal con `recordActivity`.
+5. **No hardcodear** nada del cliente: nombres, ids, sucursales, estados. Todo por datos/catálogos/config del tenant.
+   Nunca `if (tenant.slug === "...")`.
+6. **Drizzle = schema**: cambios estructurales ⇒ editar `src/db/schema/*` + `pnpm db:generate` + commit de la migración.
+7. **No añadir dependencias** sin justificación; el stack actual resuelve casi todo.
+8. **Consistencia**: un solo patrón para actions, queries, errores, tablas, formularios, nombres.
+9. **Sin overengineering**: preparado para SaaS (tenancy/memberships/permissions) sin construir billing, planes, etc.
+10. Antes de dar por terminada una feature: `pnpm typecheck && pnpm lint && pnpm test` en verde y el
+    checklist: ¿otro tenant? ¿otro vendedor? ¿otra sucursal? ¿cambiar un id a mano? — si alguna respuesta es "sí", está incompleta.
+
+## Decisiones registradas (ver docs/adr/)
+
+- Better Auth = identidad; roles/tenant en `memberships` (no plugin organization/admin).
+- Supabase = infraestructura Postgres portable (`prepare: false` por el pooler); sin Supabase Auth ni dashboard como fuente del schema.
+- RLS opcional como defensa extra; la aplicación aplica el aislamiento explícitamente.
+- `cacheComponents` desactivado (todo es por usuario/tenant); `experimental.authInterrupts` activo para `forbidden()`.
+- Etapas de pipeline = catálogo editable con `category` semántica para métricas estables.
+- WhatsApp: solo interfaz de proveedor + deep link manual `wa.me` hasta tener proveedor/credenciales/plantillas.
