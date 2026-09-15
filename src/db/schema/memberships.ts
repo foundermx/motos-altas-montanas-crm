@@ -1,0 +1,59 @@
+import {
+  boolean,
+  foreignKey,
+  index,
+  pgEnum,
+  pgTable,
+  text,
+  unique,
+  uuid,
+} from "drizzle-orm/pg-core";
+
+import { timestamps } from "./_helpers";
+import { users } from "./auth";
+import { branches } from "./branches";
+import { tenants } from "./tenants";
+
+/**
+ * Roles are a property of the user↔tenant relationship, never of the global user.
+ * Labels (Director/Admin, Gerente General, Gerente de Sucursal, Vendedor) live in
+ * `src/lib/permissions/roles.ts`.
+ */
+export const membershipRoleEnum = pgEnum("membership_role", [
+  "admin",
+  "general_manager",
+  "branch_manager",
+  "seller",
+]);
+
+export const memberships = pgTable(
+  "memberships",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tenantId: uuid()
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    userId: text()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    role: membershipRoleEnum().notNull(),
+    /** Required for branch-scoped roles (branch_manager, seller); optional for tenant-wide roles. */
+    branchId: uuid(),
+    isActive: boolean().notNull().default(true),
+    ...timestamps,
+  },
+  (t) => [
+    unique("memberships_tenant_id_user_id_unique").on(t.tenantId, t.userId),
+    foreignKey({
+      columns: [t.tenantId, t.branchId],
+      foreignColumns: [branches.tenantId, branches.id],
+      name: "memberships_tenant_branch_fk",
+    }).onDelete("restrict"),
+    index("memberships_user_id_idx").on(t.userId),
+    index("memberships_tenant_id_branch_id_idx").on(t.tenantId, t.branchId),
+    index("memberships_tenant_id_role_idx").on(t.tenantId, t.role),
+  ],
+);
+
+export type Membership = typeof memberships.$inferSelect;
+export type MembershipRole = (typeof membershipRoleEnum.enumValues)[number];

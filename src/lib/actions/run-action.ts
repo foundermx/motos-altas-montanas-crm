@@ -1,0 +1,96 @@
+import "server-only";
+
+import { unstable_rethrow } from "next/navigation";
+import { z } from "zod";
+
+import { AppError, isAppError } from "@/lib/errors/app-error";
+import { assertCan } from "@/lib/permissions/can";
+import type { Permission } from "@/lib/permissions/permissions";
+import { requireTenantContext } from "@/lib/tenant/get-tenant-context";
+import type { TenantContext } from "@/lib/tenant/types";
+
+import { fail, ok, type ActionResult } from "./action-result";
+
+type PgError = { code?: string; constraint_name?: string; constraint?: string };
+
+export type ActionHandlerArgs<TInput> = { input: TInput; ctx: TenantContext };
+
+export type ActionConfig<TSchema extends z.ZodType, TOutput> = {
+  /** Zod schema for the raw client input. Validation always runs server-side. */
+  schema: TSchema;
+  /** Coarse permission gate, checked before the handler. Fine-grained scope lives in the handler. */
+  permission?: Permission;
+  handler: (args: ActionHandlerArgs<z.output<TSchema>>) => Promise<TOutput>;
+};
+
+/**
+ * Standard pipeline for every Server Action:
+ *   session → tenant context → permission → Zod validation → handler → ActionResult
+ *
+ * Usage inside a `"use server"` file:
+ *   export async function createBranch(input: unknown) {
+ *     return runAction({ schema: createBranchSchema, permission: "branches:create", handler }, input);
+ *   }
+ */
+export async function runAction<TSchema extends z.ZodType, TOutput>(
+  config: ActionConfig<TSchema, TOutput>,
+  rawInput: unknown,
+): Promise<ActionResult<TOutput>> {
+  try {
+    const ctx = await requireTenantContext();
+    if (config.permission) assertCan(ctx, config.permission);
+
+    const parsed = config.schema.safeParse(rawInput);
+    if (!parsed.success) {
+      const flat = z.flattenError(parsed.error) as {
+        formErrors: string[];
+        fieldErrors: Record<string, string[] | undefined>;
+      };
+      const fieldErrors: Record<string, string[]> = {};
+      for (const [key, msgs] of Object.entries(flat.fieldErrors)) {
+        if (msgs && msgs.length) fieldErrors[key] = msgs;
+      }
+      return fail({
+        code: "VALIDATION",
+        message: flat.formErrors[0] ?? "Revisa los campos marcados",
+        fieldErrors,
+      });
+    }
+
+    const data = await config.handler({ input: parsed.data as z.output<TSchema>, ctx });
+    return ok(data);
+  } catch (error) {
+    return handleActionError(error);
+  }
+}
+
+/** Maps any thrown error to an ActionResult without leaking internals. */
+export function handleActionError<T = never>(error: unknown): ActionResult<T> {
+  // Let Next.js control-flow errors (redirect/notFound) propagate.
+  unstable_rethrow(error);
+
+  if (isAppError(error)) {
+    return fail({ code: error.code, message: error.message, fieldErrors: error.fieldErrors });
+  }
+
+  const pg = error as PgError;
+  if (pg && typeof pg === "object" && typeof pg.code === "string") {
+    if (pg.code === "23505") {
+      return fail({ code: "CONFLICT", message: "Ya existe un registro con esos datos" });
+    }
+    if (pg.code === "23503") {
+      return fail({
+        code: "BUSINESS_RULE",
+        message: "La operación hace referencia a un registro inválido o en uso",
+      });
+    }
+  }
+
+  const errorId = crypto.randomUUID();
+  console.error(`[action-error ${errorId}]`, error);
+  const internal = AppError.internal();
+  return fail({
+    code: internal.code,
+    message: `${internal.message} (ref: ${errorId.slice(0, 8)})`,
+  });
+}

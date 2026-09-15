@@ -1,0 +1,78 @@
+import type { Role } from "./roles";
+
+/**
+ * Coarse-grained permissions. Fine-grained scope (branch / assignment) is resolved by
+ * `scope.ts`; a permission says *whether* a role can perform an action at all.
+ */
+export const PERMISSIONS = [
+  "tenant:settings",
+  "branches:view",
+  "branches:create",
+  "branches:update",
+  "users:view",
+  "users:manage",
+  "users:manage_branch_sellers",
+  "products:view",
+  "products:manage",
+  "catalogs:manage",
+  "prospects:view",
+  "prospects:create",
+  "prospects:update",
+  "prospects:delete",
+  "prospects:assign",
+  "prospects:transfer_branch",
+  "interactions:create",
+  "follow_ups:manage",
+  "dashboard:view",
+  "dashboard:compare_branches",
+  "activity_log:view",
+] as const;
+
+export type Permission = (typeof PERMISSIONS)[number];
+
+const ALL: readonly Permission[] = PERMISSIONS;
+
+export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
+  admin: ALL,
+  general_manager: [
+    "branches:view",
+    "branches:update",
+    "users:view",
+    "products:view",
+    "prospects:view",
+    "prospects:create",
+    "prospects:update",
+    "prospects:delete",
+    "prospects:assign",
+    "prospects:transfer_branch",
+    "interactions:create",
+    "follow_ups:manage",
+    "dashboard:view",
+    "dashboard:compare_branches",
+    "activity_log:view",
+  ],
+  branch_manager: [
+    "branches:view",
+    "users:view",
+    "users:manage_branch_sellers",
+    "products:view",
+    "prospects:view",
+    "prospects:create",
+    "prospects:update",
+    "prospects:delete",
+    "prospects:assign",
+    "interactions:create",
+    "follow_ups:manage",
+    "dashboard:view",
+    "activity_log:view",
+  ],
+  seller: [
+    "products:view",
+    "prospects:view",
+    "prospects:create",
+    "prospects:update",
+    "interactions:create",
+    "follow_ups:manage",
+    "dashboard:view",
+  ],
+};

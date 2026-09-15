@@ -1,0 +1,68 @@
+import { format, formatDistanceToNowStrict, isToday, isYesterday } from "date-fns";
+import { es } from "date-fns/locale";
+
+const DEFAULT_LOCALE = "es-MX";
+
+export function formatCurrency(
+  value: number | string | null | undefined,
+  currency = "MXN",
+): string {
+  if (value === null || value === undefined || value === "") return "—";
+  const n = typeof value === "string" ? Number(value) : value;
+  if (Number.isNaN(n)) return "—";
+  return new Intl.NumberFormat(DEFAULT_LOCALE, {
+    style: "currency",
+    currency,
+    maximumFractionDigits: 0,
+  }).format(n);
+}
+
+export function formatNumber(value: number | null | undefined): string {
+  if (value === null || value === undefined) return "—";
+  return new Intl.NumberFormat(DEFAULT_LOCALE).format(value);
+}
+
+export function formatPercent(value: number | null | undefined, digits = 1): string {
+  if (value === null || value === undefined || Number.isNaN(value)) return "—";
+  return `${value.toFixed(digits)}%`;
+}
+
+export function formatDate(date: Date | string | null | undefined): string {
+  if (!date) return "—";
+  const d = typeof date === "string" ? new Date(date) : date;
+  return format(d, "d MMM yyyy", { locale: es });
+}
+
+export function formatDateTime(date: Date | string | null | undefined): string {
+  if (!date) return "—";
+  const d = typeof date === "string" ? new Date(date) : date;
+  return format(d, "d MMM yyyy, HH:mm", { locale: es });
+}
+
+export function formatTime(date: Date | string | null | undefined): string {
+  if (!date) return "—";
+  const d = typeof date === "string" ? new Date(date) : date;
+  return format(d, "HH:mm", { locale: es });
+}
+
+/** "hoy 14:30" / "ayer" / "hace 3 días" style label for timelines. */
+export function formatRelative(date: Date | string | null | undefined): string {
+  if (!date) return "—";
+  const d = typeof date === "string" ? new Date(date) : date;
+  if (isToday(d)) return `hoy ${format(d, "HH:mm")}`;
+  if (isYesterday(d)) return `ayer ${format(d, "HH:mm")}`;
+  return formatDistanceToNowStrict(d, { addSuffix: true, locale: es });
+}
+
+export function fullName(first: string, last?: string | null): string {
+  return [first, last].filter(Boolean).join(" ").trim();
+}
+
+export function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() ?? "")
+    .join("");
+}
