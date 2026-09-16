@@ -18,8 +18,21 @@ const serverEnvSchema = z.object({
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
 
+/**
+ * The Vercel ↔ Supabase Marketplace integration injects `POSTGRES_URL` (pooled) and
+ * `POSTGRES_URL_NON_POOLING` (direct). Our explicit names win when present; the fallback keeps
+ * the app portable to any provider without renaming variables in the dashboard.
+ */
+function withProviderFallbacks(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  return {
+    ...env,
+    DATABASE_URL: env.DATABASE_URL || env.POSTGRES_URL,
+    DATABASE_URL_MIGRATIONS: env.DATABASE_URL_MIGRATIONS || env.POSTGRES_URL_NON_POOLING,
+  };
+}
+
 function loadEnv(): ServerEnv {
-  const parsed = serverEnvSchema.safeParse(process.env);
+  const parsed = serverEnvSchema.safeParse(withProviderFallbacks(process.env));
   if (!parsed.success) {
     const issues = parsed.error.issues.map((i) => `  - ${i.path.join(".")}: ${i.message}`);
     throw new Error(`Invalid environment variables:\n${issues.join("\n")}`);
