@@ -23,7 +23,12 @@ export function SidebarNavItem({
 
   return (
     <SidebarMenuItem>
-      <SidebarMenuButton asChild isActive={active} tooltip={title}>
+      <SidebarMenuButton
+        asChild
+        isActive={active}
+        tooltip={title}
+        className="data-[active=true]:text-sidebar-primary data-[active=true]:[&>svg]:text-sidebar-primary"
+      >
         <Link href={href}>
           <Icon />
           <span>{title}</span>

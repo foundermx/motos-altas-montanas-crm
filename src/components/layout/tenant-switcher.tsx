@@ -1,10 +1,11 @@
 "use client";
 
-import { Building, ChevronsUpDown } from "lucide-react";
+import { ChevronsUpDown } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { toast } from "sonner";
 
+import { BrandLogo } from "@/components/shared/brand-logo";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -40,9 +41,7 @@ export function TenantSwitcher({ tenant, memberships }: Props) {
 
   const trigger = (
     <SidebarMenuButton size="lg" className="data-[state=open]:bg-sidebar-accent" disabled={pending}>
-      <div className="bg-primary text-primary-foreground flex aspect-square size-8 items-center justify-center rounded-lg">
-        <Building className="size-4" />
-      </div>
+      <BrandLogo size={32} />
       <div className="grid flex-1 text-left text-sm leading-tight">
         <span className="truncate font-medium">{tenant.name}</span>
         <span className="text-muted-foreground truncate text-xs">CRM</span>

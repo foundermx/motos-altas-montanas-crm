@@ -25,7 +25,7 @@ pnpm dev                 # http://localhost:3000
 pnpm typecheck           # next typegen + tsc (obligatorio antes de dar algo por terminado)
 pnpm lint                # eslint (react-hooks v7: no setState síncrono dentro de useEffect)
 pnpm test                # vitest (src/**/*.test.ts) — lógica pura: permisos, scope, reglas, schemas
-pnpm test:e2e            # playwright (e2e/*.spec.ts) contra el dev server + seed: flujos por rol y aislamiento
+pnpm test:e2e            # playwright (e2e/*.spec.ts) contra el dev server + seed; deja datos "E2E…"/"e2e-…" (limpia con db:reset + db:seed)
 pnpm format              # prettier
 pnpm db:up | db:down     # Postgres local (docker compose)
 pnpm db:generate         # nueva migración desde el schema (drizzle-kit)
@@ -197,6 +197,15 @@ react-hook-form + `zodResolver(formSchema)` (schema de formulario = strings) →
 con`eq/gte/lte(columna, date)` Drizzle sí lo hace.
 12. Componentes puros: nada de `Date.now()`/`new Date()` dentro del render (regla `react-hooks/purity`); calcula
     en la query (`now()` de Postgres) o en el servidor y pásalo como prop.
+
+## Branding y tema
+
+Paleta derivada del emblema del primer tenant (naranja `#FE7E01`, negro, blanco) en `src/app/globals.css`
+(tokens `:root` / `.dark`; botones primarios naranja con texto oscuro por contraste AA; sidebar oscuro).
+El logo y el nombre de la app en pantallas pre-auth vienen de `NEXT_PUBLIC_APP_NAME` / `NEXT_PUBLIC_BRAND_LOGO`
+(`src/lib/branding.ts`); dentro de la app el nombre siempre es `ctx.tenant.name`. Favicon: `src/app/icon.png`.
+Tema claro/oscuro/sistema con `next-themes` (`components/layout/theme-provider.tsx`, toggle en el menú de usuario).
+Branding por tenant (colores/logo en `tenants.settings`) queda como evolución SaaS; no hay condiciones por cliente en el core.
 
 ## Estado de la Fase 1
 
