@@ -1,0 +1,80 @@
+import type { Metadata } from "next";
+import { forbidden } from "next/navigation";
+
+import { AppHeader } from "@/components/layout/app-header";
+import { PageHeader } from "@/components/shared/page-header";
+import { getBranchOptions } from "@/features/branches/queries/get-branches";
+import { UserFiltersBar } from "@/features/users/components/user-filters";
+import { UserTable, type UserRow } from "@/features/users/components/user-table";
+import { listUsers } from "@/features/users/queries/list-users";
+import { userFiltersSchema } from "@/features/users/schemas/user-schema";
+import {
+  assignableRoles,
+  canManageMembership,
+  canManageUsers,
+} from "@/features/users/services/membership-rules";
+import { can } from "@/lib/permissions/can";
+import { ROLES } from "@/lib/permissions/roles";
+import { requireTenantContextOrRedirect } from "@/lib/tenant/get-tenant-context";
+import { getParam } from "@/lib/utils/search-params";
+
+export const metadata: Metadata = { title: "Usuarios" };
+
+export default async function UsersPage(props: PageProps<"/users">) {
+  const ctx = await requireTenantContextOrRedirect();
+  if (!can(ctx, "users:view")) forbidden();
+
+  const sp = await props.searchParams;
+  const parsed = userFiltersSchema.safeParse({
+    q: getParam(sp, "q"),
+    role: getParam(sp, "role"),
+    branchId: getParam(sp, "branchId"),
+    status: getParam(sp, "status"),
+    page: getParam(sp, "page"),
+  });
+  const filters = parsed.success ? parsed.data : userFiltersSchema.parse({});
+
+  const [result, branches] = await Promise.all([listUsers(ctx, filters), getBranchOptions(ctx)]);
+
+  // UI capabilities derived with the same pure rules the actions enforce server-side.
+  const rows: UserRow[] = result.items.map((m) => {
+    const target = { userId: m.userId, role: m.role, branchId: m.branchId };
+    const manageable = canManageMembership(ctx, target);
+    return {
+      ...m,
+      isSelf: m.userId === ctx.userId,
+      canEdit: manageable,
+      canToggle: manageable,
+      canResetPassword: manageable,
+    };
+  });
+
+  const hasFilters =
+    Boolean(filters.q) ||
+    Boolean(filters.role) ||
+    Boolean(filters.branchId) ||
+    filters.status !== "active";
+
+  return (
+    <>
+      <AppHeader />
+      <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">
+        <PageHeader
+          title="Usuarios"
+          description="Miembros de la organización, sus roles y sucursales."
+        />
+        <UserFiltersBar filters={filters} branches={branches} />
+        <UserTable
+          rows={rows}
+          total={result.total}
+          page={result.page}
+          pageSize={result.pageSize}
+          hasFilters={hasFilters}
+          canCreate={canManageUsers(ctx)}
+          assignableRoles={assignableRoles(ctx, ROLES)}
+          branches={branches}
+        />
+      </div>
+    </>
+  );
+}

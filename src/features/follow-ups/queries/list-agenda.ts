@@ -1,0 +1,142 @@
+import "server-only";
+
+import { and, asc, eq, gte, isNull, lte, or, type SQL } from "drizzle-orm";
+
+import { db } from "@/db/client";
+import { users } from "@/db/schema/auth";
+import { catalogItems } from "@/db/schema/catalogs";
+import { followUps, type FollowUpStatus } from "@/db/schema/follow-ups";
+import { prospects } from "@/db/schema/prospects";
+import { getUserOptions, type UserOption } from "@/features/users/queries/get-assignable-users";
+import { getDataScope, scopeCondition } from "@/lib/permissions/scope";
+import type { TenantContext } from "@/lib/tenant/types";
+import { fullName } from "@/lib/utils/format";
+
+import type { AgendaFilters } from "../schemas/follow-up-schema";
+import { bucketCounts, bucketFollowUps, type AgendaBucket } from "../services/bucket-follow-ups";
+
+export type AgendaItem = {
+  id: string;
+  title: string;
+  status: FollowUpStatus;
+  dueAt: Date;
+  completedAt: Date | null;
+  notes: string | null;
+  typeLabel: string | null;
+  assignedUserId: string;
+  assignedUserName: string;
+  assignedUserImage: string | null;
+  createdByUserId: string | null;
+  prospectId: string;
+  prospectName: string;
+  prospectPhone: string | null;
+  branchId: string;
+};
+
+export type AgendaResult = {
+  items: AgendaItem[];
+  /** Effective filters after scope narrowing (what the UI should display as selected). */
+  effective: { assignedUserId: string | null; status: AgendaFilters["status"] };
+  /** Members selectable in the "responsable" filter (empty for sellers). */
+  userOptions: UserOption[];
+  /** Pending counts in scope (ignores the status/date filters, honors the assignee filter). */
+  summary: Record<AgendaBucket, number>;
+};
+
+/**
+ * Scope of the agenda = the prospect's scope (`scopeCondition`) OR "assigned to me".
+ * The second branch keeps a seller's own tasks visible even if the prospect was reassigned;
+ * for wider scopes it is a no-op. Everything is pinned to `ctx.tenantId`.
+ */
+function agendaScope(ctx: TenantContext): SQL {
+  const prospectScope = scopeCondition(ctx, {
+    tenantId: prospects.tenantId,
+    branchId: prospects.branchId,
+    assignedUserId: prospects.assignedUserId,
+    deletedAt: prospects.deletedAt,
+  });
+  const mine = and(
+    eq(followUps.tenantId, ctx.tenantId),
+    eq(followUps.assignedUserId, ctx.userId),
+    isNull(prospects.deletedAt),
+  );
+  return and(eq(followUps.tenantId, ctx.tenantId), or(prospectScope, mine))!;
+}
+
+/** Narrows the requested assignee filter: sellers are pinned to themselves, others to their options. */
+function resolveAssigneeFilter(
+  ctx: TenantContext,
+  requested: string | undefined,
+  options: UserOption[],
+): string | null {
+  if (getDataScope(ctx).kind === "own") return ctx.userId;
+  if (!requested) return null;
+  return options.some((u) => u.id === requested) ? requested : null;
+}
+
+export async function listAgenda(
+  ctx: TenantContext,
+  filters: AgendaFilters,
+): Promise<AgendaResult> {
+  const userOptions = getDataScope(ctx).kind === "own" ? [] : await getUserOptions(ctx);
+  const assignedUserId = resolveAssigneeFilter(ctx, filters.assignedUserId, userOptions);
+
+  const base: (SQL | undefined)[] = [agendaScope(ctx)];
+  if (assignedUserId) base.push(eq(followUps.assignedUserId, assignedUserId));
+
+  const conditions = [...base];
+  if (filters.status !== "all") conditions.push(eq(followUps.status, filters.status));
+  if (filters.from) conditions.push(gte(followUps.dueAt, filters.from));
+  if (filters.to) conditions.push(lte(followUps.dueAt, filters.to));
+
+  const [rows, pendingRows] = await Promise.all([
+    db
+      .select({
+        id: followUps.id,
+        title: followUps.title,
+        status: followUps.status,
+        dueAt: followUps.dueAt,
+        completedAt: followUps.completedAt,
+        notes: followUps.notes,
+        typeLabel: catalogItems.label,
+        assignedUserId: followUps.assignedUserId,
+        assignedUserName: users.name,
+        assignedUserImage: users.image,
+        createdByUserId: followUps.createdByUserId,
+        prospectId: prospects.id,
+        prospectFirstName: prospects.firstName,
+        prospectLastName: prospects.lastName,
+        prospectPhone: prospects.phone,
+        branchId: prospects.branchId,
+      })
+      .from(followUps)
+      .innerJoin(
+        prospects,
+        and(eq(prospects.id, followUps.prospectId), eq(prospects.tenantId, followUps.tenantId)),
+      )
+      .innerJoin(users, eq(users.id, followUps.assignedUserId))
+      .leftJoin(catalogItems, eq(catalogItems.id, followUps.typeId))
+      .where(and(...conditions))
+      .orderBy(asc(followUps.dueAt), asc(followUps.createdAt)),
+    db
+      .select({ dueAt: followUps.dueAt })
+      .from(followUps)
+      .innerJoin(
+        prospects,
+        and(eq(prospects.id, followUps.prospectId), eq(prospects.tenantId, followUps.tenantId)),
+      )
+      .where(and(...base, eq(followUps.status, "pending"))),
+  ]);
+
+  const items: AgendaItem[] = rows.map(({ prospectFirstName, prospectLastName, ...r }) => ({
+    ...r,
+    prospectName: fullName(prospectFirstName, prospectLastName),
+  }));
+
+  return {
+    items,
+    effective: { assignedUserId, status: filters.status },
+    userOptions,
+    summary: bucketCounts(bucketFollowUps(pendingRows)),
+  };
+}

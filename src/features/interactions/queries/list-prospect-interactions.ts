@@ -1,0 +1,59 @@
+import "server-only";
+
+import { and, desc, eq } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+
+import { db } from "@/db/client";
+import { users } from "@/db/schema/auth";
+import { catalogItems } from "@/db/schema/catalogs";
+import { interactions } from "@/db/schema/interactions";
+import { getProspectOrThrow } from "@/features/prospects/queries/get-prospect-or-throw";
+import type { TenantContext } from "@/lib/tenant/types";
+
+export type InteractionListItem = {
+  id: string;
+  typeId: string;
+  typeLabel: string;
+  outcomeId: string | null;
+  outcomeLabel: string | null;
+  outcomeColor: string | null;
+  userId: string;
+  userName: string;
+  userImage: string | null;
+  occurredAt: Date;
+  notes: string | null;
+};
+
+/**
+ * Interaction history of one prospect, newest first. The prospect is loaded through
+ * `getProspectOrThrow` so tenant + scope are enforced before touching the history.
+ */
+export async function listProspectInteractions(
+  ctx: TenantContext,
+  prospectId: string,
+): Promise<InteractionListItem[]> {
+  const prospect = await getProspectOrThrow(ctx, prospectId);
+  const typeCatalog = alias(catalogItems, "type_catalog");
+  const outcomeCatalog = alias(catalogItems, "outcome_catalog");
+
+  return db
+    .select({
+      id: interactions.id,
+      typeId: interactions.typeId,
+      typeLabel: typeCatalog.label,
+      outcomeId: interactions.outcomeId,
+      outcomeLabel: outcomeCatalog.label,
+      outcomeColor: outcomeCatalog.color,
+      userId: interactions.userId,
+      userName: users.name,
+      userImage: users.image,
+      occurredAt: interactions.occurredAt,
+      notes: interactions.notes,
+    })
+    .from(interactions)
+    .innerJoin(typeCatalog, eq(typeCatalog.id, interactions.typeId))
+    .leftJoin(outcomeCatalog, eq(outcomeCatalog.id, interactions.outcomeId))
+    .innerJoin(users, eq(users.id, interactions.userId))
+    .where(and(eq(interactions.tenantId, ctx.tenantId), eq(interactions.prospectId, prospect.id)))
+    .orderBy(desc(interactions.occurredAt), desc(interactions.createdAt));
+}

@@ -10,7 +10,13 @@ import { getDataScope } from "@/lib/permissions/scope";
 import type { Role } from "@/lib/permissions/roles";
 import type { TenantContext } from "@/lib/tenant/types";
 
-export type UserOption = { id: string; name: string; email: string; role: Role; branchId: string | null };
+export type UserOption = {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  branchId: string | null;
+};
 
 const TENANT_WIDE_ROLES: Role[] = ["admin", "general_manager"];
 
@@ -20,16 +26,24 @@ const TENANT_WIDE_ROLES: Role[] = ["admin", "general_manager"];
  *  - branch scope: active members of the actor's branch
  *  - own scope (seller): only themselves
  */
-export async function getAssignableUsers(ctx: TenantContext, branchId?: string | null): Promise<UserOption[]> {
+export async function getAssignableUsers(
+  ctx: TenantContext,
+  branchId?: string | null,
+): Promise<UserOption[]> {
   const scope = getDataScope(ctx);
-  const conditions: (SQL | undefined)[] = [eq(memberships.tenantId, ctx.tenantId), eq(memberships.isActive, true)];
+  const conditions: (SQL | undefined)[] = [
+    eq(memberships.tenantId, ctx.tenantId),
+    eq(memberships.isActive, true),
+  ];
 
   if (scope.kind === "own") {
     conditions.push(eq(memberships.userId, scope.userId));
   } else if (scope.kind === "branch") {
     conditions.push(eq(memberships.branchId, scope.branchId));
   } else if (branchId) {
-    conditions.push(or(eq(memberships.branchId, branchId), inArray(memberships.role, TENANT_WIDE_ROLES)));
+    conditions.push(
+      or(eq(memberships.branchId, branchId), inArray(memberships.role, TENANT_WIDE_ROLES)),
+    );
   }
 
   return db
@@ -52,11 +66,17 @@ export async function getUserOptions(ctx: TenantContext): Promise<UserOption[]> 
 }
 
 /** Validates that a user is an active member the actor may assign to (throws VALIDATION otherwise). */
-export async function assertAssignable(ctx: TenantContext, userId: string, branchId?: string | null): Promise<UserOption> {
+export async function assertAssignable(
+  ctx: TenantContext,
+  userId: string,
+  branchId?: string | null,
+): Promise<UserOption> {
   const options = await getAssignableUsers(ctx, branchId);
   const found = options.find((u) => u.id === userId);
   if (!found) {
-    throw AppError.validation("Responsable inválido", { assignedUserId: ["No puedes asignar a este usuario"] });
+    throw AppError.validation("Responsable inválido", {
+      assignedUserId: ["No puedes asignar a este usuario"],
+    });
   }
   return found;
 }

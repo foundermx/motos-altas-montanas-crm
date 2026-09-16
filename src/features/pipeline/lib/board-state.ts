@@ -1,0 +1,91 @@
+import type { PipelineStageCategory } from "@/db/schema/catalogs";
+
+/** Pure, serializable board model shared by the query (server) and the Kanban (client). */
+export type PipelineCard = {
+  id: string;
+  fullName: string;
+  phone: string | null;
+  branchName: string;
+  assignedUserId: string | null;
+  assignedUserName: string | null;
+  primaryProductName: string | null;
+  stageChangedAt: Date;
+  daysInStage: number;
+  hasOverdueFollowUp: boolean;
+  nextFollowUpAt: Date | null;
+};
+
+export type PipelineColumn = {
+  id: string;
+  name: string;
+  color: string;
+  category: PipelineStageCategory;
+  sortOrder: number;
+  isDefault: boolean;
+  isActive: boolean;
+  /** True count of prospects in the stage (cards are capped, see `PIPELINE_COLUMN_LIMIT`). */
+  total: number;
+  prospects: PipelineCard[];
+};
+
+/** Max cards loaded per column; the rest is reachable via "Ver todos". */
+export const PIPELINE_COLUMN_LIMIT = 50;
+
+const TERMINAL_CATEGORIES: readonly PipelineStageCategory[] = ["converted", "not_interested"];
+
+/** Stages where a prospect's journey ends (won/lost): rendered muted in the board. */
+export function isTerminalCategory(category: PipelineStageCategory): boolean {
+  return TERMINAL_CATEGORIES.includes(category);
+}
+
+const DAY_MS = 86_400_000;
+
+/** Whole days elapsed since the stage change (never negative; clock skew ⇒ 0). */
+export function computeDaysInStage(stageChangedAt: Date | string, now: Date = new Date()): number {
+  const changed = typeof stageChangedAt === "string" ? new Date(stageChangedAt) : stageChangedAt;
+  const diff = now.getTime() - changed.getTime();
+  if (!Number.isFinite(diff) || diff <= 0) return 0;
+  return Math.floor(diff / DAY_MS);
+}
+
+export function formatDaysInStage(days: number): string {
+  if (days <= 0) return "Hoy en etapa";
+  if (days === 1) return "1 día en etapa";
+  return `${days} días en etapa`;
+}
+
+export type MoveCardResult = { columns: PipelineColumn[]; fromStageId: string };
+
+/**
+ * Optimistic reducer for a stage change: removes the card from its column and inserts it at the
+ * top of the target column, keeping `total` counters in sync. Returns null when nothing changes
+ * (unknown card/stage or same column). Never mutates its input.
+ */
+export function moveCard(
+  columns: PipelineColumn[],
+  prospectId: string,
+  toStageId: string,
+  patch: Partial<PipelineCard> = {},
+): MoveCardResult | null {
+  const from = columns.find((c) => c.prospects.some((p) => p.id === prospectId));
+  const to = columns.find((c) => c.id === toStageId);
+  if (!from || !to || from.id === to.id) return null;
+
+  const card = from.prospects.find((p) => p.id === prospectId)!;
+  const moved: PipelineCard = { ...card, ...patch };
+
+  const next = columns.map((c) => {
+    if (c.id === from.id) {
+      return {
+        ...c,
+        total: Math.max(0, c.total - 1),
+        prospects: c.prospects.filter((p) => p.id !== prospectId),
+      };
+    }
+    if (c.id === to.id) {
+      return { ...c, total: c.total + 1, prospects: [moved, ...c.prospects] };
+    }
+    return c;
+  });
+  return { columns: next, fromStageId: from.id };
+}

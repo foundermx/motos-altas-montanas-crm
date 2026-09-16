@@ -1,0 +1,57 @@
+"use client";
+
+import { Bar, BarChart, LabelList, XAxis, YAxis } from "recharts";
+
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+} from "@/components/ui/chart";
+import { formatNumber } from "@/lib/utils/format";
+
+import type { FunnelStep } from "../../queries/get-charts";
+
+const config = {
+  count: { label: "Prospectos", color: "var(--chart-3)" },
+} satisfies ChartConfig;
+
+/** Horizontal funnel by semantic stage category. "Perdidos" (not_interested) is reported apart. */
+export function FunnelChart({ funnel, lost }: { funnel: FunnelStep[]; lost: number }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <ChartContainer config={config} className="aspect-auto h-52 w-full">
+        <BarChart
+          data={funnel}
+          layout="vertical"
+          margin={{ left: 0, right: 40, top: 4, bottom: 4 }}
+        >
+          <XAxis type="number" hide allowDecimals={false} />
+          <YAxis
+            type="category"
+            dataKey="label"
+            tickLine={false}
+            axisLine={false}
+            width={104}
+            tick={{ fontSize: 12 }}
+          />
+          <ChartTooltip cursor={false} content={<ChartTooltipContent hideIndicator />} />
+          <Bar dataKey="count" fill="var(--color-count)" radius={[0, 4, 4, 0]} maxBarSize={22}>
+            <LabelList
+              dataKey="count"
+              position="right"
+              offset={8}
+              className="fill-foreground"
+              fontSize={12}
+              formatter={(v: unknown) => formatNumber(Number(v))}
+            />
+          </Bar>
+        </BarChart>
+      </ChartContainer>
+      <p className="text-muted-foreground text-xs">
+        Perdidos (no interesados):{" "}
+        <span className="text-foreground font-medium tabular-nums">{formatNumber(lost)}</span>
+      </p>
+    </div>
+  );
+}

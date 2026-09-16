@@ -1,20 +1,65 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { getCatalogOptions } from "@/features/catalogs/queries/get-catalog-options";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { requireTenantContext } from "@/lib/tenant/get-tenant-context";
+
+import { listProspectInteractions } from "../queries/list-prospect-interactions";
+import { canDeleteInteraction } from "../services/can-delete-interaction";
+import { InteractionFormDialog } from "./interaction-form-dialog";
+import { InteractionsTimeline, type TimelineItem } from "./interactions-timeline";
 
 /**
- * CONTRACT (implemented by the interactions feature):
- * Async Server Component rendered inside the prospect detail page. It must resolve the tenant
- * context itself (`requireTenantContext()`), load the prospect's interactions with scope checks,
- * render the chronological timeline and the "Registrar interacción" UI when `canEdit` is true.
+ * Interaction history of a prospect (M04B). Async Server Component: resolves the tenant
+ * context itself and loads data through scope-enforced queries (`getProspectOrThrow`).
  */
-export async function ProspectInteractionsSection({ prospectId, canEdit }: { prospectId: string; canEdit: boolean }) {
-  void prospectId;
-  void canEdit;
+export async function ProspectInteractionsSection({
+  prospectId,
+  canEdit,
+}: {
+  prospectId: string;
+  canEdit: boolean;
+}) {
+  const ctx = await requireTenantContext();
+  const [rows, types, outcomes] = await Promise.all([
+    listProspectInteractions(ctx, prospectId),
+    canEdit ? getCatalogOptions(ctx, "interaction_type") : Promise.resolve([]),
+    canEdit ? getCatalogOptions(ctx, "interaction_outcome") : Promise.resolve([]),
+  ]);
+
+  const items: TimelineItem[] = rows.map((r) => ({
+    id: r.id,
+    typeLabel: r.typeLabel,
+    outcomeLabel: r.outcomeLabel,
+    outcomeColor: r.outcomeColor,
+    userName: r.userName,
+    userImage: r.userImage,
+    occurredAt: r.occurredAt,
+    notes: r.notes,
+    canDelete: canEdit && canDeleteInteraction(ctx, r),
+  }));
+
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Interacciones</CardTitle>
+        <CardTitle className="flex items-center gap-2">
+          Interacciones
+          <Badge variant="secondary" className="tabular-nums">
+            {items.length}
+          </Badge>
+        </CardTitle>
+        {canEdit ? (
+          <CardAction>
+            <InteractionFormDialog
+              prospectId={prospectId}
+              types={types.map((t) => ({ id: t.id, label: t.label }))}
+              outcomes={outcomes.map((o) => ({ id: o.id, label: o.label, color: o.color }))}
+            />
+          </CardAction>
+        ) : null}
       </CardHeader>
-      <CardContent className="text-muted-foreground text-sm">Pendiente de implementación.</CardContent>
+      <CardContent>
+        <InteractionsTimeline items={items} />
+      </CardContent>
     </Card>
   );
 }

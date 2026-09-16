@@ -1,0 +1,384 @@
+"use client";
+
+import { CalendarClock, Check, MoreHorizontal, Pencil, Trash2, X } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { toast } from "sonner";
+
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { dateTimeLocalToIso, toDateTimeLocalValue } from "@/components/shared/datetime-local";
+import { SubmitButton } from "@/components/shared/submit-button";
+import { UserAvatar } from "@/components/shared/user-avatar";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import type { ActionResult } from "@/lib/actions/action-result";
+import { formatDateTime, formatRelative } from "@/lib/utils/format";
+import { cn } from "@/lib/utils";
+
+import { cancelFollowUp } from "../actions/cancel-follow-up";
+import { completeFollowUp } from "../actions/complete-follow-up";
+import { deleteFollowUp } from "../actions/delete-follow-up";
+import { updateFollowUp } from "../actions/update-follow-up";
+import { FollowUpFormDialog, type FollowUpFormContext } from "./follow-up-form-dialog";
+
+export type FollowUpItemData = {
+  id: string;
+  title: string;
+  status: "pending" | "completed" | "cancelled";
+  dueAt: Date;
+  completedAt: Date | null;
+  notes: string | null;
+  typeId: string | null;
+  typeLabel: string | null;
+  assignedUserId: string;
+  assignedUserName: string;
+  assignedUserImage: string | null;
+  /** Overdue flag computed on the server (pending && dueAt < now). */
+  isOverdue: boolean;
+  canManage: boolean;
+  canDelete: boolean;
+  /** Present in agenda views (links to the prospect). */
+  prospect?: { id: string; name: string; phone: string | null } | null;
+};
+
+type Props = {
+  item: FollowUpItemData;
+  /** Needed for edit; omit when the item cannot be managed. */
+  formContext?: FollowUpFormContext | null;
+  compact?: boolean;
+};
+
+const STATUS_LABEL = {
+  pending: "Pendiente",
+  completed: "Completado",
+  cancelled: "Cancelado",
+} as const;
+
+export function FollowUpItem({ item, formContext, compact = false }: Props) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [editOpen, setEditOpen] = useState(false);
+  const [completeOpen, setCompleteOpen] = useState(false);
+  const [rescheduleOpen, setRescheduleOpen] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+
+  function run(fn: () => Promise<ActionResult<unknown>>, message: string, close: () => void) {
+    startTransition(async () => {
+      const result = await fn();
+      if (result.status === "error") {
+        toast.error(result.error.message);
+        return;
+      }
+      toast.success(message);
+      close();
+      router.refresh();
+    });
+  }
+
+  const isPending = item.status === "pending";
+
+  return (
+    <li
+      className={cn(
+        "flex items-start gap-3 rounded-md border px-3 py-2",
+        !isPending && "opacity-70",
+        item.isOverdue && "border-destructive/40 bg-destructive/5",
+      )}
+    >
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className={cn("font-medium", item.status === "cancelled" && "line-through")}>
+            {item.title}
+          </span>
+          {item.typeLabel ? (
+            <Badge variant="outline" className="text-xs">
+              {item.typeLabel}
+            </Badge>
+          ) : null}
+          {!isPending ? (
+            <Badge variant="secondary" className="text-xs">
+              {STATUS_LABEL[item.status]}
+            </Badge>
+          ) : null}
+        </div>
+        {item.prospect ? (
+          <Link href={`/prospects/${item.prospect.id}`} className="text-sm hover:underline">
+            {item.prospect.name}
+            {item.prospect.phone ? (
+              <span className="text-muted-foreground"> · {item.prospect.phone}</span>
+            ) : null}
+          </Link>
+        ) : null}
+        <div className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+          <span
+            className={cn(
+              "inline-flex items-center gap-1",
+              item.isOverdue && "text-destructive font-medium",
+            )}
+          >
+            <CalendarClock className="size-3.5" />
+            {item.isOverdue
+              ? `Vencido · ${formatRelative(item.dueAt)}`
+              : formatDateTime(item.dueAt)}
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <UserAvatar
+              name={item.assignedUserName}
+              image={item.assignedUserImage}
+              className="size-4"
+            />
+            {item.assignedUserName}
+          </span>
+          {item.completedAt ? <span>Completado {formatRelative(item.completedAt)}</span> : null}
+        </div>
+        {item.notes && !compact ? (
+          <p className="text-muted-foreground mt-1 text-xs whitespace-pre-wrap">{item.notes}</p>
+        ) : null}
+      </div>
+
+      {item.canManage ? (
+        <div className="flex shrink-0 items-center gap-1">
+          {isPending ? (
+            <Button
+              size="icon-sm"
+              variant="outline"
+              aria-label="Completar"
+              title="Completar"
+              disabled={pending}
+              onClick={() => setCompleteOpen(true)}
+            >
+              <Check />
+            </Button>
+          ) : null}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button size="icon-sm" variant="ghost" aria-label="Más acciones" disabled={pending}>
+                <MoreHorizontal />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {isPending ? (
+                <>
+                  <DropdownMenuItem onSelect={() => setRescheduleOpen(true)}>
+                    <CalendarClock />
+                    Reprogramar
+                  </DropdownMenuItem>
+                  {formContext ? (
+                    <DropdownMenuItem onSelect={() => setEditOpen(true)}>
+                      <Pencil />
+                      Editar
+                    </DropdownMenuItem>
+                  ) : null}
+                  <DropdownMenuItem onSelect={() => setCancelOpen(true)}>
+                    <X />
+                    Cancelar
+                  </DropdownMenuItem>
+                </>
+              ) : null}
+              {item.canDelete ? (
+                <>
+                  {isPending ? <DropdownMenuSeparator /> : null}
+                  <DropdownMenuItem variant="destructive" onSelect={() => setDeleteOpen(true)}>
+                    <Trash2 />
+                    Eliminar
+                  </DropdownMenuItem>
+                </>
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      ) : null}
+
+      {formContext ? (
+        <FollowUpFormDialog
+          context={formContext}
+          followUp={{
+            id: item.id,
+            title: item.title,
+            typeId: item.typeId,
+            dueAt: item.dueAt,
+            assignedUserId: item.assignedUserId,
+            notes: item.notes,
+          }}
+          open={editOpen}
+          onOpenChange={setEditOpen}
+        />
+      ) : null}
+
+      {completeOpen ? (
+        <CompleteDialog
+          open={completeOpen}
+          onOpenChange={setCompleteOpen}
+          pending={pending}
+          onConfirm={(notes) =>
+            run(
+              () => completeFollowUp({ id: item.id, notes }),
+              "Seguimiento completado",
+              () => setCompleteOpen(false),
+            )
+          }
+        />
+      ) : null}
+
+      {rescheduleOpen ? (
+        <RescheduleDialog
+          open={rescheduleOpen}
+          onOpenChange={setRescheduleOpen}
+          pending={pending}
+          current={item.dueAt}
+          onConfirm={(dueAt) =>
+            run(
+              () => updateFollowUp({ id: item.id, dueAt }),
+              "Seguimiento reprogramado",
+              () => setRescheduleOpen(false),
+            )
+          }
+        />
+      ) : null}
+
+      <ConfirmDialog
+        open={cancelOpen}
+        onOpenChange={setCancelOpen}
+        title="Cancelar seguimiento"
+        description="La tarea quedará marcada como cancelada; puedes programar una nueva cuando quieras."
+        confirmLabel="Cancelar seguimiento"
+        cancelLabel="Volver"
+        destructive
+        pending={pending}
+        onConfirm={() =>
+          run(
+            () => cancelFollowUp({ id: item.id }),
+            "Seguimiento cancelado",
+            () => setCancelOpen(false),
+          )
+        }
+      />
+      <ConfirmDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title="Eliminar seguimiento"
+        description="Esta acción no se puede deshacer."
+        confirmLabel="Eliminar"
+        destructive
+        pending={pending}
+        onConfirm={() =>
+          run(
+            () => deleteFollowUp({ id: item.id }),
+            "Seguimiento eliminado",
+            () => setDeleteOpen(false),
+          )
+        }
+      />
+    </li>
+  );
+}
+
+function CompleteDialog({
+  open,
+  onOpenChange,
+  pending,
+  onConfirm,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  pending: boolean;
+  onConfirm: (notes: string) => void;
+}) {
+  const [notes, setNotes] = useState("");
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Completar seguimiento</DialogTitle>
+          <DialogDescription>Opcionalmente registra cómo fue.</DialogDescription>
+        </DialogHeader>
+        <Field>
+          <FieldLabel htmlFor="complete-notes">Notas</FieldLabel>
+          <Textarea
+            id="complete-notes"
+            rows={3}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+          />
+        </Field>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>
+            Cancelar
+          </Button>
+          <SubmitButton type="button" pending={pending} onClick={() => onConfirm(notes)}>
+            Completar
+          </SubmitButton>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function RescheduleDialog({
+  open,
+  onOpenChange,
+  pending,
+  current,
+  onConfirm,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  pending: boolean;
+  current: Date;
+  onConfirm: (dueAtIso: string) => void;
+}) {
+  const [value, setValue] = useState(toDateTimeLocalValue(current));
+  const iso = dateTimeLocalToIso(value);
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-sm">
+        <DialogHeader>
+          <DialogTitle>Reprogramar</DialogTitle>
+          <DialogDescription>Elige la nueva fecha y hora.</DialogDescription>
+        </DialogHeader>
+        <Field>
+          <FieldLabel htmlFor="reschedule-due">Fecha y hora</FieldLabel>
+          <Input
+            id="reschedule-due"
+            type="datetime-local"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+          />
+        </Field>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>
+            Cancelar
+          </Button>
+          <SubmitButton
+            type="button"
+            pending={pending}
+            disabled={!iso}
+            onClick={() => onConfirm(iso)}
+          >
+            Guardar
+          </SubmitButton>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

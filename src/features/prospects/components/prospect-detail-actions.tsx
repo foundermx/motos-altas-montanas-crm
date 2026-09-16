@@ -1,0 +1,367 @@
+"use client";
+
+import { ArrowRightLeft, MoreHorizontal, Pencil, Trash2, UserPlus } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { toast } from "sonner";
+
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { OptionSelect, type SelectOption } from "@/components/shared/option-select";
+import { SubmitButton } from "@/components/shared/submit-button";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Field, FieldLabel } from "@/components/ui/field";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+
+import { assignProspect } from "../actions/assign-prospect";
+import { changeProspectStage } from "../actions/change-prospect-stage";
+import { deleteProspect } from "../actions/delete-prospect";
+import { transferProspectBranch } from "../actions/transfer-prospect-branch";
+import { ProspectForm, type ProspectFormInitial, type ProspectFormOptions } from "./prospect-form";
+
+type Props = {
+  prospect: {
+    id: string;
+    branchId: string;
+    assignedUserId: string | null;
+    stageId: string;
+    fullName: string;
+  };
+  initial: ProspectFormInitial;
+  options: ProspectFormOptions;
+  currentUserId: string;
+  capabilities: { canEdit: boolean; canAssign: boolean; canTransfer: boolean; canDelete: boolean };
+};
+
+function assigneesFor(options: ProspectFormOptions, branchId: string): SelectOption[] {
+  return options.assignees
+    .filter((a) => a.tenantWide || a.branchId === branchId)
+    .map((a) => ({ value: a.id, label: a.name }));
+}
+
+/** Stage select + assign / transfer / edit / delete actions for the prospect detail header. */
+export function ProspectDetailActions({
+  prospect,
+  initial,
+  options,
+  currentUserId,
+  capabilities,
+}: Props) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [editOpen, setEditOpen] = useState(false);
+  const [assignOpen, setAssignOpen] = useState(false);
+  const [transferOpen, setTransferOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+
+  function run(
+    fn: () => Promise<
+      { status: "success"; data: unknown } | { status: "error"; error: { message: string } }
+    >,
+    successMessage: string,
+    after?: () => void,
+  ) {
+    startTransition(async () => {
+      const result = await fn();
+      if (result.status === "error") {
+        toast.error(result.error.message);
+        return;
+      }
+      toast.success(successMessage);
+      if (after) after();
+      else router.refresh();
+    });
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {capabilities.canEdit ? (
+        <OptionSelect
+          ariaLabel="Etapa"
+          value={prospect.stageId}
+          options={options.stages}
+          disabled={pending}
+          className="w-[180px]"
+          onChange={(stageId) => {
+            if (!stageId || stageId === prospect.stageId) return;
+            run(
+              () => changeProspectStage({ prospectId: prospect.id, stageId }),
+              "Etapa actualizada",
+            );
+          }}
+        />
+      ) : null}
+
+      {capabilities.canEdit ? (
+        <Button variant="outline" onClick={() => setEditOpen(true)} disabled={pending}>
+          <Pencil />
+          Editar
+        </Button>
+      ) : null}
+
+      {capabilities.canAssign || capabilities.canTransfer || capabilities.canDelete ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="icon" aria-label="Más acciones" disabled={pending}>
+              <MoreHorizontal />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {capabilities.canAssign ? (
+              <DropdownMenuItem onSelect={() => setAssignOpen(true)}>
+                <UserPlus />
+                Asignar vendedor
+              </DropdownMenuItem>
+            ) : null}
+            {capabilities.canTransfer ? (
+              <DropdownMenuItem onSelect={() => setTransferOpen(true)}>
+                <ArrowRightLeft />
+                Transferir sucursal
+              </DropdownMenuItem>
+            ) : null}
+            {capabilities.canDelete ? (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem variant="destructive" onSelect={() => setDeleteOpen(true)}>
+                  <Trash2 />
+                  Eliminar
+                </DropdownMenuItem>
+              </>
+            ) : null}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
+
+      <Sheet open={editOpen} onOpenChange={setEditOpen}>
+        <SheetContent className="flex w-full flex-col gap-0 overflow-y-auto sm:max-w-2xl">
+          <SheetHeader>
+            <SheetTitle>Editar prospecto</SheetTitle>
+            <SheetDescription>{prospect.fullName}</SheetDescription>
+          </SheetHeader>
+          <div className="px-4 pb-4">
+            {editOpen ? (
+              <ProspectForm
+                mode="edit"
+                options={options}
+                initial={initial}
+                currentUserId={currentUserId}
+                onDone={() => setEditOpen(false)}
+                onCancel={() => setEditOpen(false)}
+              />
+            ) : null}
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      {assignOpen ? (
+        <AssignDialog
+          open={assignOpen}
+          onOpenChange={setAssignOpen}
+          pending={pending}
+          current={prospect.assignedUserId ?? ""}
+          assignees={assigneesFor(options, prospect.branchId)}
+          onConfirm={(assignedUserId) =>
+            run(
+              () => assignProspect({ id: prospect.id, assignedUserId: assignedUserId || null }),
+              "Responsable actualizado",
+              () => {
+                setAssignOpen(false);
+                router.refresh();
+              },
+            )
+          }
+        />
+      ) : null}
+
+      {transferOpen && options.branches ? (
+        <TransferDialog
+          open={transferOpen}
+          onOpenChange={setTransferOpen}
+          pending={pending}
+          currentBranchId={prospect.branchId}
+          branches={options.branches}
+          options={options}
+          onConfirm={(branchId, assignedUserId) =>
+            run(
+              () =>
+                transferProspectBranch({
+                  id: prospect.id,
+                  branchId,
+                  assignedUserId: assignedUserId || undefined,
+                }),
+              "Prospecto transferido",
+              () => {
+                setTransferOpen(false);
+                router.refresh();
+              },
+            )
+          }
+        />
+      ) : null}
+
+      <ConfirmDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title="Eliminar prospecto"
+        description={`${prospect.fullName} dejará de aparecer en listados, pipeline y métricas. Su historial se conserva para auditoría.`}
+        confirmLabel="Eliminar"
+        destructive
+        pending={pending}
+        onConfirm={() =>
+          run(
+            () => deleteProspect({ id: prospect.id }),
+            "Prospecto eliminado",
+            () => {
+              router.push("/prospects");
+              router.refresh();
+            },
+          )
+        }
+      />
+    </div>
+  );
+}
+
+function AssignDialog({
+  open,
+  onOpenChange,
+  pending,
+  current,
+  assignees,
+  onConfirm,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  pending: boolean;
+  current: string;
+  assignees: SelectOption[];
+  onConfirm: (assignedUserId: string) => void;
+}) {
+  const [value, setValue] = useState(current);
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Asignar vendedor</DialogTitle>
+          <DialogDescription>
+            Solo se muestran miembros de la sucursal del prospecto.
+          </DialogDescription>
+        </DialogHeader>
+        <Field>
+          <FieldLabel htmlFor="assign-user">Responsable</FieldLabel>
+          <OptionSelect
+            id="assign-user"
+            value={value}
+            onChange={setValue}
+            options={assignees}
+            emptyLabel="Sin asignar"
+          />
+        </Field>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>
+            Cancelar
+          </Button>
+          <SubmitButton type="button" pending={pending} onClick={() => onConfirm(value)}>
+            Guardar
+          </SubmitButton>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function TransferDialog({
+  open,
+  onOpenChange,
+  pending,
+  currentBranchId,
+  branches,
+  options,
+  onConfirm,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  pending: boolean;
+  currentBranchId: string;
+  branches: SelectOption[];
+  options: ProspectFormOptions;
+  onConfirm: (branchId: string, assignedUserId: string) => void;
+}) {
+  const [branchId, setBranchId] = useState(currentBranchId);
+  const [assignedUserId, setAssignedUserId] = useState("");
+  const targets = branches.filter((b) => b.value !== currentBranchId);
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Transferir sucursal</DialogTitle>
+          <DialogDescription>
+            El prospecto pasará a la sucursal elegida. Si no eliges responsable, quedará sin
+            asignar.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-4">
+          <Field>
+            <FieldLabel htmlFor="transfer-branch">Nueva sucursal</FieldLabel>
+            <OptionSelect
+              id="transfer-branch"
+              value={branchId === currentBranchId ? "" : branchId}
+              onChange={(v) => {
+                setBranchId(v);
+                setAssignedUserId("");
+              }}
+              options={targets}
+              placeholder="Selecciona sucursal"
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="transfer-user">Responsable en la nueva sucursal</FieldLabel>
+            <OptionSelect
+              id="transfer-user"
+              value={assignedUserId}
+              onChange={setAssignedUserId}
+              options={
+                branchId && branchId !== currentBranchId ? assigneesFor(options, branchId) : []
+              }
+              emptyLabel="Sin asignar"
+              disabled={!branchId || branchId === currentBranchId}
+            />
+          </Field>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>
+            Cancelar
+          </Button>
+          <SubmitButton
+            type="button"
+            pending={pending}
+            disabled={!branchId || branchId === currentBranchId}
+            onClick={() => onConfirm(branchId, assignedUserId)}
+          >
+            Transferir
+          </SubmitButton>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

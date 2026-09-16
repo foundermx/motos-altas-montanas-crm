@@ -3,7 +3,12 @@ import "server-only";
 import { and, asc, eq } from "drizzle-orm";
 
 import { db } from "@/db/client";
-import { catalogItems, pipelineStages, type CatalogType, type PipelineStageCategory } from "@/db/schema/catalogs";
+import {
+  catalogItems,
+  pipelineStages,
+  type CatalogType,
+  type PipelineStageCategory,
+} from "@/db/schema/catalogs";
 import { AppError } from "@/lib/errors/app-error";
 import type { TenantContext } from "@/lib/tenant/types";
 
@@ -38,7 +43,8 @@ export async function getActiveStages(ctx: TenantContext): Promise<StageOption[]
 export async function getDefaultStage(ctx: TenantContext): Promise<StageOption> {
   const stages = await getActiveStages(ctx);
   const stage = stages.find((s) => s.isDefault) ?? stages[0];
-  if (!stage) throw AppError.businessRule("No hay etapas de pipeline activas. Configura los catálogos.");
+  if (!stage)
+    throw AppError.businessRule("No hay etapas de pipeline activas. Configura los catálogos.");
   return stage;
 }
 
@@ -61,10 +67,19 @@ export async function getStageOrThrow(ctx: TenantContext, stageId: string): Prom
   return row;
 }
 
-export type CatalogOption = { id: string; label: string; color: string | null; sortOrder: number; isActive: boolean };
+export type CatalogOption = {
+  id: string;
+  label: string;
+  color: string | null;
+  sortOrder: number;
+  isActive: boolean;
+};
 
 /** Active items of one catalog type, ordered. */
-export async function getCatalogOptions(ctx: TenantContext, type: CatalogType): Promise<CatalogOption[]> {
+export async function getCatalogOptions(
+  ctx: TenantContext,
+  type: CatalogType,
+): Promise<CatalogOption[]> {
   return db
     .select({
       id: catalogItems.id,
@@ -74,16 +89,32 @@ export async function getCatalogOptions(ctx: TenantContext, type: CatalogType): 
       isActive: catalogItems.isActive,
     })
     .from(catalogItems)
-    .where(and(eq(catalogItems.tenantId, ctx.tenantId), eq(catalogItems.type, type), eq(catalogItems.isActive, true)))
+    .where(
+      and(
+        eq(catalogItems.tenantId, ctx.tenantId),
+        eq(catalogItems.type, type),
+        eq(catalogItems.isActive, true),
+      ),
+    )
     .orderBy(asc(catalogItems.sortOrder), asc(catalogItems.label));
 }
 
 /** Validates that a catalog item id belongs to the tenant and type (for server-side input checks). */
-export async function assertCatalogItem(ctx: TenantContext, type: CatalogType, id: string): Promise<void> {
+export async function assertCatalogItem(
+  ctx: TenantContext,
+  type: CatalogType,
+  id: string,
+): Promise<void> {
   const [row] = await db
     .select({ id: catalogItems.id })
     .from(catalogItems)
-    .where(and(eq(catalogItems.id, id), eq(catalogItems.tenantId, ctx.tenantId), eq(catalogItems.type, type)))
+    .where(
+      and(
+        eq(catalogItems.id, id),
+        eq(catalogItems.tenantId, ctx.tenantId),
+        eq(catalogItems.type, type),
+      ),
+    )
     .limit(1);
   if (!row) throw AppError.validation("Selección inválida", { [`${type}Id`]: ["Valor inválido"] });
 }

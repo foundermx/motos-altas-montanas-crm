@@ -1,0 +1,142 @@
+import { ExternalLink, Mail, MessageCircle, Phone } from "lucide-react";
+
+import { StatusBadge } from "@/components/shared/status-badge";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { buildWhatsAppLink } from "@/lib/integrations/whatsapp/link";
+import { formatDateTime, formatRelative } from "@/lib/utils/format";
+
+import type { ProspectDetail } from "../queries/get-prospect-detail";
+
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="grid grid-cols-[120px_1fr] items-start gap-2 py-1.5 text-sm">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="min-w-0 break-words">{children}</dd>
+    </div>
+  );
+}
+
+/** Read-only information cards for the prospect detail page. */
+export function ProspectInfoCards({ prospect }: { prospect: ProspectDetail }) {
+  const wa = prospect.phone ? buildWhatsAppLink(prospect.phone) : null;
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-3">
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Contacto</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <dl>
+            <Row label="Teléfono">
+              {prospect.phone ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <a
+                    href={`tel:${prospect.phone}`}
+                    className="inline-flex items-center gap-1 hover:underline"
+                  >
+                    <Phone className="size-3.5" />
+                    {prospect.phone}
+                  </a>
+                  {wa ? (
+                    <Button
+                      asChild
+                      variant="outline"
+                      size="xs"
+                      title="Abre WhatsApp en tu dispositivo (acción manual)"
+                    >
+                      <a href={wa} target="_blank" rel="noopener noreferrer">
+                        <MessageCircle />
+                        WhatsApp
+                        <ExternalLink className="size-3" />
+                      </a>
+                    </Button>
+                  ) : null}
+                </div>
+              ) : (
+                "—"
+              )}
+            </Row>
+            <Row label="Correo">
+              {prospect.email ? (
+                <a
+                  href={`mailto:${prospect.email}`}
+                  className="inline-flex items-center gap-1 hover:underline"
+                >
+                  <Mail className="size-3.5" />
+                  {prospect.email}
+                </a>
+              ) : (
+                "—"
+              )}
+            </Row>
+            <Row label="Método">{prospect.contactMethod?.label ?? "—"}</Row>
+            <Row label="Fuente">{prospect.source?.label ?? "—"}</Row>
+          </dl>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Información comercial</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <dl>
+            <Row label="Etapa">
+              <StatusBadge label={prospect.stage.name} color={prospect.stage.color} size="sm" />
+            </Row>
+            <Row label="Sucursal">{prospect.branch.name}</Row>
+            <Row label="Responsable">
+              {prospect.assignedUser?.name ?? (
+                <span className="text-muted-foreground">Sin asignar</span>
+              )}
+            </Row>
+            <Row label="Productos">
+              {prospect.products.length === 0 ? (
+                "—"
+              ) : (
+                <div className="flex flex-wrap gap-1">
+                  {prospect.products.map((p) => (
+                    <Badge key={p.id} variant={p.isPrimary ? "default" : "secondary"}>
+                      {p.name}
+                      {p.model ? ` · ${p.model}` : ""}
+                    </Badge>
+                  ))}
+                </div>
+              )}
+            </Row>
+            <Row label="Notas">
+              {prospect.notes ? <p className="whitespace-pre-wrap">{prospect.notes}</p> : "—"}
+            </Row>
+          </dl>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Fechas</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <dl>
+            <Row label="Creado">
+              {formatDateTime(prospect.createdAt)}
+              {prospect.createdBy ? (
+                <span className="text-muted-foreground block text-xs">
+                  por {prospect.createdBy.name}
+                </span>
+              ) : null}
+            </Row>
+            <Row label="Último contacto">{formatRelative(prospect.lastContactAt)}</Row>
+            <Row label="Cambio de etapa">{formatRelative(prospect.stageChangedAt)}</Row>
+            <Row label="Convertido">
+              {prospect.convertedAt ? formatDateTime(prospect.convertedAt) : "—"}
+            </Row>
+            <Row label="Actualizado">{formatRelative(prospect.updatedAt)}</Row>
+          </dl>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

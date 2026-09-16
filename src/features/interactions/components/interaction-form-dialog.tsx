@@ -1,0 +1,226 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Plus } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { Controller, useForm } from "react-hook-form";
+import { toast } from "sonner";
+
+import { dateTimeLocalToIso, toDateTimeLocalValue } from "@/components/shared/datetime-local";
+import { FormError } from "@/components/shared/form-error";
+import { SubmitButton } from "@/components/shared/submit-button";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import type { ActionError } from "@/lib/actions/action-result";
+import { applyFieldErrors } from "@/lib/forms/apply-field-errors";
+
+import { createInteraction } from "../actions/create-interaction";
+import { interactionFormSchema, type InteractionFormValues } from "../schemas/interaction-schema";
+
+export type InteractionOption = { id: string; label: string; color?: string | null };
+
+type Props = {
+  prospectId: string;
+  types: InteractionOption[];
+  outcomes: InteractionOption[];
+};
+
+const NONE = "__none__";
+
+/** "Registrar interacción" button + dialog. The form mounts only while open (no reset effects). */
+export function InteractionFormDialog({ prospectId, types, outcomes }: Props) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button size="sm" onClick={() => setOpen(true)}>
+        <Plus data-icon="inline-start" />
+        Registrar interacción
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Registrar interacción</DialogTitle>
+            <DialogDescription>
+              Registra una llamada, mensaje o visita con el prospecto.
+            </DialogDescription>
+          </DialogHeader>
+          {open ? (
+            <InteractionForm
+              prospectId={prospectId}
+              types={types}
+              outcomes={outcomes}
+              onDone={() => setOpen(false)}
+            />
+          ) : null}
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+function InteractionForm({ prospectId, types, outcomes, onDone }: Props & { onDone: () => void }) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [serverError, setServerError] = useState<ActionError | null>(null);
+
+  const form = useForm<InteractionFormValues>({
+    resolver: zodResolver(interactionFormSchema),
+    defaultValues: {
+      typeId: types.length === 1 ? (types[0]?.id ?? "") : "",
+      outcomeId: "",
+      occurredAt: toDateTimeLocalValue(new Date()),
+      notes: "",
+    },
+  });
+
+  function onSubmit(values: InteractionFormValues) {
+    setServerError(null);
+    startTransition(async () => {
+      const result = await createInteraction({
+        prospectId,
+        typeId: values.typeId,
+        outcomeId: values.outcomeId ?? "",
+        occurredAt: dateTimeLocalToIso(values.occurredAt),
+        notes: values.notes ?? "",
+      });
+      if (result.status === "error") {
+        applyFieldErrors(form.setError, result.error);
+        const known = ["typeId", "outcomeId", "occurredAt", "notes"];
+        const keys = Object.keys(result.error.fieldErrors ?? {});
+        if (!keys.some((k) => known.includes(k))) setServerError(result.error);
+        return;
+      }
+      toast.success("Interacción registrada");
+      onDone();
+      router.refresh();
+    });
+  }
+
+  return (
+    <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="flex flex-col gap-4">
+      <FieldGroup>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Controller
+            control={form.control}
+            name="typeId"
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
+                <FieldLabel htmlFor="interaction-type">Tipo</FieldLabel>
+                <Select value={field.value} onValueChange={field.onChange}>
+                  <SelectTrigger
+                    id="interaction-type"
+                    className="w-full"
+                    aria-invalid={fieldState.invalid}
+                  >
+                    <SelectValue placeholder="Selecciona…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {types.map((t) => (
+                      <SelectItem key={t.id} value={t.id}>
+                        {t.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
+              </Field>
+            )}
+          />
+          <Controller
+            control={form.control}
+            name="outcomeId"
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
+                <FieldLabel htmlFor="interaction-outcome">Resultado</FieldLabel>
+                <Select
+                  value={field.value ? field.value : NONE}
+                  onValueChange={(v) => field.onChange(v === NONE ? "" : v)}
+                >
+                  <SelectTrigger id="interaction-outcome" className="w-full">
+                    <SelectValue placeholder="Sin resultado" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NONE}>Sin resultado</SelectItem>
+                    {outcomes.map((o) => (
+                      <SelectItem key={o.id} value={o.id}>
+                        <span
+                          className="size-2 rounded-full"
+                          style={{ backgroundColor: o.color ?? "#94a3b8" }}
+                          aria-hidden
+                        />
+                        {o.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
+              </Field>
+            )}
+          />
+        </div>
+        <Controller
+          control={form.control}
+          name="occurredAt"
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor="interaction-occurred-at">Fecha y hora</FieldLabel>
+              <Input
+                id="interaction-occurred-at"
+                type="datetime-local"
+                step={60}
+                {...field}
+                aria-invalid={fieldState.invalid}
+              />
+              {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
+            </Field>
+          )}
+        />
+        <Controller
+          control={form.control}
+          name="notes"
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor="interaction-notes">Notas</FieldLabel>
+              <Textarea
+                id="interaction-notes"
+                rows={3}
+                placeholder="¿Qué se habló? ¿Qué sigue?"
+                {...field}
+                aria-invalid={fieldState.invalid}
+              />
+              {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
+            </Field>
+          )}
+        />
+        <FormError error={serverError} />
+      </FieldGroup>
+      <DialogFooter>
+        <DialogClose asChild>
+          <Button type="button" variant="outline" disabled={pending}>
+            Cancelar
+          </Button>
+        </DialogClose>
+        <SubmitButton pending={pending}>Registrar</SubmitButton>
+      </DialogFooter>
+    </form>
+  );
+}

@@ -1,0 +1,87 @@
+"use client";
+
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+
+import { SearchInput } from "@/components/shared/search-input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import type { BranchOption } from "@/features/branches/queries/get-branches";
+import { ROLE_LABELS, ROLES } from "@/lib/permissions/roles";
+
+import type { UserFilters } from "../schemas/user-schema";
+
+const ALL = "all";
+
+type Props = {
+  filters: UserFilters;
+  /** Branches in the actor's scope. The select is hidden when there is a single option. */
+  branches: BranchOption[];
+};
+
+/** URL-driven filters (server-side filtering). Changing a filter resets the page. */
+export function UserFiltersBar({ filters, branches }: Props) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  function setParam(key: string, value: string | null) {
+    const sp = new URLSearchParams(searchParams.toString());
+    if (!value || value === ALL) sp.delete(key);
+    else sp.set(key, value);
+    sp.delete("page");
+    const q = sp.toString();
+    router.replace(q ? `${pathname}?${q}` : pathname);
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <SearchInput placeholder="Buscar por nombre o correo…" className="w-full sm:w-64" />
+      <Select value={filters.role ?? ALL} onValueChange={(v) => setParam("role", v)}>
+        <SelectTrigger className="w-full sm:w-44" aria-label="Rol">
+          <SelectValue placeholder="Rol" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={ALL}>Todos los roles</SelectItem>
+          {ROLES.map((r) => (
+            <SelectItem key={r} value={r}>
+              {ROLE_LABELS[r]}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {branches.length > 1 ? (
+        <Select value={filters.branchId ?? ALL} onValueChange={(v) => setParam("branchId", v)}>
+          <SelectTrigger className="w-full sm:w-44" aria-label="Sucursal">
+            <SelectValue placeholder="Sucursal" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL}>Todas las sucursales</SelectItem>
+            {branches.map((b) => (
+              <SelectItem key={b.id} value={b.id}>
+                {b.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      ) : null}
+      <Select
+        value={filters.status}
+        onValueChange={(v) => setParam("status", v === "active" ? null : v)}
+      >
+        <SelectTrigger className="w-full sm:w-36" aria-label="Estado">
+          <SelectValue placeholder="Estado" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="active">Activos</SelectItem>
+          <SelectItem value="inactive">Inactivos</SelectItem>
+          <SelectItem value={ALL}>Todos</SelectItem>
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}

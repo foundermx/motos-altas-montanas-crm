@@ -1,20 +1,118 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CalendarCheck } from "lucide-react";
+
+import { EmptyState } from "@/components/shared/empty-state";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { getCatalogOptions } from "@/features/catalogs/queries/get-catalog-options";
+import { getProspectOrThrow } from "@/features/prospects/queries/get-prospect-or-throw";
+import { getAssignableUsers } from "@/features/users/queries/get-assignable-users";
+import { getDataScope } from "@/lib/permissions/scope";
+import { requireTenantContext } from "@/lib/tenant/get-tenant-context";
+
+import { listProspectFollowUps } from "../queries/list-prospect-follow-ups";
+import { canDeleteFollowUp } from "../services/can-delete-follow-up";
+import { isOverdue } from "../services/bucket-follow-ups";
+import { NewFollowUpButton, type FollowUpFormContext } from "./follow-up-form-dialog";
+import { FollowUpItem, type FollowUpItemData } from "./follow-up-item";
 
 /**
- * CONTRACT (implemented by the follow-ups feature):
- * Async Server Component rendered inside the prospect detail page. It must resolve the tenant
- * context itself (`requireTenantContext()`), load the prospect's follow-ups with scope checks,
- * render pending/overdue/completed items and the "Programar seguimiento" UI when `canEdit` is true.
+ * Follow-ups of a prospect (M06). Async Server Component: resolves the tenant context itself
+ * and loads data through scope-enforced queries (`getProspectOrThrow`).
  */
-export async function ProspectFollowUpsSection({ prospectId, canEdit }: { prospectId: string; canEdit: boolean }) {
-  void prospectId;
-  void canEdit;
+export async function ProspectFollowUpsSection({
+  prospectId,
+  canEdit,
+}: {
+  prospectId: string;
+  canEdit: boolean;
+}) {
+  const ctx = await requireTenantContext();
+  const prospect = await getProspectOrThrow(ctx, prospectId);
+  const [rows, types, assignees] = await Promise.all([
+    listProspectFollowUps(ctx, prospectId),
+    canEdit ? getCatalogOptions(ctx, "interaction_type") : Promise.resolve([]),
+    canEdit ? getAssignableUsers(ctx, prospect.branchId) : Promise.resolve([]),
+  ]);
+
+  const now = new Date();
+  const formContext: FollowUpFormContext | null = canEdit
+    ? {
+        prospectId,
+        types: types.map((t) => ({ value: t.id, label: t.label })),
+        assignees: assignees.map((u) => ({ value: u.id, label: u.name })),
+        defaultAssigneeId:
+          prospect.assignedUserId && assignees.some((u) => u.id === prospect.assignedUserId)
+            ? prospect.assignedUserId
+            : ctx.userId,
+        assigneeLocked: getDataScope(ctx).kind === "own",
+      }
+    : null;
+
+  const items: FollowUpItemData[] = rows.map((r) => ({
+    id: r.id,
+    title: r.title,
+    status: r.status,
+    dueAt: r.dueAt,
+    completedAt: r.completedAt,
+    notes: r.notes,
+    typeId: r.typeId,
+    typeLabel: r.typeLabel,
+    assignedUserId: r.assignedUserId,
+    assignedUserName: r.assignedUserName,
+    assignedUserImage: r.assignedUserImage,
+    isOverdue: r.status === "pending" && isOverdue(r.dueAt, now),
+    canManage: canEdit,
+    canDelete: canEdit && canDeleteFollowUp(ctx, r),
+  }));
+  const pendingItems = items.filter((i) => i.status === "pending");
+  const doneItems = items.filter((i) => i.status !== "pending");
+
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Seguimientos</CardTitle>
+        <CardTitle className="flex items-center gap-2">
+          Seguimientos
+          <Badge variant="secondary" className="tabular-nums">
+            {pendingItems.length}
+          </Badge>
+        </CardTitle>
+        {formContext ? (
+          <CardAction>
+            <NewFollowUpButton context={formContext} />
+          </CardAction>
+        ) : null}
       </CardHeader>
-      <CardContent className="text-muted-foreground text-sm">Pendiente de implementación.</CardContent>
+      <CardContent className="flex flex-col gap-3">
+        {pendingItems.length === 0 ? (
+          <EmptyState
+            icon={CalendarCheck}
+            title="Sin seguimientos pendientes"
+            description={canEdit ? "Programa la siguiente acción con este prospecto." : undefined}
+            className="py-6"
+          />
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {pendingItems.map((item) => (
+              <FollowUpItem key={item.id} item={item} formContext={formContext} />
+            ))}
+          </ul>
+        )}
+        {doneItems.length > 0 ? (
+          <Collapsible>
+            <CollapsibleTrigger className="text-muted-foreground text-xs hover:underline">
+              Ver {doneItems.length} completados/cancelados
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <ul className="mt-2 flex flex-col gap-2">
+                {doneItems.map((item) => (
+                  <FollowUpItem key={item.id} item={item} formContext={null} compact />
+                ))}
+              </ul>
+            </CollapsibleContent>
+          </Collapsible>
+        ) : null}
+      </CardContent>
     </Card>
   );
 }

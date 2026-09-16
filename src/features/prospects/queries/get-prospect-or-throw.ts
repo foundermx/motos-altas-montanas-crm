@@ -20,7 +20,13 @@ export async function getProspectOrThrow(
   const [row] = await executor
     .select()
     .from(prospects)
-    .where(and(eq(prospects.id, prospectId), eq(prospects.tenantId, ctx.tenantId), isNull(prospects.deletedAt)))
+    .where(
+      and(
+        eq(prospects.id, prospectId),
+        eq(prospects.tenantId, ctx.tenantId),
+        isNull(prospects.deletedAt),
+      ),
+    )
     .limit(1);
   if (!row) throw AppError.notFound("Prospecto");
   assertCanAccessRecord(ctx, row, "Prospecto");
