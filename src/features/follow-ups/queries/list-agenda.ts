@@ -74,6 +74,9 @@ function resolveAssigneeFilter(
   return options.some((u) => u.id === requested) ? requested : null;
 }
 
+/** Safety cap for the agenda (a week or a pending list never legitimately exceeds this). */
+const AGENDA_MAX_ITEMS = 500;
+
 export async function listAgenda(
   ctx: TenantContext,
   filters: AgendaFilters,
@@ -117,7 +120,8 @@ export async function listAgenda(
       .innerJoin(users, eq(users.id, followUps.assignedUserId))
       .leftJoin(catalogItems, eq(catalogItems.id, followUps.typeId))
       .where(and(...conditions))
-      .orderBy(asc(followUps.dueAt), asc(followUps.createdAt)),
+      .orderBy(asc(followUps.dueAt), asc(followUps.createdAt))
+      .limit(AGENDA_MAX_ITEMS),
     db
       .select({ dueAt: followUps.dueAt })
       .from(followUps)

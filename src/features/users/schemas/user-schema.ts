@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { ROLES } from "@/lib/permissions/roles";
+import { isBranchScopedRole, ROLES } from "@/lib/permissions/roles";
 import {
   emailSchema,
   optionalTrimmed,
@@ -76,7 +76,7 @@ function requireBranchForScopedRole<T extends { role: (typeof ROLES)[number]; br
   values: T,
   ctx: z.RefinementCtx,
 ) {
-  const scoped = values.role === "branch_manager" || values.role === "seller";
+  const scoped = isBranchScopedRole(values.role);
   if (scoped && !values.branchId) {
     ctx.addIssue({
       code: "custom",
