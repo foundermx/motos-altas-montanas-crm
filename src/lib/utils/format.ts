@@ -1,7 +1,19 @@
+import { TZDate } from "@date-fns/tz";
 import { format, formatDistanceToNowStrict, isToday, isYesterday } from "date-fns";
 import { es } from "date-fns/locale";
 
 const DEFAULT_LOCALE = "es-MX";
+
+/**
+ * Display time zone for formatted dates. Read from a public env var so server rendering
+ * (UTC on Vercel — `TZ` is reserved there) and the browser format identically, in the
+ * business's zone. Business *calculations* use the tenant zone (see lib/utils/time-zone.ts).
+ */
+export const DISPLAY_TIME_ZONE = process.env.NEXT_PUBLIC_DEFAULT_TIMEZONE || "UTC";
+
+function zoned(date: Date | string): TZDate {
+  return new TZDate(typeof date === "string" ? new Date(date) : date, DISPLAY_TIME_ZONE);
+}
 
 export function formatCurrency(
   value: number | string | null | undefined,
@@ -29,26 +41,23 @@ export function formatPercent(value: number | null | undefined, digits = 1): str
 
 export function formatDate(date: Date | string | null | undefined): string {
   if (!date) return "—";
-  const d = typeof date === "string" ? new Date(date) : date;
-  return format(d, "d MMM yyyy", { locale: es });
+  return format(zoned(date), "d MMM yyyy", { locale: es });
 }
 
 export function formatDateTime(date: Date | string | null | undefined): string {
   if (!date) return "—";
-  const d = typeof date === "string" ? new Date(date) : date;
-  return format(d, "d MMM yyyy, HH:mm", { locale: es });
+  return format(zoned(date), "d MMM yyyy, HH:mm", { locale: es });
 }
 
 export function formatTime(date: Date | string | null | undefined): string {
   if (!date) return "—";
-  const d = typeof date === "string" ? new Date(date) : date;
-  return format(d, "HH:mm", { locale: es });
+  return format(zoned(date), "HH:mm", { locale: es });
 }
 
 /** "hoy 14:30" / "ayer" / "hace 3 días" style label for timelines. */
 export function formatRelative(date: Date | string | null | undefined): string {
   if (!date) return "—";
-  const d = typeof date === "string" ? new Date(date) : date;
+  const d = zoned(date);
   if (isToday(d)) return `hoy ${format(d, "HH:mm")}`;
   if (isYesterday(d)) return `ayer ${format(d, "HH:mm")}`;
   return formatDistanceToNowStrict(d, { addSuffix: true, locale: es });

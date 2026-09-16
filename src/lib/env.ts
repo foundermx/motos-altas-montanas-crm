@@ -13,6 +13,8 @@ const serverEnvSchema = z.object({
   NEXT_PUBLIC_APP_URL: z.url().default("http://localhost:3000"),
   NEXT_PUBLIC_APP_NAME: z.string().trim().max(80).optional(),
   NEXT_PUBLIC_BRAND_LOGO: z.string().trim().max(300).optional(),
+  /** IANA zone used to FORMAT dates (server and browser alike). Business calculations use the tenant zone. */
+  NEXT_PUBLIC_DEFAULT_TIMEZONE: z.string().trim().max(64).optional(),
   WHATSAPP_PROVIDER: z.enum(["none"]).default("none"),
 });
 

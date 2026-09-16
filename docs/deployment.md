@@ -28,6 +28,9 @@ vercel env add DATABASE_URL_MIGRATIONS production
 vercel env add BETTER_AUTH_SECRET production      # openssl rand -base64 32
 vercel env add BETTER_AUTH_URL production         # https://tu-dominio
 vercel env add NEXT_PUBLIC_APP_URL production     # https://tu-dominio
+vercel env add NEXT_PUBLIC_APP_NAME production    # nombre mostrado en login/título
+vercel env add NEXT_PUBLIC_BRAND_LOGO production  # /logo.png
+vercel env add NEXT_PUBLIC_DEFAULT_TIMEZONE production  # America/Mexico_City
 vercel --prod
 ```
 
