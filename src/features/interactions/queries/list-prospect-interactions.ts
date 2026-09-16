@@ -28,6 +28,9 @@ export type InteractionListItem = {
  * Interaction history of one prospect, newest first. The prospect is loaded through
  * `getProspectOrThrow` so tenant + scope are enforced before touching the history.
  */
+/** Most recent interactions shown in the timeline (older history stays in the activity log). */
+const INTERACTIONS_MAX_ITEMS = 100;
+
 export async function listProspectInteractions(
   ctx: TenantContext,
   prospectId: string,
@@ -55,5 +58,6 @@ export async function listProspectInteractions(
     .leftJoin(outcomeCatalog, eq(outcomeCatalog.id, interactions.outcomeId))
     .innerJoin(users, eq(users.id, interactions.userId))
     .where(and(eq(interactions.tenantId, ctx.tenantId), eq(interactions.prospectId, prospect.id)))
-    .orderBy(desc(interactions.occurredAt), desc(interactions.createdAt));
+    .orderBy(desc(interactions.occurredAt), desc(interactions.createdAt))
+    .limit(INTERACTIONS_MAX_ITEMS);
 }

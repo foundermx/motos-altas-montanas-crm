@@ -13,6 +13,7 @@ import { getUserOptions } from "@/features/users/queries/get-assignable-users";
 import { resolveBranchFilter, scopeCondition } from "@/lib/permissions/scope";
 import type { TenantContext } from "@/lib/tenant/types";
 import { resolvePeriod, type DateRange } from "@/lib/utils/date-range";
+import { tenantTimeZone } from "@/lib/utils/time-zone";
 
 import type { ProspectFilters, ProspectSortField } from "../schemas/prospect-filters-schema";
 
@@ -61,11 +62,12 @@ const SORT_COLUMNS = {
 export function resolveProspectDateRange(
   filters: ProspectFilters,
   now = new Date(),
+  tz?: string,
 ): DateRange | null {
   if (filters.period)
-    return resolvePeriod(filters.period, { from: filters.from, to: filters.to }, now);
+    return resolvePeriod(filters.period, { from: filters.from, to: filters.to }, now, tz);
   if (filters.from || filters.to)
-    return resolvePeriod("custom", { from: filters.from, to: filters.to }, now);
+    return resolvePeriod("custom", { from: filters.from, to: filters.to }, now, tz);
   return null;
 }
 
@@ -132,7 +134,7 @@ export async function listProspects(
     );
   }
 
-  const range = resolveProspectDateRange(filters);
+  const range = resolveProspectDateRange(filters, new Date(), tenantTimeZone(ctx));
   if (range) {
     conditions.push(gte(prospects.createdAt, range.from), lte(prospects.createdAt, range.to));
   }

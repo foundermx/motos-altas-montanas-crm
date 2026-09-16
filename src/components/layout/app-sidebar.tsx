@@ -1,3 +1,4 @@
+import { getReminderCounts } from "@/features/follow-ups/queries/get-reminder-counts";
 import { can } from "@/lib/permissions/can";
 import type { TenantContext } from "@/lib/tenant/types";
 
@@ -14,16 +15,24 @@ import {
 } from "@/components/ui/sidebar";
 
 import { NAV_SECTIONS } from "./nav-config";
-import { SidebarNavItem } from "./sidebar-nav-item";
+import { SidebarNavItem, type NavBadge } from "./sidebar-nav-item";
 import { TenantSwitcher } from "./tenant-switcher";
 import { UserMenu } from "./user-menu";
 
 /** Server component: filters navigation by the actor's permissions before it reaches the client. */
-export function AppSidebar({ ctx }: { ctx: TenantContext }) {
+export async function AppSidebar({ ctx }: { ctx: TenantContext }) {
   const sections = NAV_SECTIONS.map((s) => ({
     ...s,
     items: s.items.filter((item) => can(ctx, item.permission)),
   })).filter((s) => s.items.length > 0);
+
+  // In-app reminders: overdue (red) or due-today (brand) counter on "Seguimientos".
+  let reminderBadge: NavBadge | null = null;
+  if (can(ctx, "follow_ups:manage")) {
+    const counts = await getReminderCounts(ctx);
+    if (counts.overdue > 0) reminderBadge = { count: counts.overdue, tone: "danger" };
+    else if (counts.today > 0) reminderBadge = { count: counts.today, tone: "default" };
+  }
 
   return (
     <Sidebar collapsible="icon">

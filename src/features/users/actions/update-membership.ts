@@ -12,6 +12,7 @@ import { diffChanges, recordActivity } from "@/lib/audit";
 import { AppError } from "@/lib/errors/app-error";
 
 import { countActiveAdmins, getMembershipOrThrow } from "../queries/get-membership-or-throw";
+import { assertIdentityOwnedByTenant } from "../queries/identity-ownership";
 import { updateMembershipSchema } from "../schemas/user-schema";
 import {
   assertCanManageMembership,
@@ -76,6 +77,7 @@ export async function updateMembership(input: unknown) {
         }
 
         const nameChanged = input.name !== before.name;
+        if (nameChanged && !isSelf) await assertIdentityOwnedByTenant(ctx, before.userId);
         const roleChanged = next.role !== before.role;
         const branchChanged = next.branchId !== before.branchId;
         if (!nameChanged && !roleChanged && !branchChanged) return { id: before.id };

@@ -24,7 +24,8 @@ type Props = {
 export async function DashboardChartsSection({ ctx, filters, periodLabel, isOwnScope }: Props) {
   const [charts, today] = await Promise.all([
     getDashboardCharts(ctx, filters, { includeSellerSeries: !isOwnScope }),
-    isOwnScope ? getTodayFollowUps(ctx, 5) : null,
+    // Everyone gets their own "Hoy" list (managers also carry follow-ups).
+    getTodayFollowUps(ctx, 5),
   ]);
 
   const bucketLabel = charts.bucket === "day" ? "por día" : "por semana";
@@ -32,7 +33,7 @@ export async function DashboardChartsSection({ ctx, filters, periodLabel, isOwnS
 
   return (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-2" data-testid="dashboard-charts">
-      {today ? <TodayFollowUps items={today} /> : null}
+      <TodayFollowUps items={today} />
 
       <ChartCard
         title="Prospectos nuevos"

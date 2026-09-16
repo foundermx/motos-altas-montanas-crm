@@ -10,6 +10,7 @@ import { prospects } from "@/db/schema/prospects";
 import { getUserOptions, type UserOption } from "@/features/users/queries/get-assignable-users";
 import { getDataScope, scopeCondition } from "@/lib/permissions/scope";
 import type { TenantContext } from "@/lib/tenant/types";
+import { tenantTimeZone } from "@/lib/utils/time-zone";
 import { fullName } from "@/lib/utils/format";
 
 import type { AgendaFilters } from "../schemas/follow-up-schema";
@@ -141,6 +142,6 @@ export async function listAgenda(
     items,
     effective: { assignedUserId, status: filters.status },
     userOptions,
-    summary: bucketCounts(bucketFollowUps(pendingRows)),
+    summary: bucketCounts(bucketFollowUps(pendingRows, new Date(), tenantTimeZone(ctx))),
   };
 }

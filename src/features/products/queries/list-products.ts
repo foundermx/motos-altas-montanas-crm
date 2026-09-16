@@ -45,7 +45,7 @@ export async function listProducts(
   const conditions: (SQL | undefined)[] = [eq(products.tenantId, ctx.tenantId)];
   if (!filters.includeInactive) conditions.push(eq(products.isActive, true));
   if (filters.q) {
-    const term = `%${filters.q}%`;
+    const term = `%${filters.q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
     conditions.push(
       or(ilike(products.name, term), ilike(products.brand, term), ilike(products.model, term)),
     );

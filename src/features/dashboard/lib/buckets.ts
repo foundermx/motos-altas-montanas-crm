@@ -8,6 +8,7 @@ import {
 } from "date-fns";
 
 import type { DateRange } from "@/lib/utils/date-range";
+import { inZone } from "@/lib/utils/time-zone";
 
 export type Bucket = "day" | "week";
 
@@ -23,10 +24,10 @@ export function bucketKey(date: Date): string {
 }
 
 /** Every bucket start inside the range, in order, so charts show zero-filled gaps. */
-export function enumerateBuckets(range: DateRange, bucket: Bucket): string[] {
+export function enumerateBuckets(range: DateRange, bucket: Bucket, tz?: string): string[] {
   const keys: string[] = [];
-  let cursor =
-    bucket === "day" ? startOfDay(range.from) : startOfWeek(range.from, { weekStartsOn: 1 });
+  const from = tz ? inZone(range.from, tz) : range.from;
+  let cursor = bucket === "day" ? startOfDay(from) : startOfWeek(from, { weekStartsOn: 1 });
   const end = range.to;
   while (cursor <= end) {
     keys.push(bucketKey(cursor));

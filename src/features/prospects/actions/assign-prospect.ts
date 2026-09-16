@@ -11,6 +11,8 @@ import { runAction } from "@/lib/actions/run-action";
 import { fullName } from "@/lib/utils/format";
 
 import { getMemberNames } from "../queries/get-member-names";
+import { reassignPendingFollowUps } from "@/features/follow-ups/services/reassign-pending-follow-ups";
+
 import { getProspectOrThrow } from "../queries/get-prospect-or-throw";
 import { assignProspectSchema } from "../schemas/prospect-schema";
 
@@ -36,6 +38,11 @@ export async function assignProspect(input: unknown) {
             .update(prospects)
             .set({ assignedUserId: input.assignedUserId })
             .where(and(eq(prospects.id, input.id), eq(prospects.tenantId, ctx.tenantId)));
+          const movedFollowUps = await reassignPendingFollowUps(tx, ctx, {
+            prospectId: input.id,
+            fromUserId: before.assignedUserId,
+            toUserId: input.assignedUserId,
+          });
           await recordActivity(tx, {
             tenantId: ctx.tenantId,
             actorUserId: ctx.userId,
@@ -45,7 +52,11 @@ export async function assignProspect(input: unknown) {
             entityLabel: fullName(before.firstName, before.lastName),
             branchId: before.branchId,
             changes: { assignedUser: { from: fromName, to: to?.name ?? null } },
-            metadata: { fromUserId: before.assignedUserId, toUserId: input.assignedUserId },
+            metadata: {
+              fromUserId: before.assignedUserId,
+              toUserId: input.assignedUserId,
+              movedFollowUps,
+            },
           });
         });
 

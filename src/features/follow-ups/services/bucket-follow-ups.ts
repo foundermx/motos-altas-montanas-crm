@@ -1,5 +1,7 @@
 import { addDays, endOfDay, isSameDay, startOfDay, startOfWeek } from "date-fns";
 
+import { inZone } from "@/lib/utils/time-zone";
+
 /** Agenda buckets for pending follow-ups, relative to a reference instant. */
 export type AgendaBucket = "overdue" | "today" | "upcoming" | "later";
 
@@ -24,11 +26,12 @@ export const UPCOMING_DAYS = 7;
  *  - upcoming → tomorrow … today + 7 days (end of day)
  *  - later    → anything after that
  */
-export function bucketFor(dueAt: Date, now: Date = new Date()): AgendaBucket {
+export function bucketFor(dueAt: Date, now: Date = new Date(), tz?: string): AgendaBucket {
+  const base = tz ? inZone(now, tz) : now;
   const t = dueAt.getTime();
-  if (t < startOfDay(now).getTime()) return "overdue";
-  if (t <= endOfDay(now).getTime()) return "today";
-  if (t <= endOfDay(addDays(now, UPCOMING_DAYS)).getTime()) return "upcoming";
+  if (t < startOfDay(base).getTime()) return "overdue";
+  if (t <= endOfDay(base).getTime()) return "today";
+  if (t <= endOfDay(addDays(base, UPCOMING_DAYS)).getTime()) return "upcoming";
   return "later";
 }
 
@@ -36,9 +39,10 @@ export function bucketFor(dueAt: Date, now: Date = new Date()): AgendaBucket {
 export function bucketFollowUps<T extends { dueAt: Date }>(
   items: readonly T[],
   now: Date = new Date(),
+  tz?: string,
 ): Bucketed<T> {
   const out: Bucketed<T> = { overdue: [], today: [], upcoming: [], later: [] };
-  for (const item of items) out[bucketFor(item.dueAt, now)].push(item);
+  for (const item of items) out[bucketFor(item.dueAt, now, tz)].push(item);
   return out;
 }
 
@@ -52,8 +56,8 @@ export function bucketCounts<T>(b: Bucketed<T>): Record<AgendaBucket, number> {
 }
 
 /** Monday of the week containing `date` (commercial convention in MX). */
-export function weekStartOf(date: Date): Date {
-  return startOfWeek(date, { weekStartsOn: 1 });
+export function weekStartOf(date: Date, tz?: string): Date {
+  return startOfWeek(tz ? inZone(date, tz) : date, { weekStartsOn: 1 });
 }
 
 export type WeekDay<T> = { date: Date; items: T[] };
@@ -62,13 +66,16 @@ export type WeekDay<T> = { date: Date; items: T[] };
 export function groupByWeekDay<T extends { dueAt: Date }>(
   items: readonly T[],
   weekStart: Date,
+  tz?: string,
 ): WeekDay<T>[] {
+  const start = tz ? inZone(weekStart, tz) : weekStart;
   const days: WeekDay<T>[] = Array.from({ length: 7 }, (_, i) => ({
-    date: startOfDay(addDays(weekStart, i)),
+    date: startOfDay(addDays(start, i)),
     items: [],
   }));
   for (const item of items) {
-    const day = days.find((d) => isSameDay(d.date, item.dueAt));
+    const due = tz ? inZone(item.dueAt, tz) : item.dueAt;
+    const day = days.find((d) => isSameDay(d.date, due));
     if (day) day.items.push(item);
   }
   return days;

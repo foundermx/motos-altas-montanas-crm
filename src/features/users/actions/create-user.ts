@@ -7,6 +7,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/db/client";
 import { users } from "@/db/schema/auth";
 import { memberships } from "@/db/schema/memberships";
+import { isIdentityOwnedByTenant } from "../queries/identity-ownership";
 import { getBranchOrThrow } from "@/features/branches/queries/get-branches";
 import { runAction } from "@/lib/actions/run-action";
 import { recordActivity } from "@/lib/audit";
@@ -20,8 +21,9 @@ import { assertCanManageUsers, assertRoleAssignment } from "../services/membersh
  * Creates a member of the current tenant.
  *  - New identity: `auth.api.signUpEmail` (server-side, `autoSignIn: false`) + membership.
  *    If the membership insert fails the fresh user is deleted (compensation).
- *  - Existing identity (same email in another tenant): only the membership is created and the
- *    password is ignored — this is how one person belongs to several organizations.
+ *  - Existing identity without memberships elsewhere (e.g. removed and re-added): only the
+ *    membership is created; the password is ignored.
+ *  - Identity that belongs to another tenant ⇒ opaque CONFLICT (see identity-ownership.ts).
  *  - Already a member of this tenant ⇒ CONFLICT.
  */
 export async function createUser(input: unknown) {
@@ -57,6 +59,13 @@ export async function createUser(input: unknown) {
           });
           if (member) {
             throw AppError.conflict("Ya existe un usuario con ese correo en la organización");
+          }
+          // Identities that belong to another tenant are never attached from here (account
+          // takeover vector). The message is deliberately opaque about other organizations.
+          if (!(await isIdentityOwnedByTenant(ctx, existing.id))) {
+            throw AppError.conflict(
+              "Ese correo no está disponible. Usa otro correo o contacta a soporte.",
+            );
           }
           userId = existing.id;
           displayName = existing.name;
@@ -127,7 +136,7 @@ export async function createUser(input: unknown) {
 
         revalidatePath("/users");
         revalidatePath("/branches");
-        return { id: membershipId, userId };
+        return { id: membershipId };
       },
     },
     input,

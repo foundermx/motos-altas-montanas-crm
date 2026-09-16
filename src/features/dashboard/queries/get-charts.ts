@@ -228,9 +228,9 @@ export async function getDashboardCharts(
 ): Promise<DashboardCharts> {
   const where = prospectScopeWhere(ctx, filters);
   const { range } = filters;
+  const tz = bucketTimeZone(ctx);
   const bucket = chooseBucket(range);
-  const keys = enumerateBuckets(range, bucket);
-  const tz = bucketTimeZone();
+  const keys = enumerateBuckets(range, bucket, tz);
   const includeSellers = opts.includeSellerSeries ?? true;
   const compare = can(ctx, "dashboard:compare_branches");
 

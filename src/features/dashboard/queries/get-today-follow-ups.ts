@@ -3,6 +3,8 @@ import "server-only";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { endOfDay } from "date-fns";
 
+import { inZone, tenantTimeZone } from "@/lib/utils/time-zone";
+
 import { db } from "@/db/client";
 import { followUps } from "@/db/schema/follow-ups";
 import { prospects } from "@/db/schema/prospects";
@@ -51,7 +53,7 @@ export async function getTodayFollowUps(ctx: TenantContext, limit = 5): Promise<
         eq(followUps.tenantId, ctx.tenantId),
         eq(followUps.assignedUserId, ctx.userId),
         eq(followUps.status, "pending"),
-        sql`${followUps.dueAt} <= ${endOfDay(now).toISOString()}::timestamptz`,
+        sql`${followUps.dueAt} <= ${endOfDay(inZone(now, tenantTimeZone(ctx))).toISOString()}::timestamptz`,
       ),
     )
     .orderBy(asc(followUps.dueAt))

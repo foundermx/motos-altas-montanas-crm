@@ -7,6 +7,7 @@ import { revokeUserSessions } from "@/lib/auth/revoke-user-sessions";
 import { setUserPassword } from "@/lib/auth/set-user-password";
 
 import { getMembershipOrThrow } from "../queries/get-membership-or-throw";
+import { assertIdentityOwnedByTenant } from "../queries/identity-ownership";
 import { resetPasswordSchema } from "../schemas/user-schema";
 import { assertCanManageMembership, assertCanManageUsers } from "../services/membership-rules";
 
@@ -24,6 +25,7 @@ export async function resetUserPassword(input: unknown) {
         assertCanManageUsers(ctx);
         const target = await getMembershipOrThrow(ctx, input.id);
         assertCanManageMembership(ctx, target, { allowSelf: true });
+        if (target.userId !== ctx.userId) await assertIdentityOwnedByTenant(ctx, target.userId);
 
         await setUserPassword(target.userId, input.password);
         // Resetting your own password keeps the current session (like a regular password change).

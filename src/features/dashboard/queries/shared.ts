@@ -4,6 +4,7 @@ import { and, eq, type SQL } from "drizzle-orm";
 
 import { prospects } from "@/db/schema/prospects";
 import { scopeCondition } from "@/lib/permissions/scope";
+import { tenantTimeZone } from "@/lib/utils/time-zone";
 import type { TenantContext } from "@/lib/tenant/types";
 
 import type { DashboardFilters } from "../schemas/dashboard-filters-schema";
@@ -31,6 +32,6 @@ export function prospectScopeWhere(ctx: TenantContext, filters: DashboardFilters
  * Time zone used to bucket timestamps by calendar day/week. Matches `resolvePeriod`, which
  * computes range boundaries with the server's local time, so SQL buckets and JS buckets agree.
  */
-export function bucketTimeZone(): string {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+export function bucketTimeZone(ctx: TenantContext): string {
+  return tenantTimeZone(ctx);
 }

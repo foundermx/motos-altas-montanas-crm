@@ -1,5 +1,6 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { betterAuth } from "better-auth";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 
 import { db } from "@/db/client";
@@ -32,7 +33,18 @@ export const auth = betterAuth({
   session: {
     expiresIn: 60 * 60 * 24 * 7, // 7 days
     updateAge: 60 * 60 * 24, // refresh once a day
-    cookieCache: { enabled: true, maxAge: 5 * 60 },
+    // No cookie cache: every request validates the session row, so administrative revocation
+    // (deactivation, password reset) takes effect immediately instead of after the cache TTL.
+    cookieCache: { enabled: false },
+  },
+  hooks: {
+    // Defense in depth for the proxy rule: sign-up over HTTP is rejected inside Better Auth too.
+    // Server-side `auth.api.signUpEmail` (user management, seed, tenant:create) has no `ctx.request`.
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path.startsWith("/sign-up") && ctx.request) {
+        throw new APIError("NOT_FOUND", { message: "Sign-up is disabled" });
+      }
+    }),
   },
   plugins: [nextCookies()],
 });

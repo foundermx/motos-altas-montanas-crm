@@ -1,3 +1,4 @@
+import { TZDate } from "@date-fns/tz";
 import { describe, expect, it } from "vitest";
 
 import type { TenantContext } from "@/lib/tenant/types";
@@ -17,7 +18,7 @@ function ctx(role: TenantContext["role"], branchId: string | null, userId = "u-1
     userId,
     user: { id: userId, name: "U", email: "u@x.local", image: null },
     tenantId: T1,
-    tenant: { id: T1, name: "T", slug: "t", settings: {} },
+    tenant: { id: T1, name: "T", slug: "t", settings: { timezone: TZ } },
     membershipId: "m-1",
     role,
     branchId,
@@ -26,7 +27,10 @@ function ctx(role: TenantContext["role"], branchId: string | null, userId = "u-1
   };
 }
 
+const TZ = "America/Mexico_City";
 const NOW = new Date(2026, 8, 15, 12, 0, 0); // 15 sep 2026 (local)
+/** Calendar view of an instant in the tenant time zone (tests must not depend on the process zone). */
+const inTz = (d: Date) => new TZDate(d, TZ);
 
 describe("parseDashboardFilters()", () => {
   it("defaults to month with no filters", () => {
@@ -73,9 +77,9 @@ describe("parseDashboardFilters()", () => {
 describe("resolveDashboardFilters()", () => {
   it("resolves the month range by default", () => {
     const f = resolveDashboardFilters(ctx("admin", null), parseDashboardFilters({}), [], NOW);
-    expect(f.range.from).toEqual(new Date(2026, 8, 1, 0, 0, 0, 0));
-    expect(f.range.to.getMonth()).toBe(8);
-    expect(f.range.to.getDate()).toBe(30);
+    expect(f.range.from.getTime()).toBe(new TZDate(2026, 8, 1, 0, 0, 0, 0, TZ).getTime());
+    expect(inTz(f.range.to).getMonth()).toBe(8);
+    expect(inTz(f.range.to).getDate()).toBe(30);
   });
 
   it("tenant-wide roles may narrow by branch and by an allowed user", () => {
@@ -127,9 +131,9 @@ describe("resolveDashboardFilters()", () => {
       [],
       NOW,
     );
-    expect(f.range.from.getDate()).toBe(1);
-    expect(f.range.to.getDate()).toBe(10);
-    expect(f.range.to.getHours()).toBe(23);
+    expect(inTz(f.range.from).getDate()).toBe(1);
+    expect(inTz(f.range.to).getDate()).toBe(10);
+    expect(inTz(f.range.to).getHours()).toBe(23);
   });
 
   it("produces a stable key", () => {

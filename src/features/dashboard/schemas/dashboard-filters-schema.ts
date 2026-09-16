@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getDataScope, resolveBranchFilter } from "@/lib/permissions/scope";
 import type { TenantContext } from "@/lib/tenant/types";
 import { resolvePeriod, type DateRange } from "@/lib/utils/date-range";
+import { tenantTimeZone } from "@/lib/utils/time-zone";
 import { getParam, type SearchParams } from "@/lib/utils/search-params";
 import { periodPresetSchema, type PeriodPreset } from "@/lib/validation/common";
 
@@ -60,6 +61,15 @@ export type DashboardFilters = {
   assignedUserId: string | null;
 };
 
+/** Longest custom period the dashboard will aggregate (keeps bucket series bounded). */
+export const MAX_RANGE_DAYS = 366;
+
+function clampRange(range: DateRange): DateRange {
+  const maxMs = MAX_RANGE_DAYS * 24 * 60 * 60 * 1000;
+  if (range.to.getTime() - range.from.getTime() <= maxMs) return range;
+  return { from: new Date(range.to.getTime() - maxMs), to: range.to };
+}
+
 export function resolveDashboardFilters(
   ctx: TenantContext,
   input: DashboardFiltersInput,
@@ -69,10 +79,13 @@ export function resolveDashboardFilters(
   const scope = getDataScope(ctx);
   // Order the custom bounds before resolving so an inverted pair keeps full calendar days.
   const inverted = input.from && input.to && input.from > input.to;
-  const range = resolvePeriod(
-    input.period,
-    inverted ? { from: input.to, to: input.from } : { from: input.from, to: input.to },
-    now,
+  const range = clampRange(
+    resolvePeriod(
+      input.period,
+      inverted ? { from: input.to, to: input.from } : { from: input.from, to: input.to },
+      now,
+      tenantTimeZone(ctx),
+    ),
   );
 
   let assignedUserId: string | null = null;

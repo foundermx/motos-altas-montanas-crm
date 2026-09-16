@@ -24,6 +24,7 @@ import { can } from "@/lib/permissions/can";
 import { getDataScope } from "@/lib/permissions/scope";
 import { requireTenantContextOrRedirect } from "@/lib/tenant/get-tenant-context";
 import { getParam } from "@/lib/utils/search-params";
+import { calendarDayInZone, tenantTimeZone } from "@/lib/utils/time-zone";
 
 export const metadata: Metadata = { title: "Seguimientos" };
 
@@ -41,7 +42,8 @@ export default async function FollowUpsPage(props: PageProps<"/follow-ups">) {
   const base = parsed.success ? parsed.data : agendaFiltersSchema.parse({});
 
   const now = new Date();
-  const weekStart = weekStartOf(base.date ?? now);
+  const tz = tenantTimeZone(ctx);
+  const weekStart = weekStartOf(base.date ? calendarDayInZone(base.date, tz) : now, tz);
   const filters =
     base.view === "week" ? { ...base, from: weekStart, to: addDays(weekStart, 7) } : base;
 
@@ -84,10 +86,10 @@ export default async function FollowUpsPage(props: PageProps<"/follow-ups">) {
           weekStart={weekStart}
         />
         {filters.view === "week" ? (
-          <AgendaWeek days={groupByWeekDay(items, weekStart)} />
+          <AgendaWeek days={groupByWeekDay(items, weekStart, tz)} />
         ) : (
           <AgendaList
-            buckets={bucketFollowUps(items, now)}
+            buckets={bucketFollowUps(items, now, tz)}
             showBuckets={result.effective.status === "pending"}
           />
         )}

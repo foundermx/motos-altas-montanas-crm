@@ -8,6 +8,7 @@ import { prospects } from "@/db/schema/prospects";
 import { recordActivity } from "@/lib/audit";
 import { AppError } from "@/lib/errors/app-error";
 import { runAction } from "@/lib/actions/run-action";
+import { canAccessRecord } from "@/lib/permissions/scope";
 
 import { getFollowUpOrThrow } from "../queries/get-follow-up-or-throw";
 import { completeFollowUpSchema } from "../schemas/follow-up-schema";
@@ -38,12 +39,14 @@ export async function completeFollowUp(input: unknown) {
             .set({ status: "completed", completedAt: now, notes })
             .where(and(eq(followUps.id, followUp.id), eq(followUps.tenantId, ctx.tenantId)));
           // Completing a follow-up counts as contact; last contact only moves forward.
-          await tx
-            .update(prospects)
-            .set({
-              lastContactAt: sql`greatest(coalesce(${prospects.lastContactAt}, ${nowIso}::timestamptz), ${nowIso}::timestamptz)`,
-            })
-            .where(and(eq(prospects.id, prospect.id), eq(prospects.tenantId, ctx.tenantId)));
+          // Skipped when the actor only reaches the follow-up as its assignee (prospect out of scope).
+          if (canAccessRecord(ctx, prospect))
+            await tx
+              .update(prospects)
+              .set({
+                lastContactAt: sql`greatest(coalesce(${prospects.lastContactAt}, ${nowIso}::timestamptz), ${nowIso}::timestamptz)`,
+              })
+              .where(and(eq(prospects.id, prospect.id), eq(prospects.tenantId, ctx.tenantId)));
           await recordActivity(tx, {
             tenantId: ctx.tenantId,
             actorUserId: ctx.userId,
