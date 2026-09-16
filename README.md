@@ -27,23 +27,23 @@ pnpm dev                            # http://localhost:3000
 
 Usuarios del seed (contraseña `Password123!`):
 
-| Rol | Correo |
-|-----|--------|
-| Director / Admin | admin@demo.local |
-| Gerente General | gerente@demo.local |
+| Rol                 | Correo                                              |
+| ------------------- | --------------------------------------------------- |
+| Director / Admin    | admin@demo.local                                    |
+| Gerente General     | gerente@demo.local                                  |
 | Gerente de Sucursal | gerente.centro@demo.local, gerente.norte@demo.local |
-| Vendedor | vendedor1@demo.local … vendedor4@demo.local |
+| Vendedor            | vendedor1@demo.local … vendedor4@demo.local         |
 
 ## Scripts
 
-| Comando | Descripción |
-|---------|-------------|
-| `pnpm dev` / `pnpm build` / `pnpm start` | Next.js |
-| `pnpm typecheck` · `pnpm lint` · `pnpm test` · `pnpm format` | Calidad |
-| `pnpm db:generate` | Genera una migración a partir de `src/db/schema` |
-| `pnpm db:migrate` | Aplica migraciones pendientes |
-| `pnpm db:seed` / `pnpm db:reset` | Datos de desarrollo (rechazado en producción) |
-| `pnpm tenant:create --name … --slug … --admin-email … --admin-name … --password …` | Provisiona un tenant real con su primer admin |
+| Comando                                                                            | Descripción                                                      |
+| ---------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `pnpm dev` / `pnpm build` / `pnpm start`                                           | Next.js                                                          |
+| `pnpm typecheck` · `pnpm lint` · `pnpm test` · `pnpm test:e2e` · `pnpm format`     | Calidad (unitarios con Vitest, E2E con Playwright sobre el seed) |
+| `pnpm db:generate`                                                                 | Genera una migración a partir de `src/db/schema`                 |
+| `pnpm db:migrate`                                                                  | Aplica migraciones pendientes                                    |
+| `pnpm db:seed` / `pnpm db:reset`                                                   | Datos de desarrollo (rechazado en producción)                    |
+| `pnpm tenant:create --name … --slug … --admin-email … --admin-name … --password …` | Provisiona un tenant real con su primer admin                    |
 
 ## Estructura
 

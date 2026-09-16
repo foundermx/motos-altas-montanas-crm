@@ -20,7 +20,8 @@
     "db:reset": "tsx --conditions=react-server --env-file=.env.local src/db/seed/reset.ts",
     "tenant:create": "tsx --conditions=react-server --env-file=.env.local scripts/create-tenant.ts",
     "db:up": "docker compose up -d",
-    "db:down": "docker compose down"
+    "db:down": "docker compose down",
+    "test:e2e": "playwright test"
   },
   "packageManager": "pnpm@10.8.1",
   "dependencies": {
@@ -52,6 +53,7 @@
     "zod": "4.6.5"
   },
   "devDependencies": {
+    "@playwright/test": "^1.63.0",
     "@tailwindcss/postcss": "4.3.3",
     "@types/node": "20.19.43",
     "@types/react": "19.3.0",

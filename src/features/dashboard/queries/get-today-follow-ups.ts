@@ -51,7 +51,7 @@ export async function getTodayFollowUps(ctx: TenantContext, limit = 5): Promise<
         eq(followUps.tenantId, ctx.tenantId),
         eq(followUps.assignedUserId, ctx.userId),
         eq(followUps.status, "pending"),
-        sql`${followUps.dueAt} <= ${endOfDay(now)}`,
+        sql`${followUps.dueAt} <= ${endOfDay(now).toISOString()}::timestamptz`,
       ),
     )
     .orderBy(asc(followUps.dueAt))

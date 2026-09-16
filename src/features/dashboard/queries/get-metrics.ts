@@ -46,8 +46,9 @@ export async function getDashboardMetrics(
 ): Promise<DashboardMetrics> {
   const where = prospectScopeWhere(ctx, filters);
   const { from, to } = filters.range;
+  // Dates inside raw sql templates must be serialized explicitly (postgres-js has no column mapper here).
   const inRange = (col: typeof prospects.createdAt | typeof prospects.convertedAt) =>
-    sql`${col} >= ${from} and ${col} <= ${to}`;
+    sql`${col} >= ${from.toISOString()}::timestamptz and ${col} <= ${to.toISOString()}::timestamptz`;
 
   const prospectAgg = db
     .select({
@@ -70,7 +71,7 @@ export async function getDashboardMetrics(
 
   const followUpAgg = db
     .select({
-      pendingFollowUps: count(sql`${followUps.dueAt} <= ${to}`),
+      pendingFollowUps: count(sql`${followUps.dueAt} <= ${to.toISOString()}::timestamptz`),
       overdueFollowUps: count(sql`${followUps.dueAt} < now()`),
     })
     .from(followUps)

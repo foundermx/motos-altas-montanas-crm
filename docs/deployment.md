@@ -4,7 +4,7 @@
 
 1. Crea un proyecto de Supabase (región cercana a los usuarios). Supabase solo aporta PostgreSQL; **no** se usa
    Supabase Auth ni se modifica el schema desde su dashboard.
-2. En *Project Settings → Database → Connection string* copia:
+2. En _Project Settings → Database → Connection string_ copia:
    - **Transaction pooler** (puerto `6543`) → `DATABASE_URL` (runtime de la app; el driver usa `prepare: false`).
    - **Session / Direct** (puerto `5432`) → `DATABASE_URL_MIGRATIONS` (solo para `drizzle-kit`).
 3. Aplica las migraciones desde tu máquina o CI:
@@ -35,6 +35,7 @@ Repite las variables para `preview` apuntando a una base de datos de **staging**
 `vercel env pull .env.local` sincroniza variables al entorno local si prefieres no usar Docker.
 
 Notas:
+
 - Runtime Node.js (Fluid Compute) por defecto; no usar `runtime = "edge"` (Better Auth y `postgres` requieren Node).
 - `proxy.ts` corre en cada request: solo lee la cookie de sesión, sin acceso a base de datos.
 - Las migraciones **no** se ejecutan en el build de Vercel; aplícalas antes de promover un deploy que las necesite

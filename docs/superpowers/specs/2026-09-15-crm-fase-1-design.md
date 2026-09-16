@@ -35,12 +35,12 @@ conversión, creado por, soft delete. Los campos exactos del Excel del cliente s
 
 ## Roles y visibilidad
 
-| Rol | Scope | Extras |
-|-----|-------|--------|
-| admin | tenant | sucursales, usuarios, productos, catálogos, configuración, comparación de sucursales |
-| general_manager | tenant | operación comercial global, asignación/transferencia, actividad, comparación |
-| branch_manager | sucursal | prospectos y vendedores de su sucursal, alta de vendedores, actividad de su sucursal |
-| seller | asignados | crear/actualizar sus prospectos, interacciones, seguimientos, métricas propias |
+| Rol             | Scope     | Extras                                                                               |
+| --------------- | --------- | ------------------------------------------------------------------------------------ |
+| admin           | tenant    | sucursales, usuarios, productos, catálogos, configuración, comparación de sucursales |
+| general_manager | tenant    | operación comercial global, asignación/transferencia, actividad, comparación         |
+| branch_manager  | sucursal  | prospectos y vendedores de su sucursal, alta de vendedores, actividad de su sucursal |
+| seller          | asignados | crear/actualizar sus prospectos, interacciones, seguimientos, métricas propias       |
 
 La matriz exacta está en `src/lib/permissions/permissions.ts` y está cubierta por tests.
 

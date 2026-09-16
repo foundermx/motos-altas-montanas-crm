@@ -1,6 +1,6 @@
 # ADR 002 — Autenticación con Better Auth (solo identidad)
 
-**Decisión.** Better Auth (email + password, sesiones en DB, cookies vía `nextCookies`) responde *quién es el usuario*.
+**Decisión.** Better Auth (email + password, sesiones en DB, cookies vía `nextCookies`) responde _quién es el usuario_.
 No se usa Supabase Auth. No se usan los plugins `organization`/`admin` de Better Auth para no mezclar tenancy ni
 roles con la capa de identidad: la relación usuario ↔ tenant ↔ rol ↔ sucursal pertenece al dominio (`memberships`).
 

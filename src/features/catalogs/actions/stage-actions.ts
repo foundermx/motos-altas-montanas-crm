@@ -49,7 +49,12 @@ export async function createStage(input: unknown) {
               await tx
                 .update(pipelineStages)
                 .set({ isDefault: false })
-                .where(inArray(pipelineStages.id, demote));
+                .where(
+                  and(
+                    eq(pipelineStages.tenantId, ctx.tenantId),
+                    inArray(pipelineStages.id, demote),
+                  ),
+                );
             }
           }
           const [row] = await tx
@@ -100,7 +105,12 @@ export async function updateStage(input: unknown) {
               await tx
                 .update(pipelineStages)
                 .set({ isDefault: false })
-                .where(inArray(pipelineStages.id, demote));
+                .where(
+                  and(
+                    eq(pipelineStages.tenantId, ctx.tenantId),
+                    inArray(pipelineStages.id, demote),
+                  ),
+                );
             }
           }
           await tx
@@ -216,7 +226,9 @@ export async function setDefaultStage(input: unknown) {
             await tx
               .update(pipelineStages)
               .set({ isDefault: false })
-              .where(inArray(pipelineStages.id, demote));
+              .where(
+                and(eq(pipelineStages.tenantId, ctx.tenantId), inArray(pipelineStages.id, demote)),
+              );
           }
           await tx
             .update(pipelineStages)

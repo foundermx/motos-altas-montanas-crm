@@ -59,8 +59,9 @@ const UNASSIGNED_LABEL = "Sin asignar";
 
 const countInt = sql<number>`count(*)::int`;
 
+/** Dates inside raw sql templates must be serialized explicitly (no column mapper applies). */
 function inRange(col: PgColumn, range: DashboardFilters["range"]): SQL {
-  return sql`${col} >= ${range.from} and ${col} <= ${range.to}`;
+  return sql`${col} >= ${range.from.toISOString()}::timestamptz and ${col} <= ${range.to.toISOString()}::timestamptz`;
 }
 
 /** `to_char(date_trunc(bucket, col AT TIME ZONE tz), 'YYYY-MM-DD')` — same key as `bucketKey()`. */
@@ -192,7 +193,7 @@ async function branchComparison(
         where,
         eq(followUps.tenantId, ctx.tenantId),
         eq(followUps.status, "pending"),
-        sql`${followUps.dueAt} <= ${range.to}`,
+        sql`${followUps.dueAt} <= ${range.to.toISOString()}::timestamptz`,
       ),
     )
     .groupBy(prospects.branchId)

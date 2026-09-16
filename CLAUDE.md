@@ -2,7 +2,7 @@
 
 # Motos de las Altas Montañas CRM — guía del proyecto
 
-CRM comercial **multi-tenant** (Next.js 16 App Router). Motos de las Altas Montañas es el *primer tenant*,
+CRM comercial **multi-tenant** (Next.js 16 App Router). Motos de las Altas Montañas es el _primer tenant_,
 no una condición del código. El core debe poder convertirse en el SaaS de Founder sin reconstruir tenancy,
 usuarios, memberships, roles, autorización, schema ni features principales.
 
@@ -24,7 +24,8 @@ shadcn v4: `Field`/`FieldLabel`/`FieldError` reemplazan al viejo `Form`; `cn` vi
 pnpm dev                 # http://localhost:3000
 pnpm typecheck           # next typegen + tsc (obligatorio antes de dar algo por terminado)
 pnpm lint                # eslint (react-hooks v7: no setState síncrono dentro de useEffect)
-pnpm test                # vitest (src/**/*.test.ts)
+pnpm test                # vitest (src/**/*.test.ts) — lógica pura: permisos, scope, reglas, schemas
+pnpm test:e2e            # playwright (e2e/*.spec.ts) contra el dev server + seed: flujos por rol y aislamiento
 pnpm format              # prettier
 pnpm db:up | db:down     # Postgres local (docker compose)
 pnpm db:generate         # nueva migración desde el schema (drizzle-kit)
@@ -98,16 +99,26 @@ Página (RSC) → query en features/<f>/queries → scopeCondition/assertCan →
 export async function updateBranch(input: unknown) {
   return runAction(
     {
-      schema: updateBranchSchema,          // features/<f>/schemas/*, Zod 4
-      permission: "branches:update",       // gate grueso (lib/permissions/permissions.ts)
+      schema: updateBranchSchema, // features/<f>/schemas/*, Zod 4
+      permission: "branches:update", // gate grueso (lib/permissions/permissions.ts)
       handler: async ({ input, ctx }) => {
-        const before = await getBranchOrThrow(ctx, input.id);      // SIEMPRE filtra por ctx.tenantId
+        const before = await getBranchOrThrow(ctx, input.id); // SIEMPRE filtra por ctx.tenantId
         if (!canAccessBranch(ctx, before.id)) throw AppError.notFound("Sucursal"); // fuera de scope ⇒ NOT_FOUND
         await db.transaction(async (tx) => {
-          await tx.update(branches).set(fields).where(and(eq(branches.id, input.id), eq(branches.tenantId, ctx.tenantId)));
-          await recordActivity(tx, { tenantId: ctx.tenantId, actorUserId: ctx.userId, action: "branch.updated",
-            entityType: "branch", entityId: input.id, entityLabel: fields.name, branchId: input.id,
-            changes: diffChanges(before, fields, AUDITED_FIELDS) });
+          await tx
+            .update(branches)
+            .set(fields)
+            .where(and(eq(branches.id, input.id), eq(branches.tenantId, ctx.tenantId)));
+          await recordActivity(tx, {
+            tenantId: ctx.tenantId,
+            actorUserId: ctx.userId,
+            action: "branch.updated",
+            entityType: "branch",
+            entityId: input.id,
+            entityLabel: fields.name,
+            branchId: input.id,
+            changes: diffChanges(before, fields, AUDITED_FIELDS),
+          });
         });
         revalidatePath("/branches");
         return { id: input.id };
@@ -127,14 +138,20 @@ export async function updateBranch(input: unknown) {
 
 ```ts
 const where = and(
-  scopeCondition(ctx, { tenantId: prospects.tenantId, branchId: prospects.branchId,
-                        assignedUserId: prospects.assignedUserId, deletedAt: prospects.deletedAt }),
-  filters.branchId ? eq(prospects.branchId, resolveBranchFilter(ctx, filters.branchId)!) : undefined,
+  scopeCondition(ctx, {
+    tenantId: prospects.tenantId,
+    branchId: prospects.branchId,
+    assignedUserId: prospects.assignedUserId,
+    deletedAt: prospects.deletedAt,
+  }),
+  filters.branchId
+    ? eq(prospects.branchId, resolveBranchFilter(ctx, filters.branchId)!)
+    : undefined,
 );
 ```
 
 - `scopeCondition` es la ÚNICA fuente del scope tenant/sucursal/vendedor: úsala en listados, búsqueda,
-  pipeline, seguimientos, dashboard y métricas. Los filtros solo *reducen*; `resolveBranchFilter` impide ampliar.
+  pipeline, seguimientos, dashboard y métricas. Los filtros solo _reducen_; `resolveBranchFilter` impide ampliar.
 - Detalle por id: cargar con `eq(tenantId, ctx.tenantId)` y luego `assertCanAccessRecord(ctx, row, "Prospecto")`.
 - Paginar en servidor (`paginationSchema`), seleccionar solo columnas necesarias, evitar N+1 (joins/subqueries).
 - Opciones para selects (`getBranchOptions`, vendedores asignables…) también respetan el scope.
@@ -157,8 +174,9 @@ Pasa a los client components solo datos serializables y flags `canX` derivados d
 ### Formulario (client) — copiar `features/branches/components/branch-form-sheet.tsx`
 
 react-hook-form + `zodResolver(formSchema)` (schema de formulario = strings) → action → `applyFieldErrors(form.setError, error)`
-+ `FormError` para el mensaje general + `toast` (sonner). Sheets/Dialogs montan el formulario solo cuando
-`open` (sin `useEffect` para resetear). Componentes `Field*` de shadcn; `SubmitButton` con `pending`.
+
+- `FormError` para el mensaje general + `toast` (sonner). Sheets/Dialogs montan el formulario solo cuando
+  `open` (sin `useEffect` para resetear). Componentes `Field*` de shadcn; `SubmitButton` con `pending`.
 
 ## Reglas no negociables
 
@@ -173,8 +191,19 @@ react-hook-form + `zodResolver(formSchema)` (schema de formulario = strings) →
 7. **No añadir dependencias** sin justificación; el stack actual resuelve casi todo.
 8. **Consistencia**: un solo patrón para actions, queries, errores, tablas, formularios, nombres.
 9. **Sin overengineering**: preparado para SaaS (tenancy/memberships/permissions) sin construir billing, planes, etc.
-10. Antes de dar por terminada una feature: `pnpm typecheck && pnpm lint && pnpm test` en verde y el
-    checklist: ¿otro tenant? ¿otro vendedor? ¿otra sucursal? ¿cambiar un id a mano? — si alguna respuesta es "sí", está incompleta.
+10. Antes de dar por terminada una feature: `pnpm typecheck && pnpm lint && pnpm test && pnpm test:e2e` en verde
+    y el checklist: ¿otro tenant? ¿otro vendedor? ¿otra sucursal? ¿cambiar un id a mano? — si alguna respuesta es "sí", está incompleta.
+11. Fechas dentro de `sql\`…\``crudo: serializa con`.toISOString()`+`::timestamptz`(postgres-js no mapea`Date`ahí);
+con`eq/gte/lte(columna, date)` Drizzle sí lo hace.
+12. Componentes puros: nada de `Date.now()`/`new Date()` dentro del render (regla `react-hooks/purity`); calcula
+    en la query (`now()` de Postgres) o en el servidor y pásalo como prop.
+
+## Estado de la Fase 1
+
+Todos los módulos M00–M09 están implementados: sucursales, usuarios, prospectos (+búsqueda/filtros), interacciones,
+pipeline Kanban, seguimientos (agenda lista/semana), productos, dashboard (métricas + 7 gráficas), catálogos
+editables (etapas + listas), configuración del tenant y bitácora de actividad. Pendiente de negocio: campos
+exactos del Excel del cliente, proveedor real de WhatsApp, importación masiva (fuera de alcance de Fase 1).
 
 ## Decisiones registradas (ver docs/adr/)
 

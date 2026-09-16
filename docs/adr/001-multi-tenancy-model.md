@@ -3,6 +3,7 @@
 **Contexto.** El CRM nace para un cliente pero debe convertirse en la base de un SaaS (Founder) sin rehacer tenancy.
 
 **Decisión.**
+
 - Un solo esquema de base de datos compartido; todas las entidades de negocio llevan `tenant_id`.
 - Identidad global (`users`) separada de la pertenencia (`memberships`: `tenant_id`, `user_id`, `role`, `branch_id`).
   El rol vive en la membresía, no en el usuario, así un usuario puede pertenecer a varios tenants con distinto rol.
