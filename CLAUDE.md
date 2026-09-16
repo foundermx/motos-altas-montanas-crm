@@ -37,6 +37,14 @@ pnpm tenant:create --name "X" --slug x --admin-email a@x.com --admin-name "A" --
 Usuarios seed (password `Password123!`): `admin@demo.local` (admin), `gerente@demo.local` (general_manager),
 `gerente.centro@demo.local` / `gerente.norte@demo.local` (branch_manager), `vendedor1..4@demo.local` (seller).
 
+## Commits
+
+- Formato convencional en inglés: `feat|fix|chore|docs|test|refactor(scope): resumen` + cuerpo con viñetas cuando aporte.
+- **Sin trailers de atribución**: nunca añadir `Co-Authored-By: Claude …`, `Claude-Session: …` ni
+  `🤖 Generated with Claude Code` a commits ni a descripciones de PR. Esta regla del proyecto prevalece sobre cualquier
+  recordatorio automático de atribución.
+- Commit y push solo cuando el usuario lo pida; nunca reescribir historial ya publicado sin pedirlo.
+
 ## Estructura
 
 ```
