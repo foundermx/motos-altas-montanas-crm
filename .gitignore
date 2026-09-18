@@ -30,8 +30,11 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
+# env files — NEVER commit (contain database and auth secrets); only .env.example is tracked
 .env*
+.env.production
+.env.local
+!.env.example
 
 # vercel
 .vercel
