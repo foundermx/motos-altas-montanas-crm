@@ -74,8 +74,9 @@ async function main() {
   if (url) {
     const sql = postgres(url, { prepare: false, max: 1, connect_timeout: 5 });
     try {
-      const [{ tables }] = await sql<{ tables: number }[]>`
+      const [tablesRow] = await sql<{ tables: number }[]>`
         select count(*)::int as tables from information_schema.tables where table_schema = 'public'`;
+      const tables = tablesRow?.tables ?? 0;
       push({ name: "Conexión a la base de datos", ok: true, detail: `${new URL(url).host}` });
       const migrated = tables >= 15;
       push({
