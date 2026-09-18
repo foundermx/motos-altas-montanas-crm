@@ -40,12 +40,14 @@ export default async function UsersPage(props: PageProps<"/users">) {
   const rows: UserRow[] = result.items.map((m) => {
     const target = { userId: m.userId, role: m.role, branchId: m.branchId };
     const manageable = canManageMembership(ctx, target);
+    // Same rule the action applies: an admin may reset their own password (allowSelf).
+    const canResetPassword = manageable || canManageMembership(ctx, target, { allowSelf: true });
     return {
       ...m,
       isSelf: m.userId === ctx.userId,
       canEdit: manageable,
       canToggle: manageable,
-      canResetPassword: manageable,
+      canResetPassword,
     };
   });
 
