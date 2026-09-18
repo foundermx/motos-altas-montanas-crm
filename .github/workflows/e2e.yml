@@ -3,7 +3,6 @@ name: E2E
 # Playwright flows per role against a real Postgres (service container) with migrations + seed.
 on:
   pull_request:
-  workflow_call:
 
 jobs:
   e2e:
@@ -39,11 +38,26 @@ jobs:
           node-version: 20
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
+      - id: pw-version
+        run: echo "v=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        id: pw-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw-version.outputs.v }}
+      - if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install --with-deps chromium
+      - if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: pnpm exec playwright install-deps chromium
       - name: Migrate + seed
         run: |
           pnpm exec drizzle-kit migrate
           pnpm exec tsx --conditions=react-server src/db/seed/index.ts
+      - uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: next-cache-e2e-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: next-cache-e2e-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
       - name: Build + start
         run: |
           pnpm build
