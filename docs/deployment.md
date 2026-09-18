@@ -1,12 +1,18 @@
 # Despliegue (Vercel + Supabase)
 
+**Estado actual (2026-09-17)**: producción en https://motos-altas-montanas-crm.vercel.app (proyecto Vercel
+`motos-altas-montanas-crm`, team `soyymartinez`), base Supabase Free (`ptngnetkotwixvfwdtqs`, us-east-1),
+tenant `motos-altas-montanas` provisionado con su primer admin. Repo: github.com/foundermx/motos-altas-montanas-crm.
+
 ## 1. Base de datos (Supabase)
 
 1. Crea un proyecto de Supabase (región cercana a los usuarios). Supabase solo aporta PostgreSQL; **no** se usa
    Supabase Auth ni se modifica el schema desde su dashboard.
 2. En _Project Settings → Database → Connection string_ copia:
    - **Transaction pooler** (puerto `6543`) → `DATABASE_URL` (runtime de la app; el driver usa `prepare: false`).
-   - **Session / Direct** (puerto `5432`) → `DATABASE_URL_MIGRATIONS` (solo para `drizzle-kit`).
+   - **Session pooler** (mismo host `…pooler.supabase.com`, puerto `5432`) → `DATABASE_URL_MIGRATIONS` (solo para
+     `drizzle-kit`). La "Direct connection" (`db.<ref>.supabase.co:5432`) solo resuelve por IPv6 en el plan Free, así
+     que desde redes sin IPv6 falla con *Network is unreachable*; el pooler en modo sesión es equivalente y funciona por IPv4.
 3. Aplica las migraciones desde tu máquina o CI:
    ```bash
    DATABASE_URL_MIGRATIONS="postgresql://…:5432/postgres" pnpm db:migrate
@@ -41,6 +47,8 @@ Notas:
 
 - Runtime Node.js (Fluid Compute) por defecto; no usar `runtime = "edge"` (Better Auth y `postgres` requieren Node).
 - `proxy.ts` corre en cada request: solo lee la cookie de sesión, sin acceso a base de datos.
+- Plan Free de Supabase: el proyecto se **pausa tras 7 días sin actividad**; reactívalo desde el dashboard (o sube a Pro)
+  antes de la entrega al cliente.
 - Las migraciones **no** se ejecutan en el build de Vercel; aplícalas antes de promover un deploy que las necesite
   (en CI con `pnpm db:migrate` o manualmente). Las migraciones son aditivas y versionadas en `drizzle/migrations`.
 
