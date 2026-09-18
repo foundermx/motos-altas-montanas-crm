@@ -86,12 +86,12 @@ async function main() {
         hint: "pnpm db:migrate",
       });
       if (migrated) {
-        const [{ tenants }] = await sql<
+        const [tenantsRow] = await sql<
           { tenants: number }[]
         >`select count(*)::int as tenants from tenants`;
-        const [{ users }] = await sql<
-          { users: number }[]
-        >`select count(*)::int as users from users`;
+        const tenants = tenantsRow?.tenants ?? 0;
+        const [usersRow] = await sql<{ users: number }[]>`select count(*)::int as users from users`;
+        const users = usersRow?.users ?? 0;
         push({
           name: "Datos iniciales",
           ok: tenants > 0 && users > 0,
