@@ -65,9 +65,13 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     uses: ./.github/workflows/ci.yml
 
+  e2e:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/e2e.yml
+
   production:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: quality
+    needs: [quality, e2e]
     runs-on: ubuntu-latest
     environment:
       name: production

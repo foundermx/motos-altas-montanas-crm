@@ -1,0 +1,60 @@
+name: E2E
+
+# Playwright flows per role against a real Postgres (service container) with migrations + seed.
+on:
+  pull_request:
+  workflow_call:
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: crm
+          POSTGRES_PASSWORD: crm
+          POSTGRES_DB: crm_e2e
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U crm -d crm_e2e"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://crm:crm@localhost:5432/crm_e2e
+      BETTER_AUTH_SECRET: e2e-secret-e2e-secret-e2e-secret-e2e
+      BETTER_AUTH_URL: http://localhost:3000
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+      NEXT_PUBLIC_DEFAULT_TIMEZONE: America/Mexico_City
+      E2E_BASE_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.8.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Migrate + seed
+        run: |
+          pnpm exec drizzle-kit migrate
+          pnpm exec tsx --conditions=react-server src/db/seed/index.ts
+      - name: Build + start
+        run: |
+          pnpm build
+          (pnpm start > server.log 2>&1 &)
+          for i in $(seq 1 30); do curl -sf http://localhost:3000/login > /dev/null && break; sleep 2; done
+      - run: pnpm exec playwright test
+      - if: failure()
+        run: tail -n 100 server.log
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces
+          path: test-results/
+          retention-days: 7
