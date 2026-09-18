@@ -27,6 +27,8 @@ pnpm lint                # eslint (react-hooks v7: no setState síncrono dentro 
 pnpm test                # vitest (src/**/*.test.ts) — lógica pura: permisos, scope, reglas, schemas
 pnpm test:e2e            # playwright (e2e/*.spec.ts) contra el dev server + seed; deja datos "E2E…"/"e2e-…" (limpia con db:reset + db:seed)
 pnpm format              # prettier
+pnpm setup               # db:up → db:migrate → db:seed → doctor (alta de un integrante)
+pnpm doctor              # valida .env.local, Docker, conexión, migraciones y seed; doctor:prod para .env.production
 pnpm db:up | db:down     # Postgres local (docker compose)
 pnpm db:generate         # nueva migración desde el schema (drizzle-kit)
 pnpm db:migrate          # aplica migraciones

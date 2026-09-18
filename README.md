@@ -14,16 +14,19 @@ La guía de arquitectura, patrones y reglas está en [`CLAUDE.md`](./CLAUDE.md);
 - Node.js ≥ 20.9, pnpm 10 (`corepack enable`)
 - Docker Desktop (Postgres local) — o una `DATABASE_URL` de Supabase
 
-## Puesta en marcha
+## Puesta en marcha (nuevo integrante)
 
 ```bash
+git clone git@github.com:foundermx/motos-altas-montanas-crm.git && cd motos-altas-montanas-crm
 pnpm install
-cp .env.example .env.local          # completa BETTER_AUTH_SECRET: openssl rand -base64 32
-pnpm db:up                          # Postgres 16 en localhost:5433 (docker compose)
-pnpm db:migrate                     # aplica drizzle/migrations
-pnpm db:seed                        # tenant demo + usuarios de cada rol + datos ficticios
-pnpm dev                            # http://localhost:3000
+cp .env.example .env.local   # pega aquí las variables que te comparta el equipo (.env.local = desarrollo)
+pnpm setup                   # db:up (Docker) → db:migrate → db:seed → doctor
+pnpm dev                     # http://localhost:3000
 ```
+
+`pnpm doctor` revisa en segundos que el archivo de entorno, las variables, Docker, la conexión, las migraciones y
+el seed estén bien, y dice qué comando corregir si algo falta. Para producción existe `.env.production`
+(**nunca se commitea**; se comparte por el canal seguro del equipo) y `pnpm doctor:prod` lo valida sin tocar datos.
 
 Usuarios del seed (contraseña `Password123!`):
 

@@ -3,6 +3,14 @@
 Tres personas, repo privado en la organización `foundermx`, sin planes de pago (GitHub Free + Vercel Hobby).
 Lo que en planes de pago hace la integración nativa de Vercel lo hace `.github/workflows/deploy.yml`.
 
+## Alta de un integrante
+
+1. Acceso _write_ al repo en la organización `foundermx`.
+2. Recibe por el canal seguro del equipo los archivos `.env.local` (desarrollo) y, si le toca operar
+   producción, `.env.production`. Ambos están en `.gitignore`; `.env.example` documenta cada variable.
+3. `pnpm install && pnpm setup` (Docker → migraciones → seed → `pnpm doctor`). Si `doctor` marca ✗, indica el comando.
+4. Usuarios del seed: ver CLAUDE.md (`admin@demo.local` … `Password123!`).
+
 ## Ramas y PRs
 
 - `main` = producción. **Nunca push directo**: todo cambio entra por Pull Request.

@@ -21,7 +21,10 @@
     "tenant:create": "tsx --conditions=react-server --env-file=.env.local scripts/create-tenant.ts",
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "doctor": "tsx --env-file=.env.local scripts/doctor.ts",
+    "doctor:prod": "DOCTOR_ENV_FILE=.env.production tsx --env-file=.env.production scripts/doctor.ts",
+    "setup": "pnpm db:up && pnpm db:migrate && pnpm db:seed && pnpm doctor"
   },
   "packageManager": "pnpm@10.8.1",
   "dependencies": {
