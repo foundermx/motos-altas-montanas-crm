@@ -12,7 +12,7 @@ tenant `motos-altas-montanas` provisionado con su primer admin. Repo: github.com
    - **Transaction pooler** (puerto `6543`) → `DATABASE_URL` (runtime de la app; el driver usa `prepare: false`).
    - **Session pooler** (mismo host `…pooler.supabase.com`, puerto `5432`) → `DATABASE_URL_MIGRATIONS` (solo para
      `drizzle-kit`). La "Direct connection" (`db.<ref>.supabase.co:5432`) solo resuelve por IPv6 en el plan Free, así
-     que desde redes sin IPv6 falla con *Network is unreachable*; el pooler en modo sesión es equivalente y funciona por IPv4.
+     que desde redes sin IPv6 falla con _Network is unreachable_; el pooler en modo sesión es equivalente y funciona por IPv4.
 3. Aplica las migraciones desde tu máquina o CI:
    ```bash
    DATABASE_URL_MIGRATIONS="postgresql://…:5432/postgres" pnpm db:migrate

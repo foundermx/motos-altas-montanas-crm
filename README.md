@@ -54,6 +54,10 @@ src/components   ui (shadcn) · shared · layout
 drizzle/migrations  migraciones versionadas  docs/          ADRs · specs · despliegue
 ```
 
+## Flujo de trabajo
+
+`main` es producción y solo cambia por PR (CI + revisión + preview automático). Ver [`docs/workflow.md`](./docs/workflow.md).
+
 ## Despliegue
 
 Ver [`docs/deployment.md`](./docs/deployment.md) (Vercel + Supabase, variables de entorno, migraciones y provisión del primer tenant).

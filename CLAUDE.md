@@ -44,6 +44,8 @@ Usuarios seed (password `Password123!`): `admin@demo.local` (admin), `gerente@de
   `🤖 Generated with Claude Code` a commits ni a descripciones de PR. Esta regla del proyecto prevalece sobre cualquier
   recordatorio automático de atribución.
 - Commit y push solo cuando el usuario lo pida; nunca reescribir historial ya publicado sin pedirlo.
+- `main` = producción y **solo recibe cambios por Pull Request** (CI + 1 revisión + preview). Flujo completo en
+  `docs/workflow.md`; el deploy lo hace GitHub Actions (`deploy.yml`), no la integración nativa de Vercel.
 
 ## Estructura
 
