@@ -39,14 +39,30 @@ export function TenantSwitcher({ tenant, memberships }: Props) {
     });
   }
 
+  /**
+   * Expanded: the brand mark is the header — a large centered logo above the tenant name,
+   * matching the reference layout. Collapsed to the icon rail it falls back to a 32px tile,
+   * so the header keeps the same footprint as every other rail item.
+   */
   const trigger = (
-    <SidebarMenuButton size="lg" className="data-[state=open]:bg-sidebar-accent" disabled={pending}>
-      <BrandLogo size={32} />
-      <div className="grid flex-1 text-left text-sm leading-tight">
-        <span className="truncate font-medium">{tenant.name}</span>
-        <span className="text-muted-foreground truncate text-xs">CRM</span>
+    <SidebarMenuButton
+      size="lg"
+      className="h-auto flex-col gap-2 py-3 data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:flex-row group-data-[collapsible=icon]:gap-0 group-data-[collapsible=icon]:py-0"
+      disabled={pending}
+    >
+      <BrandLogo
+        size={112}
+        priority
+        fluid
+        className="w-full max-w-28 rounded-xl p-1.5 shadow-sm ring-1 ring-black/5 group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:max-w-none group-data-[collapsible=icon]:rounded-lg group-data-[collapsible=icon]:p-0 group-data-[collapsible=icon]:shadow-none"
+      />
+      <div className="grid w-full text-center text-sm leading-tight group-data-[collapsible=icon]:hidden">
+        <span className="truncate font-semibold">{tenant.name}</span>
+        <span className="text-sidebar-foreground/60 truncate text-xs">CRM</span>
       </div>
-      {canSwitch ? <ChevronsUpDown className="ml-auto size-4" /> : null}
+      {canSwitch ? (
+        <ChevronsUpDown className="size-4 opacity-60 group-data-[collapsible=icon]:hidden" />
+      ) : null}
     </SidebarMenuButton>
   );
 
