@@ -15,12 +15,15 @@ type Props = {
   fluid?: boolean;
 };
 
-/** Square brand mark (from `NEXT_PUBLIC_BRAND_LOGO`). Rendered on a white tile so it reads on dark surfaces. */
+/**
+ * Square brand mark (from `NEXT_PUBLIC_BRAND_LOGO`). The asset is a cut-out PNG whose own
+ * white outline traces the emblem, so it sits directly on the surface — no plate behind it.
+ */
 export function BrandLogo({ size = 32, className, priority, fluid }: Props) {
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white",
+        "inline-flex shrink-0 items-center justify-center",
         fluid && "aspect-square h-auto",
         className,
       )}

@@ -15,7 +15,7 @@ export default async function LoginPage() {
 
   return (
     <div className="flex flex-col items-center gap-6">
-      <BrandLogo size={128} priority className="rounded-2xl shadow-sm" />
+      <BrandLogo size={128} priority />
       <Card className="w-full">
         <CardHeader className="text-center">
           <CardTitle className="text-xl">{branding.appName}</CardTitle>

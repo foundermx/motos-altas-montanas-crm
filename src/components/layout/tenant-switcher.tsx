@@ -54,7 +54,7 @@ export function TenantSwitcher({ tenant, memberships }: Props) {
         size={112}
         priority
         fluid
-        className="w-full max-w-28 rounded-xl p-1.5 shadow-sm ring-1 ring-black/5 group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:max-w-none group-data-[collapsible=icon]:rounded-lg group-data-[collapsible=icon]:p-0 group-data-[collapsible=icon]:shadow-none"
+        className="w-full max-w-28 group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:max-w-none"
       />
       <div className="grid w-full text-center text-sm leading-tight group-data-[collapsible=icon]:hidden">
         <span className="truncate font-semibold">{tenant.name}</span>
