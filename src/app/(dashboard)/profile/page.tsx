@@ -1,0 +1,54 @@
+import type { Metadata } from "next";
+
+import { AppHeader } from "@/components/layout/app-header";
+import { PageHeader } from "@/components/shared/page-header";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ChangePasswordForm } from "@/features/profile/components/change-password-form";
+import { ProfileForm } from "@/features/profile/components/profile-form";
+import { ROLE_LABELS } from "@/lib/permissions/roles";
+import { requireTenantContextOrRedirect } from "@/lib/tenant/get-tenant-context";
+
+export const metadata: Metadata = { title: "Mi perfil" };
+
+/** Own profile: available to every active member, no extra permission required. */
+export default async function ProfilePage() {
+  const ctx = await requireTenantContextOrRedirect();
+
+  return (
+    <>
+      <AppHeader />
+      <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">
+        <PageHeader
+          title="Mi perfil"
+          description="Tus datos personales y credenciales de acceso."
+        />
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Datos personales</CardTitle>
+            <CardDescription>
+              Tu nombre se muestra en prospectos, seguimientos y en la bitácora de actividad.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ProfileForm
+              user={{ name: ctx.user.name, email: ctx.user.email }}
+              roleLabel={ROLE_LABELS[ctx.role]}
+              branchName={ctx.branchName}
+            />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Contraseña</CardTitle>
+            <CardDescription>
+              Necesitas tu contraseña actual para definir una nueva.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ChangePasswordForm />
+          </CardContent>
+        </Card>
+      </div>
+    </>
+  );
+}

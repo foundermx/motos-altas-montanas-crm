@@ -21,6 +21,7 @@ export type ActivityAction =
   | "user.deactivated"
   | "user.activated"
   | "user.password_reset"
+  | "user.password_changed"
   | "product.created"
   | "product.updated"
   | "product.deactivated"
