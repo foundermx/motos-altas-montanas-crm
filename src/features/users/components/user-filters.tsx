@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
+import { ExportCsvButton } from "@/components/shared/export-csv-button";
 import { SearchInput } from "@/components/shared/search-input";
 import {
   Select,
@@ -21,10 +22,12 @@ type Props = {
   filters: UserFilters;
   /** Branches in the actor's scope. The select is hidden when there is a single option. */
   branches: BranchOption[];
+  /** Admin / general manager only (server-derived); shows the CSV export button. */
+  canExport: boolean;
 };
 
 /** URL-driven filters (server-side filtering). Changing a filter resets the page. */
-export function UserFiltersBar({ filters, branches }: Props) {
+export function UserFiltersBar({ filters, branches, canExport }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -82,6 +85,7 @@ export function UserFiltersBar({ filters, branches }: Props) {
           <SelectItem value={ALL}>Todos</SelectItem>
         </SelectContent>
       </Select>
+      {canExport ? <ExportCsvButton path="/api/users/export" /> : null}
     </div>
   );
 }

@@ -1,0 +1,43 @@
+import "server-only";
+
+import type { FollowUpStatus } from "@/db/schema/follow-ups";
+import { assertCan } from "@/lib/permissions/can";
+import type { TenantContext } from "@/lib/tenant/types";
+import { toCsv } from "@/lib/utils/csv";
+
+import type { AgendaFilters } from "../schemas/follow-up-schema";
+
+import { listAgenda } from "./list-agenda";
+
+const HEADERS = ["Vence", "Prospecto", "Estado", "Tipo", "Responsable", "Notas"] as const;
+
+const STATUS_LABEL: Record<FollowUpStatus, string> = {
+  pending: "Pendiente",
+  completed: "Completado",
+  cancelled: "Cancelado",
+};
+
+/**
+ * CSV of the follow-up agenda for the given filters (same scope as `/follow-ups`). The agenda
+ * query already caps its result, so no extra limit is applied here.
+ */
+export async function exportFollowUpsCsv(
+  ctx: TenantContext,
+  filters: AgendaFilters,
+): Promise<string> {
+  assertCan(ctx, "follow_ups:export");
+
+  const { items } = await listAgenda(ctx, filters);
+
+  return toCsv([
+    HEADERS,
+    ...items.map((f) => [
+      f.dueAt.toISOString(),
+      f.prospectName,
+      STATUS_LABEL[f.status],
+      f.typeLabel ?? "",
+      f.assignedUserName,
+      f.notes ?? "",
+    ]),
+  ]);
+}

@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, LayoutList, CalendarDays } from "lucide-reac
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { OptionSelect, type SelectOption } from "@/components/shared/option-select";
+import { ExportCsvButton } from "@/components/shared/export-csv-button";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
@@ -24,9 +25,18 @@ type Props = {
   users: SelectOption[];
   /** Monday of the displayed week (week view). */
   weekStart: Date;
+  /** Admin / general manager only (server-derived); shows the CSV export button. */
+  canExport: boolean;
 };
 
-export function AgendaFilters({ view, status, assignedUserId, users, weekStart }: Props) {
+export function AgendaFilters({
+  view,
+  status,
+  assignedUserId,
+  users,
+  weekStart,
+  canExport,
+}: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -106,6 +116,7 @@ export function AgendaFilters({ view, status, assignedUserId, users, weekStart }
           className="w-[200px]"
         />
       ) : null}
+      {canExport ? <ExportCsvButton path="/api/follow-ups/export" /> : null}
     </div>
   );
 }

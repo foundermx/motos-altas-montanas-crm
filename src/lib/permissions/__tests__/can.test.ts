@@ -49,6 +49,20 @@ describe("can()", () => {
     }
   });
 
+  it("only admin and general manager can export the filtered lists", () => {
+    for (const perm of [
+      "prospects:export",
+      "users:export",
+      "products:export",
+      "follow_ups:export",
+    ] as const) {
+      expect(can({ role: "admin" }, perm)).toBe(true);
+      expect(can({ role: "general_manager" }, perm)).toBe(true);
+      expect(can({ role: "branch_manager" }, perm)).toBe(false);
+      expect(can({ role: "seller" }, perm)).toBe(false);
+    }
+  });
+
   it("every role maps only to known permissions", () => {
     for (const role of ROLES) {
       for (const p of ROLE_PERMISSIONS[role]) expect(PERMISSIONS).toContain(p);

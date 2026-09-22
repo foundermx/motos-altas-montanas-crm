@@ -229,7 +229,10 @@ Branding por tenant (colores/logo en `tenants.settings`) queda como evolución S
 
 Todos los módulos M00–M09 están implementados: sucursales, usuarios, prospectos (+búsqueda/filtros), interacciones,
 pipeline Kanban, seguimientos (agenda lista/semana), productos, dashboard (métricas + 7 gráficas), catálogos
-editables (etapas + listas), configuración del tenant, perfil propio (nombre + contraseña) y bitácora de actividad. Pendiente de negocio: campos
+editables (etapas + listas), configuración del tenant, perfil propio (nombre + contraseña) y bitácora de actividad.
+Export CSV de listas filtradas (prospectos, usuarios, productos, seguimientos y bitácora) vía `GET /api/<módulo>/export`
+con permiso `<módulo>:export` (solo admin + gerente general); helpers en `lib/utils/csv.ts`, botón `components/shared/export-csv-button.tsx`.
+Pendiente de negocio: campos
 exactos del Excel del cliente, proveedor real de WhatsApp, importación masiva (fuera de alcance de Fase 1).
 
 ## Decisiones registradas (ver docs/adr/)

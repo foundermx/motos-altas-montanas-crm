@@ -1,4 +1,3 @@
-import { addDays } from "date-fns";
 import type { Metadata } from "next";
 import { forbidden } from "next/navigation";
 
@@ -12,7 +11,6 @@ import {
 } from "@/features/follow-ups/components/agenda-views";
 import type { FollowUpItemData } from "@/features/follow-ups/components/follow-up-item";
 import { listAgenda, type AgendaItem } from "@/features/follow-ups/queries/list-agenda";
-import { agendaFiltersSchema } from "@/features/follow-ups/schemas/follow-up-schema";
 import {
   bucketFollowUps,
   groupByWeekDay,
@@ -20,10 +18,10 @@ import {
   weekStartOf,
 } from "@/features/follow-ups/services/bucket-follow-ups";
 import { canDeleteFollowUp } from "@/features/follow-ups/services/can-delete-follow-up";
+import { resolveAgendaFilters } from "@/features/follow-ups/services/resolve-agenda-filters";
 import { can } from "@/lib/permissions/can";
 import { getDataScope } from "@/lib/permissions/scope";
 import { requireTenantContextOrRedirect } from "@/lib/tenant/get-tenant-context";
-import { getParam } from "@/lib/utils/search-params";
 import { calendarDayInZone, tenantTimeZone } from "@/lib/utils/time-zone";
 
 export const metadata: Metadata = { title: "Seguimientos" };
@@ -33,19 +31,10 @@ export default async function FollowUpsPage(props: PageProps<"/follow-ups">) {
   if (!can(ctx, "follow_ups:manage")) forbidden();
 
   const sp = await props.searchParams;
-  const parsed = agendaFiltersSchema.safeParse({
-    assignedUserId: getParam(sp, "assignedUserId"),
-    status: getParam(sp, "status"),
-    view: getParam(sp, "view"),
-    date: getParam(sp, "date"),
-  });
-  const base = parsed.success ? parsed.data : agendaFiltersSchema.parse({});
-
   const now = new Date();
   const tz = tenantTimeZone(ctx);
-  const weekStart = weekStartOf(base.date ? calendarDayInZone(base.date, tz) : now, tz);
-  const filters =
-    base.view === "week" ? { ...base, from: weekStart, to: addDays(weekStart, 7) } : base;
+  const filters = resolveAgendaFilters(sp, ctx, now);
+  const weekStart = weekStartOf(filters.date ? calendarDayInZone(filters.date, tz) : now, tz);
 
   const result = await listAgenda(ctx, filters);
   const isSeller = getDataScope(ctx).kind === "own";
@@ -84,6 +73,7 @@ export default async function FollowUpsPage(props: PageProps<"/follow-ups">) {
           assignedUserId={result.effective.assignedUserId}
           users={result.userOptions.map((u) => ({ value: u.id, label: u.name }))}
           weekStart={weekStart}
+          canExport={can(ctx, "follow_ups:export")}
         />
         {filters.view === "week" ? (
           <AgendaWeek days={groupByWeekDay(items, weekStart, tz)} />

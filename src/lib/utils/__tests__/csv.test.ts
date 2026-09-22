@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { csvCell, toCsv } from "./csv";
+import { csvCell, toCsv } from "../csv";
 
 describe("csvCell", () => {
   it("quotes every field and doubles inner quotes", () => {

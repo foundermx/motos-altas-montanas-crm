@@ -3,12 +3,20 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useId } from "react";
 
+import { ExportCsvButton } from "@/components/shared/export-csv-button";
 import { SearchInput } from "@/components/shared/search-input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 
 /** URL-driven filters for /products: text search + "show inactive" toggle. */
-export function ProductFilters({ includeInactive }: { includeInactive: boolean }) {
+export function ProductFilters({
+  includeInactive,
+  canExport,
+}: {
+  includeInactive: boolean;
+  /** Admin / general manager only (server-derived); shows the CSV export button. */
+  canExport: boolean;
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -32,6 +40,7 @@ export function ProductFilters({ includeInactive }: { includeInactive: boolean }
           Mostrar inactivos
         </Label>
       </div>
+      {canExport ? <ExportCsvButton path="/api/products/export" /> : null}
     </div>
   );
 }

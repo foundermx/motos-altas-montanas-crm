@@ -41,6 +41,7 @@ export default async function ProductsPage(props: PageProps<"/products">) {
           hasSearch={filters.q.length > 0}
           currency={currency}
           canManage={can(ctx, "products:manage")}
+          canExport={can(ctx, "products:export")}
         />
       </div>
     </>
