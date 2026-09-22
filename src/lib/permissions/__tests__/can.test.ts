@@ -43,6 +43,12 @@ describe("can()", () => {
     expect(can(seller, "activity_log:view")).toBe(false);
   });
 
+  it("only admin can export the activity log", () => {
+    for (const role of ROLES) {
+      expect(can({ role }, "activity_log:export")).toBe(role === "admin");
+    }
+  });
+
   it("every role maps only to known permissions", () => {
     for (const role of ROLES) {
       for (const p of ROLE_PERMISSIONS[role]) expect(PERMISSIONS).toContain(p);

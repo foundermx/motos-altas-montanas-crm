@@ -1,6 +1,6 @@
 "use client";
 
-import { X } from "lucide-react";
+import { Download, X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { SearchInput } from "@/components/shared/search-input";
@@ -25,13 +25,15 @@ export type ActorOption = { id: string; name: string };
 type Props = {
   /** Members the actor may filter by (already scoped server-side). */
   actors: ActorOption[];
+  /** Shows the CSV download link (server re-checks `activity_log:export`). */
+  canExport: boolean;
 };
 
 const ALL = "all";
 const FILTER_KEYS = ["entityType", "action", "actorUserId", "from", "to", "q"] as const;
 
 /** URL-driven filter bar: every control writes to the query string; the page re-queries server-side. */
-export function ActivityFilters({ actors }: Props) {
+export function ActivityFilters({ actors, canExport }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -172,6 +174,15 @@ export function ActivityFilters({ actors }: Props) {
         <Button variant="ghost" size="sm" onClick={clearAll}>
           <X />
           Limpiar
+        </Button>
+      ) : null}
+
+      {canExport ? (
+        <Button asChild variant="outline" size="sm" className="ms-auto">
+          <a href={`/api/activity/export?${searchParams.toString()}`}>
+            <Download />
+            Exportar CSV
+          </a>
         </Button>
       ) : null}
     </div>
