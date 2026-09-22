@@ -41,7 +41,7 @@ test.describe("control de acceso por rol", () => {
       ["/api/users/export", "usuarios"],
       ["/api/products/export", "productos"],
       ["/api/follow-ups/export", "seguimientos"],
-    ]) {
+    ] as const) {
       const res = await page.request.get(path);
       expect(res.status(), path).toBe(200);
       expect(res.headers()["content-type"]).toContain("text/csv");
