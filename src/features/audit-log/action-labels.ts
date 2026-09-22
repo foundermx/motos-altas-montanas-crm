@@ -9,6 +9,7 @@ import { formatDateTime } from "@/lib/utils/format";
 export const ACTIVITY_ACTIONS = [
   "tenant.created",
   "tenant.settings_updated",
+  "tenant.activity_purged",
   "branch.created",
   "branch.updated",
   "branch.deactivated",
@@ -75,6 +76,7 @@ void _allEntitiesListed;
 export const ACTION_LABELS: Record<ActivityAction, string> = {
   "tenant.created": "Creó la organización",
   "tenant.settings_updated": "Actualizó la configuración",
+  "tenant.activity_purged": "Purgó la bitácora",
   "branch.created": "Creó la sucursal",
   "branch.updated": "Editó la sucursal",
   "branch.deactivated": "Desactivó la sucursal",
@@ -200,6 +202,7 @@ export const FIELD_LABELS: Record<string, string> = {
   color: "Color",
   category: "Categoría",
   type: "Tipo",
+  activityRetentionMonths: "Retención de la bitácora (meses)",
   sortOrder: "Orden",
   dueAt: "Fecha programada",
   scheduledAt: "Fecha programada",

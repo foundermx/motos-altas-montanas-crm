@@ -61,7 +61,12 @@ function fakeTx() {
     update: () => ({
       set: (v: Record<string, unknown>) => ({ where: async () => void updates.push(v) }),
     }),
-    insert: () => ({ values: async (v: Record<string, unknown>) => void inserts.push(v) }),
+    insert: () => ({
+      values: (v: Record<string, unknown>) => {
+        inserts.push(v);
+        return { returning: async () => [{ id: "audit-row" }] };
+      },
+    }),
   };
   return { tx: tx as never, updates, inserts };
 }

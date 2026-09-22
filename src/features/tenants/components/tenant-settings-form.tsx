@@ -12,13 +12,11 @@ import { SubmitButton } from "@/components/shared/submit-button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import type { ActionError } from "@/lib/actions/action-result";
+import { ACTIVITY_RETENTION_MONTHS_OPTIONS } from "@/lib/audit/retention";
 import { applyFieldErrors } from "@/lib/forms/apply-field-errors";
 
 import { updateTenantSettings } from "../actions/update-tenant-settings";
-import {
-  updateTenantSettingsSchema,
-  type UpdateTenantSettingsInput,
-} from "../schemas/tenant-schema";
+import { tenantSettingsFormSchema, type TenantSettingsFormValues } from "../schemas/tenant-schema";
 
 const TIMEZONES = [
   "America/Mexico_City",
@@ -49,8 +47,19 @@ const CURRENCIES: SelectOption[] = [
   { value: "EUR", label: "EUR — Euro" },
 ];
 
+const RETENTION_OPTIONS: SelectOption[] = ACTIVITY_RETENTION_MONTHS_OPTIONS.map((months) => ({
+  value: String(months),
+  label: `${months} meses`,
+}));
+
 type Props = {
-  tenant: { name: string; slug: string; timezone: string; currency: string };
+  tenant: {
+    name: string;
+    slug: string;
+    timezone: string;
+    currency: string;
+    activityRetentionMonths: number;
+  };
 };
 
 export function TenantSettingsForm({ tenant }: Props) {
@@ -65,12 +74,17 @@ export function TenantSettingsForm({ tenant }: Props) {
     ? CURRENCIES
     : [{ value: tenant.currency, label: tenant.currency }, ...CURRENCIES];
 
-  const form = useForm<UpdateTenantSettingsInput>({
-    resolver: zodResolver(updateTenantSettingsSchema),
-    defaultValues: { name: tenant.name, timezone: tenant.timezone, currency: tenant.currency },
+  const form = useForm<TenantSettingsFormValues>({
+    resolver: zodResolver(tenantSettingsFormSchema),
+    defaultValues: {
+      name: tenant.name,
+      timezone: tenant.timezone,
+      currency: tenant.currency,
+      activityRetentionMonths: String(tenant.activityRetentionMonths),
+    },
   });
 
-  function onSubmit(values: UpdateTenantSettingsInput) {
+  function onSubmit(values: TenantSettingsFormValues) {
     setServerError(null);
     startTransition(async () => {
       const result = await updateTenantSettings(values);
@@ -145,6 +159,29 @@ export function TenantSettingsForm({ tenant }: Props) {
             )}
           />
         </div>
+        <Controller
+          control={form.control}
+          name="activityRetentionMonths"
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor="tenant-retention">Retención de la bitácora</FieldLabel>
+              <OptionSelect
+                id="tenant-retention"
+                value={field.value}
+                onChange={field.onChange}
+                options={RETENTION_OPTIONS}
+                invalid={fieldState.invalid}
+                className="w-full sm:max-w-[calc(50%-0.5rem)]"
+              />
+              <FieldDescription>
+                Las interacciones y seguimientos registrados en la bitácora se eliminan después de
+                este tiempo. El historial de cambios de cada prospecto y las acciones
+                administrativas se conservan siempre.
+              </FieldDescription>
+              {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
+            </Field>
+          )}
+        />
       </FieldGroup>
       <FormError error={serverError} />
       <div>

@@ -12,6 +12,7 @@ import { ActivityTable } from "@/features/audit-log/components/activity-table";
 import { listActivity } from "@/features/audit-log/queries/list-activity";
 import { parseActivityFilters } from "@/features/audit-log/schemas/activity-filters-schema";
 import { getUserOptions } from "@/features/users/queries/get-assignable-users";
+import { tenantActivityRetentionMonths } from "@/lib/audit/retention";
 import { can } from "@/lib/permissions/can";
 import { requireTenantContextOrRedirect } from "@/lib/tenant/get-tenant-context";
 
@@ -38,7 +39,7 @@ export default async function ActivityPage(props: PageProps<"/activity">) {
       <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">
         <PageHeader
           title="Actividad"
-          description="Quién hizo qué, sobre qué registro y cuándo. Todas las operaciones importantes quedan aquí."
+          description={`Quién hizo qué, sobre qué registro y cuándo. Interacciones y seguimientos se conservan ${tenantActivityRetentionMonths(ctx.tenant.settings)} meses; el resto del historial, siempre.`}
         />
         <ActivityFilters
           actors={actors.map((u) => ({ id: u.id, name: u.name }))}

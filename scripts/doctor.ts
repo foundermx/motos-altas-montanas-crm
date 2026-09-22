@@ -49,6 +49,18 @@ for (const key of [
   });
 }
 
+{
+  const cronSecret = process.env.CRON_SECRET ?? "";
+  push({
+    name: "CRON_SECRET",
+    ok: cronSecret.length === 0 || cronSecret.length >= 16,
+    detail: cronSecret
+      ? undefined
+      : "(opcional en local; obligatorio en producción para /api/cron/*)",
+    hint: "openssl rand -hex 24 → CRON_SECRET=… (mínimo 16 caracteres) o déjalo vacío",
+  });
+}
+
 try {
   execSync("docker info", { stdio: "ignore" });
   const running = execSync("docker ps --filter name=motos_crm_db --format '{{.Status}}'")
