@@ -1,13 +1,15 @@
 import "server-only";
 
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 
 import { db } from "@/db/client";
+import { users } from "@/db/schema/auth";
 import { branches, type Branch } from "@/db/schema/branches";
 import { memberships } from "@/db/schema/memberships";
 import { prospects } from "@/db/schema/prospects";
 import { AppError } from "@/lib/errors/app-error";
 import { assertCan } from "@/lib/permissions/can";
+import type { Role } from "@/lib/permissions/roles";
 import { getDataScope } from "@/lib/permissions/scope";
 import type { TenantContext } from "@/lib/tenant/types";
 
@@ -90,4 +92,56 @@ export async function getBranchOrThrow(ctx: TenantContext, id: string): Promise<
   });
   if (!row) throw AppError.notFound("Sucursal");
   return row;
+}
+
+export type BranchMember = {
+  userId: string;
+  name: string;
+  email: string;
+  image: string | null;
+  role: Role;
+  isActive: boolean;
+  assignedProspectCount: number;
+};
+
+/**
+ * Active + inactive members assigned to one branch, for the branch detail page. The branch
+ * itself must already have been loaded through `getBranchOrThrow` (tenant check) and the
+ * caller's scope verified with `canAccessBranch`.
+ */
+export async function listBranchMembers(
+  ctx: TenantContext,
+  branchId: string,
+): Promise<BranchMember[]> {
+  const assignedCounts = db
+    .select({
+      userId: prospects.assignedUserId,
+      count: sql<number>`count(*)::int`.as("assigned_count"),
+    })
+    .from(prospects)
+    .where(
+      and(
+        eq(prospects.tenantId, ctx.tenantId),
+        eq(prospects.branchId, branchId),
+        sql`${prospects.deletedAt} is null`,
+      ),
+    )
+    .groupBy(prospects.assignedUserId)
+    .as("ac");
+
+  return db
+    .select({
+      userId: memberships.userId,
+      name: users.name,
+      email: users.email,
+      image: users.image,
+      role: memberships.role,
+      isActive: memberships.isActive,
+      assignedProspectCount: sql<number>`coalesce(${assignedCounts.count}, 0)`,
+    })
+    .from(memberships)
+    .innerJoin(users, eq(users.id, memberships.userId))
+    .leftJoin(assignedCounts, eq(assignedCounts.userId, memberships.userId))
+    .where(and(eq(memberships.tenantId, ctx.tenantId), eq(memberships.branchId, branchId)))
+    .orderBy(desc(memberships.isActive), asc(users.name));
 }

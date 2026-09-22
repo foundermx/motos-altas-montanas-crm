@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { getBranchOptions } from "@/features/branches/queries/get-branches";
+import { getInactiveStageIds } from "@/features/catalogs/queries/get-catalog-options";
 import { PipelineBoard } from "@/features/pipeline/components/pipeline-board";
 import { PipelineFilters } from "@/features/pipeline/components/pipeline-filters";
 import { getPipelineBoard } from "@/features/pipeline/queries/get-pipeline-board";
@@ -25,15 +26,16 @@ export default async function PipelinePage(props: PageProps<"/pipeline">) {
 
   const filters = parsePipelineFilters(await props.searchParams);
   const tenantWide = getDataScope(ctx).kind === "tenant";
+  const canManageCatalogs = can(ctx, "catalogs:manage");
 
-  const [board, branchOptions, userOptions] = await Promise.all([
+  const [board, branchOptions, userOptions, inactiveStageIds] = await Promise.all([
     getPipelineBoard(ctx, filters),
     tenantWide ? getBranchOptions(ctx) : Promise.resolve([]),
     getUserOptions(ctx),
+    canManageCatalogs ? getInactiveStageIds(ctx) : Promise.resolve([]),
   ]);
 
   const canMove = can(ctx, "prospects:update");
-  const canManageCatalogs = can(ctx, "catalogs:manage");
 
   return (
     <>
@@ -64,7 +66,12 @@ export default async function PipelinePage(props: PageProps<"/pipeline">) {
                 sellers={userOptions.map((u) => ({ id: u.id, name: u.name }))}
               />
             </Suspense>
-            <PipelineBoard stages={board.stages} canMove={canMove} />
+            <PipelineBoard
+              stages={board.stages}
+              canMove={canMove}
+              canReorder={canManageCatalogs}
+              inactiveStageIds={inactiveStageIds}
+            />
           </>
         )}
       </div>

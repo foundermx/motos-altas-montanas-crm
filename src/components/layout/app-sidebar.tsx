@@ -36,7 +36,7 @@ export async function AppSidebar({ ctx }: { ctx: TenantContext }) {
 
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader>
+      <SidebarHeader className="pb-2">
         <TenantSwitcher
           tenant={{ id: ctx.tenant.id, name: ctx.tenant.name }}
           memberships={ctx.memberships.map((m) => ({
@@ -47,7 +47,7 @@ export async function AppSidebar({ ctx }: { ctx: TenantContext }) {
       </SidebarHeader>
       <SidebarContent>
         {sections.map((section, i) => (
-          <SidebarGroup key={section.label ?? i}>
+          <SidebarGroup key={section.label ?? i} className="gap-1 px-2 py-1">
             {section.label ? <SidebarGroupLabel>{section.label}</SidebarGroupLabel> : null}
             <SidebarGroupContent>
               <SidebarMenu>
@@ -57,6 +57,7 @@ export async function AppSidebar({ ctx }: { ctx: TenantContext }) {
                     title={item.title}
                     href={item.href}
                     icon={item.icon}
+                    badge={item.href === "/follow-ups" ? reminderBadge : null}
                   />
                 ))}
               </SidebarMenu>

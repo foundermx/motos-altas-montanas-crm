@@ -89,3 +89,21 @@ export function moveCard(
   });
   return { columns: next, fromStageId: from.id };
 }
+
+/**
+ * Optimistic reducer for a stage reorder: moves the column with `activeId` to the position of
+ * `overId`. Returns null when nothing changes (unknown id or same position). Never mutates.
+ */
+export function moveColumn(
+  columns: PipelineColumn[],
+  activeId: string,
+  overId: string,
+): PipelineColumn[] | null {
+  const from = columns.findIndex((c) => c.id === activeId);
+  const to = columns.findIndex((c) => c.id === overId);
+  if (from === -1 || to === -1 || from === to) return null;
+  const next = [...columns];
+  const [moved] = next.splice(from, 1);
+  next.splice(to, 0, moved!);
+  return next;
+}

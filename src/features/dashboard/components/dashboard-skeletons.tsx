@@ -3,7 +3,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export function MetricCardsSkeleton() {
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-hidden>
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-8" aria-hidden>
       {Array.from({ length: 8 }).map((_, i) => (
         <Card key={i} size="sm" className="gap-1">
           <CardContent className="flex flex-col gap-2">
@@ -31,12 +31,30 @@ export function ChartCardSkeleton({ className }: { className?: string }) {
   );
 }
 
+/** Mirrors the real layout (pipeline strip, 2+1 charts, pairs) so streaming causes no layout shift. */
 export function ChartsSkeleton({ count = 3 }: { count?: number }) {
   return (
-    <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-      {Array.from({ length: count }).map((_, i) => (
-        <ChartCardSkeleton key={i} />
-      ))}
+    <div className="flex flex-col gap-4" aria-hidden>
+      <Card size="sm">
+        <CardHeader>
+          <Skeleton className="h-4 w-28" />
+          <Skeleton className="h-3 w-56" />
+        </CardHeader>
+        <CardContent className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <Skeleton key={i} className="h-20 w-full" />
+          ))}
+        </CardContent>
+      </Card>
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+        <ChartCardSkeleton className="xl:col-span-2" />
+        <ChartCardSkeleton />
+      </div>
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        {Array.from({ length: Math.max(count - 3, 1) }).map((_, i) => (
+          <ChartCardSkeleton key={i} />
+        ))}
+      </div>
     </div>
   );
 }

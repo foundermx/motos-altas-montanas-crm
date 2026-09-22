@@ -97,15 +97,32 @@ export function MetricCards({
   ];
 
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="metric-cards">
+    <div
+      className="grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-8"
+      data-testid="metric-cards"
+    >
       {kpis.map((k) => (
-        <Card key={k.key} size="sm" className="gap-1">
-          <CardContent className="flex flex-col gap-1">
-            <div className="text-muted-foreground flex items-center justify-between gap-2 text-xs">
-              <span className="truncate">{k.label}</span>
-              <k.icon className="size-3.5 shrink-0" aria-hidden />
+        <Card key={k.key} size="sm" className="gap-0 overflow-hidden">
+          <CardContent className="flex flex-col gap-2">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-muted-foreground min-w-0 truncate text-xs font-medium">
+                {k.label}
+              </span>
+              <span
+                className={cn(
+                  "flex size-7 shrink-0 items-center justify-center rounded-full",
+                  k.tone === "warning"
+                    ? "bg-destructive/10 text-destructive"
+                    : "bg-primary/10 text-primary",
+                )}
+                aria-hidden
+              >
+                <k.icon className="size-3.5" />
+              </span>
             </div>
-            <div className="text-2xl font-semibold tracking-tight tabular-nums">{k.value}</div>
+            <div className="text-2xl leading-none font-semibold tracking-tight tabular-nums">
+              {k.value}
+            </div>
             <div
               className={cn(
                 "truncate text-xs",
