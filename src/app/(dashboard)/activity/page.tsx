@@ -40,7 +40,10 @@ export default async function ActivityPage(props: PageProps<"/activity">) {
           title="Actividad"
           description="Quién hizo qué, sobre qué registro y cuándo. Todas las operaciones importantes quedan aquí."
         />
-        <ActivityFilters actors={actors.map((u) => ({ id: u.id, name: u.name }))} />
+        <ActivityFilters
+          actors={actors.map((u) => ({ id: u.id, name: u.name }))}
+          canExport={can(ctx, "activity_log:export")}
+        />
 
         {result.items.length === 0 ? (
           <EmptyState

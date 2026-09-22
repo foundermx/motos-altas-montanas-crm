@@ -114,7 +114,7 @@ function escapeLike(value: string): string {
 /** Paginated, filtered activity log within the actor's scope (newest first). */
 export async function listActivity(
   ctx: TenantContext,
-  filters: ActivityFilters,
+  filters: ActivityFilters & { pageSize?: number },
 ): Promise<ActivityListResult> {
   const conditions: (SQL | undefined)[] = [activityScopeCondition(ctx)];
 
@@ -128,7 +128,7 @@ export async function listActivity(
   if (filters.q) conditions.push(ilike(activityLogs.entityLabel, `%${escapeLike(filters.q)}%`));
 
   const where = and(...conditions);
-  const pageSize = ACTIVITY_PAGE_SIZE;
+  const pageSize = filters.pageSize ?? ACTIVITY_PAGE_SIZE;
   const page = filters.page;
 
   const [rows, [countRow]] = await Promise.all([
