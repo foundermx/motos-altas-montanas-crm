@@ -16,7 +16,14 @@ export type TenantMembershipSummary = {
  */
 export type TenantContext = {
   userId: string;
-  user: { id: string; name: string; email: string; image: string | null };
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    image: string | null;
+    /** Admin-chosen password still in use: the app shell forces a change before continuing. */
+    mustChangePassword: boolean;
+  };
   tenantId: string;
   tenant: { id: string; name: string; slug: string; settings: TenantSettings };
   membershipId: string;

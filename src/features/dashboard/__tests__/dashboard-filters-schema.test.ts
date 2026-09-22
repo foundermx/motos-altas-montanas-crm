@@ -16,7 +16,7 @@ const B2 = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 function ctx(role: TenantContext["role"], branchId: string | null, userId = "u-1"): TenantContext {
   return {
     userId,
-    user: { id: userId, name: "U", email: "u@x.local", image: null },
+    user: { id: userId, name: "U", email: "u@x.local", image: null, mustChangePassword: false },
     tenantId: T1,
     tenant: { id: T1, name: "T", slug: "t", settings: { timezone: TZ } },
     membershipId: "m-1",

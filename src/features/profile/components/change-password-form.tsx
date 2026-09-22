@@ -2,23 +2,35 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { type ReactNode, useState, useTransition } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 
 import { FormError } from "@/components/shared/form-error";
 import { SubmitButton } from "@/components/shared/submit-button";
+import { DialogFooter } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import type { ActionError } from "@/lib/actions/action-result";
 import { applyFieldErrors } from "@/lib/forms/apply-field-errors";
+import { cn } from "@/lib/utils";
 
 import { changePassword } from "../actions/change-password";
 import { changePasswordFormSchema, type ChangePasswordFormValues } from "../schemas/profile-schema";
 
 const EMPTY: ChangePasswordFormValues = { currentPassword: "", newPassword: "", confirm: "" };
 
-export function ChangePasswordForm() {
+type Props = {
+  /**
+   * `page` (default): the profile card. `dialog`: the forced first-sign-in modal — the
+   * "current" password is the generic one the admin shared, and actions sit in a DialogFooter.
+   */
+  variant?: "page" | "dialog";
+  /** Dialog variant only: extra action rendered at the start of the footer (e.g. sign out). */
+  secondaryAction?: ReactNode;
+};
+
+export function ChangePasswordForm({ variant = "page", secondaryAction }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [serverError, setServerError] = useState<ActionError | null>(null);
@@ -48,10 +60,12 @@ export function ChangePasswordForm() {
     });
   }
 
+  const isDialog = variant === "dialog";
+
   return (
     <form
       onSubmit={form.handleSubmit(onSubmit)}
-      className="flex max-w-xl flex-col gap-6"
+      className={cn("flex flex-col gap-6", !isDialog && "max-w-xl")}
       noValidate
     >
       <FieldGroup>
@@ -65,9 +79,13 @@ export function ChangePasswordForm() {
                 id="password-current"
                 type="password"
                 autoComplete="current-password"
+                autoFocus={isDialog}
                 {...field}
                 aria-invalid={fieldState.invalid}
               />
+              {isDialog ? (
+                <FieldDescription>La contraseña genérica que te compartieron.</FieldDescription>
+              ) : null}
               {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
             </Field>
           )}
@@ -111,9 +129,16 @@ export function ChangePasswordForm() {
         />
       </FieldGroup>
       <FormError error={serverError} />
-      <div>
-        <SubmitButton pending={pending}>Cambiar contraseña</SubmitButton>
-      </div>
+      {isDialog ? (
+        <DialogFooter>
+          {secondaryAction ? <div className="sm:mr-auto">{secondaryAction}</div> : null}
+          <SubmitButton pending={pending}>Cambiar contraseña</SubmitButton>
+        </DialogFooter>
+      ) : (
+        <div>
+          <SubmitButton pending={pending}>Cambiar contraseña</SubmitButton>
+        </div>
+      )}
     </form>
   );
 }

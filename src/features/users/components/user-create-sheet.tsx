@@ -159,7 +159,10 @@ function UserCreateForm({
                   {...field}
                   aria-invalid={fieldState.invalid}
                 />
-                <FieldDescription>Mínimo 8 caracteres. Compártela con el usuario.</FieldDescription>
+                <FieldDescription>
+                  Mínimo 8 caracteres. Compártela con el usuario: deberá cambiarla al iniciar sesión
+                  por primera vez.
+                </FieldDescription>
                 {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
               </Field>
             )}

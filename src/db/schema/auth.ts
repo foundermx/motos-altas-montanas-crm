@@ -11,6 +11,11 @@ export const users = pgTable("users", {
   email: text().notNull().unique(),
   emailVerified: boolean().notNull().default(false),
   image: text(),
+  /**
+   * Set when an administrator chose the password (user creation, admin reset). The app forces
+   * the user to pick their own on the next sign-in; cleared by the self-service change.
+   */
+  mustChangePassword: boolean().notNull().default(false),
   createdAt: timestamp({ withTimezone: true, mode: "date" }).notNull().defaultNow(),
   updatedAt: timestamp({ withTimezone: true, mode: "date" })
     .notNull()

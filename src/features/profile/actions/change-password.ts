@@ -1,9 +1,11 @@
 "use server";
 
 import { APIError } from "better-auth";
+import { eq } from "drizzle-orm";
 import { headers } from "next/headers";
 
 import { db } from "@/db/client";
+import { users } from "@/db/schema/auth";
 import { runAction } from "@/lib/actions/run-action";
 import { recordActivity } from "@/lib/audit";
 import { auth } from "@/lib/auth/auth";
@@ -14,7 +16,8 @@ import { changePasswordSchema } from "../schemas/profile-schema";
 /**
  * Self-service password change: Better Auth verifies the current password and rehashes the
  * new one. Every other session of the user is revoked; the current one is rotated (new cookie)
- * so the actor stays signed in. Passwords are never logged.
+ * so the actor stays signed in. Also clears `mustChangePassword` (admin-chosen password
+ * replaced by the user's own). Passwords are never logged.
  */
 export async function changePassword(input: unknown) {
   return runAction(
@@ -47,15 +50,27 @@ export async function changePassword(input: unknown) {
           throw error;
         }
 
-        await recordActivity(db, {
-          tenantId: ctx.tenantId,
-          actorUserId: ctx.userId,
-          action: "user.password_changed",
-          entityType: "user",
-          entityId: ctx.userId,
-          entityLabel: ctx.user.name,
-          branchId: ctx.branchId,
-          metadata: { membershipId: ctx.membershipId, self: true },
+        await db.transaction(async (tx) => {
+          if (ctx.user.mustChangePassword) {
+            await tx
+              .update(users)
+              .set({ mustChangePassword: false })
+              .where(eq(users.id, ctx.userId));
+          }
+          await recordActivity(tx, {
+            tenantId: ctx.tenantId,
+            actorUserId: ctx.userId,
+            action: "user.password_changed",
+            entityType: "user",
+            entityId: ctx.userId,
+            entityLabel: ctx.user.name,
+            branchId: ctx.branchId,
+            metadata: {
+              membershipId: ctx.membershipId,
+              self: true,
+              forced: ctx.user.mustChangePassword,
+            },
+          });
         });
 
         return { id: ctx.userId };

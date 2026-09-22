@@ -20,6 +20,8 @@ import { assertCanManageUsers, assertRoleAssignment } from "../services/membersh
 /**
  * Creates a member of the current tenant.
  *  - New identity: `auth.api.signUpEmail` (server-side, `autoSignIn: false`) + membership.
+ *    The admin-chosen password is generic by nature, so the identity is flagged
+ *    `mustChangePassword` and the app shell forces a change on the first sign-in.
  *    If the membership insert fails the fresh user is deleted (compensation).
  *  - Existing identity without memberships elsewhere (e.g. removed and re-added): only the
  *    membership is created; the password is ignored.
@@ -106,6 +108,9 @@ export async function createUser(input: unknown) {
               })
               .returning({ id: memberships.id });
             if (!row) throw new Error("insert returned no row");
+            if (createdIdentity) {
+              await tx.update(users).set({ mustChangePassword: true }).where(eq(users.id, userId));
+            }
             await recordActivity(tx, {
               tenantId: ctx.tenantId,
               actorUserId: ctx.userId,

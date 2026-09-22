@@ -24,6 +24,12 @@ export const auth = betterAuth({
     usePlural: true,
     schema: { users, sessions, accounts, verifications },
   }),
+  user: {
+    additionalFields: {
+      // Exposed on `session.user` so the app shell can force the change; never client-writable.
+      mustChangePassword: { type: "boolean", required: true, input: false, defaultValue: false },
+    },
+  },
   emailAndPassword: {
     enabled: true,
     autoSignIn: false,

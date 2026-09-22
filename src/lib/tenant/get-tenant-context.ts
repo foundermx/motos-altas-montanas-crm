@@ -40,6 +40,7 @@ export const resolveTenantContext = cache(
       name: session.user.name,
       email: session.user.email,
       image: session.user.image ?? null,
+      mustChangePassword: session.user.mustChangePassword,
     };
 
     const rows = await db

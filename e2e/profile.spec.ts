@@ -1,30 +1,29 @@
 import { expect, test } from "@playwright/test";
 
-import { PASSWORD, USERS, login, uniqueSuffix } from "./helpers";
+import {
+  PASSWORD,
+  USERS,
+  completeForcedPasswordChange,
+  createSeller,
+  login,
+  uniqueSuffix,
+} from "./helpers";
 
 test.describe("perfil propio", () => {
   test("un vendedor edita su nombre y cambia su contraseña", async ({ page }) => {
     const suffix = uniqueSuffix();
     const email = `e2e-perfil-${suffix}@demo.local`;
+    const ownPassword = `Propia${suffix}!!`;
     const newPassword = `Nueva${suffix}!!`;
 
     // A dedicated user so the seed credentials used by other specs stay untouched.
     await login(page, USERS.admin);
-    await page.goto("/users");
-    await page.getByRole("button", { name: "Nuevo usuario" }).click();
-    const sheet = page.getByRole("dialog");
-    await sheet.getByLabel("Nombre").fill(`Perfil E2E ${suffix}`);
-    await sheet.getByLabel("Correo").fill(email);
-    await sheet.getByLabel("Contraseña inicial").fill(PASSWORD);
-    await sheet.getByLabel("Rol").click();
-    await page.getByRole("option", { name: "Vendedor", exact: true }).click();
-    await sheet.getByLabel("Sucursal").click();
-    await page.getByRole("option", { name: "Sucursal Centro" }).click();
-    await sheet.getByRole("button", { name: /Crear/ }).click();
-    await expect(sheet).toBeHidden();
+    await createSeller(page, `Perfil E2E ${suffix}`, email, "Sucursal Centro");
 
     await page.context().clearCookies();
     await login(page, email);
+    // First sign-in: the generic password is replaced in the blocking modal.
+    await completeForcedPasswordChange(page, PASSWORD, ownPassword);
 
     // Reachable from the user menu; no admin permission needed.
     await page.getByRole("button", { name: new RegExp(`Perfil E2E ${suffix}`) }).click();
@@ -48,7 +47,7 @@ test.describe("perfil propio", () => {
     await page.getByRole("button", { name: "Cambiar contraseña" }).click();
     await expect(page.getByText("La contraseña actual no es correcta")).toBeVisible();
 
-    await page.getByLabel("Contraseña actual").fill(PASSWORD);
+    await page.getByLabel("Contraseña actual").fill(ownPassword);
     await page.getByRole("button", { name: "Cambiar contraseña" }).click();
     await expect(page.getByText("Contraseña actualizada")).toBeVisible();
 

@@ -1,6 +1,13 @@
 import { expect, test } from "@playwright/test";
 
-import { USERS, login, uniqueSuffix } from "./helpers";
+import {
+  PASSWORD,
+  USERS,
+  completeForcedPasswordChange,
+  createSeller,
+  login,
+  uniqueSuffix,
+} from "./helpers";
 
 test.describe("administración", () => {
   test("admin crea un vendedor y éste puede iniciar sesión con su alcance", async ({ page }) => {
@@ -8,22 +15,12 @@ test.describe("administración", () => {
     const email = `e2e-${suffix}@demo.local`;
 
     await login(page, USERS.admin);
-    await page.goto("/users");
-    await page.getByRole("button", { name: "Nuevo usuario" }).click();
-    const sheet = page.getByRole("dialog");
-    await sheet.getByLabel("Nombre").fill(`Vendedor E2E ${suffix}`);
-    await sheet.getByLabel("Correo").fill(email);
-    await sheet.getByLabel("Contraseña inicial").fill("Password123!");
-    await sheet.getByLabel("Rol").click();
-    await page.getByRole("option", { name: "Vendedor", exact: true }).click();
-    await sheet.getByLabel("Sucursal").click();
-    await page.getByRole("option", { name: "Sucursal Norte" }).click();
-    await sheet.getByRole("button", { name: /Crear/ }).click();
-    await expect(sheet).toBeHidden();
-    await expect(page.getByRole("cell", { name: email })).toBeVisible();
+    await createSeller(page, `Vendedor E2E ${suffix}`, email, "Sucursal Norte");
 
     await page.context().clearCookies();
     await login(page, email);
+    // The generic password must be replaced before using the app.
+    await completeForcedPasswordChange(page, PASSWORD, `Propia${suffix}!!`);
     await expect(page.getByText("Vendedor · Sucursal Norte")).toBeVisible();
     await page.goto("/prospects");
     await expect(page.getByText("Sin prospectos")).toBeVisible();
