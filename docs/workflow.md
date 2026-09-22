@@ -29,17 +29,27 @@ Lo que en planes de pago hace la integración nativa de Vercel lo hace `.github/
 | PR abierto / actualizado | `deploy.yml → preview`                | `vercel build` + deploy preview; comenta la URL en el PR (se actualiza en cada push)                        |
 | Push a `main` (merge)    | `deploy.yml → quality` → `production` | CI de nuevo; aplica migraciones pendientes en Supabase (`drizzle-kit migrate`); build y deploy a producción |
 
-Los previews usan las variables del entorno _preview_ de Vercel. Hoy apuntan a la misma base que producción salvo
-que se defina `DATABASE_URL` para preview (recomendado: un segundo proyecto Supabase Free como staging).
+Los previews usan las variables del entorno _preview_ de Vercel, apuntando a la base de **staging** (un segundo
+proyecto Supabase, separado de producción). Para que un preview corra contra staging y NO contra producción:
+
+1. En Vercel → Project → Settings → Environment Variables, define `DATABASE_URL` (y, si quieres sesiones aisladas,
+   `BETTER_AUTH_SECRET`) para el entorno **Preview** con la cadena del _transaction pooler_ (puerto 6543) de staging.
+   Esto es lo que determina la base en runtime del preview.
+2. Agrega el secreto de repositorio `DATABASE_URL_STAGING` (build del preview); si falta, el build cae al de producción.
+3. Aplica las migraciones a staging cuando cambie el schema: `DATABASE_URL_MIGRATIONS="<session pooler staging>" pnpm db:migrate`
+   (los previews no migran solos, igual que producción migra en su propio job). Ver `docs/deployment.md`.
+
+Sin el paso 1, el preview cae al fallback del marketplace (`POSTGRES_URL`) y puede tocar la base de producción.
 
 ## Secretos del repositorio (Settings → Secrets → Actions)
 
-| Secreto                   | Valor                                                                      |
-| ------------------------- | -------------------------------------------------------------------------- |
-| `VERCEL_TOKEN`            | Token personal de Vercel (vercel.com/account/tokens, scope: team martinez) |
-| `VERCEL_ORG_ID`           | `team_…` (de `.vercel/project.json`)                                       |
-| `VERCEL_PROJECT_ID`       | `prj_…` (de `.vercel/project.json`)                                        |
-| `DATABASE_URL_MIGRATIONS` | Cadena del _session pooler_ de Supabase (puerto 5432)                      |
+| Secreto                   | Valor                                                                                              |
+| ------------------------- | -------------------------------------------------------------------------------------------------- |
+| `VERCEL_TOKEN`            | Token personal de Vercel (vercel.com/account/tokens, scope: team martinez)                         |
+| `VERCEL_ORG_ID`           | `team_…` (de `.vercel/project.json`)                                                               |
+| `VERCEL_PROJECT_ID`       | `prj_…` (de `.vercel/project.json`)                                                                |
+| `DATABASE_URL_MIGRATIONS` | Cadena del _session pooler_ de Supabase (puerto 5432)                                              |
+| `DATABASE_URL_STAGING`    | Cadena del _transaction pooler_ de **staging** (build de previews; opcional, cae a `DATABASE_URL`) |
 
 Rotación: si un miembro sale del equipo, regenerar `VERCEL_TOKEN` y la contraseña de la base (Supabase → Settings →
 Database → Reset password) y actualizar `DATABASE_URL`/`DATABASE_URL_MIGRATIONS` en Vercel y en los secretos.

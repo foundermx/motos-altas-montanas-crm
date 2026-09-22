@@ -41,7 +41,12 @@ vercel env add CRON_SECRET production             # openssl rand -hex 24 (proteg
 vercel --prod
 ```
 
-Repite las variables para `preview` apuntando a una base de datos de **staging** (nunca a producción).
+Repite las variables para `preview` apuntando a una base de datos de **staging** (nunca a producción):
+`DATABASE_URL` del entorno _Preview_ debe usar el _transaction pooler_ de staging. Ese valor es el que fija la base en
+runtime de cada preview; sin él, el preview cae al fallback del marketplace (`POSTGRES_URL`) y puede tocar producción.
+Además, el build del preview usa el secreto de repositorio `DATABASE_URL_STAGING` (si falta, cae a `DATABASE_URL`), y las
+migraciones de staging se aplican a mano cuando cambia el schema:
+`DATABASE_URL_MIGRATIONS="<session pooler staging>" pnpm db:migrate` (los previews no migran solos).
 `vercel env pull .env.local` sincroniza variables al entorno local si prefieres no usar Docker.
 
 Notas:
@@ -78,7 +83,7 @@ conservan siempre. Cada purga con resultados deja una fila permanente `tenant.ac
 
 - [ ] `pnpm typecheck && pnpm lint && pnpm test && pnpm build` en verde.
 - [ ] Migraciones aplicadas en la base de datos destino.
-- [ ] Variables de entorno cargadas en Vercel (production/preview separadas), incluido `CRON_SECRET`.
+- [ ] Variables de entorno cargadas en Vercel (production/preview separadas), incluido `CRON_SECRET`; `DATABASE_URL` de _Preview_ apunta a staging, no a producción.
 - [ ] Primer tenant y admin provisionados con `pnpm tenant:create`.
 - [ ] Sign-up público bloqueado (verificar `POST /api/auth/sign-up/email` → 404).
 - [ ] Pruebas de aislamiento: vendedor no ve prospectos ajenos, gerente de sucursal no ve otra sucursal.
