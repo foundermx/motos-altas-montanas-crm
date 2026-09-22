@@ -37,7 +37,7 @@ vercel env add NEXT_PUBLIC_APP_URL production     # https://tu-dominio
 vercel env add NEXT_PUBLIC_APP_NAME production    # nombre mostrado en login/título
 vercel env add NEXT_PUBLIC_BRAND_LOGO production  # /logo.png
 vercel env add NEXT_PUBLIC_DEFAULT_TIMEZONE production  # America/Mexico_City
-vercel env add CRON_SECRET production             # openssl rand -hex 24 (protege /api/cron/*)
+vercel env add CRON_SECRET production             # openssl rand -hex 24 (protege /api/cron/*; +secreto en GitHub Actions)
 vercel --prod
 ```
 
@@ -61,8 +61,14 @@ Notas:
 bitácora_, 12 meses por defecto); el historial de cambios de los prospectos y las acciones administrativas se
 conservan siempre. Cada purga con resultados deja una fila permanente `tenant.activity_purged` con el conteo.
 
-- Requiere `CRON_SECRET` en el entorno _production_ de Vercel; Vercel lo envía como `Authorization: Bearer …`
-  y la ruta responde 401 a cualquier otra petición. Sin la variable no se purga nada (falla cerrado).
+- Requiere `CRON_SECRET` en **dos** lugares (el mismo valor, `openssl rand -hex 24`):
+  1. **Vercel _production_** (runtime): Vercel lo envía como `Authorization: Bearer …` al invocar el cron; sin él la
+     ruta responde 401 y no se purga nada (falla cerrado). Créalo _Sensitive_ solo si ya lo guardaste fuera de Vercel.
+  2. **GitHub → Settings → Secrets → Actions** (build del CI): `vercel pull` trae las variables _Sensitive_ como un
+     placeholder enmascarado que no pasa la validación de `lib/env.ts`, así que `deploy.yml` inyecta el valor real
+     desde este secreto (igual que `DATABASE_URL` y `BETTER_AUTH_SECRET`). `gh secret set CRON_SECRET`.
+     Tras crear o rotar el valor hay que **redesplegar** (relanzar el workflow `Deploy` del último commit de `main`:
+     `gh run rerun <id>`) para que el nuevo deployment lo tome; los deployments existentes no se actualizan solos.
 - Los crons solo corren en producción (nunca en previews). En plan Hobby se ejecutan una vez al día en algún
   momento de la hora indicada. Estado y logs: Vercel → Settings → Cron Jobs.
 - Probar en local: `CRON_SECRET` en `.env.local` y

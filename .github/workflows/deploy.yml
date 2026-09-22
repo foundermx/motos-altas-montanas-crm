@@ -4,8 +4,9 @@ name: Deploy
 #  - pull_request → preview deployment + comment with the URL
 #  - push to main → run pending migrations, then production deployment
 # Requires repo secrets: VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID, DATABASE_URL, BETTER_AUTH_SECRET,
-# DATABASE_URL_MIGRATIONS. Vercel "sensitive" variables are never pulled by `vercel pull`, so the real secrets are
-# provided to the build from GitHub Secrets; at runtime the app reads the ones stored in Vercel.
+# DATABASE_URL_MIGRATIONS, CRON_SECRET. `vercel pull` writes Vercel "sensitive" variables as an 11-char masked
+# placeholder, which fails the schema in `lib/env.ts` at build time; the real values are therefore provided to the
+# build from GitHub Secrets (they override the placeholder). At runtime the app reads the ones stored in Vercel.
 
 on:
   push:
@@ -48,6 +49,7 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
       - id: deploy
         run: echo "url=$(vercel deploy --prebuilt --token=${{ secrets.VERCEL_TOKEN }} --scope=${{ secrets.VERCEL_ORG_ID }})" >> "$GITHUB_OUTPUT"
       - uses: actions/github-script@v7
@@ -99,4 +101,5 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
       - run: vercel deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }} --scope=${{ secrets.VERCEL_ORG_ID }}
