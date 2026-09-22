@@ -54,7 +54,7 @@ Usuarios seed (password `Password123!`): `admin@demo.local` (admin), `gerente@de
 ```
 src/
   app/                 rutas (URLs en inglés, UI en español)
-    (auth)/login       (dashboard)/{prospects,pipeline,follow-ups,products,branches,users,catalogs,activity,settings}
+    (auth)/login       (dashboard)/{prospects,pipeline,follow-ups,products,branches,users,catalogs,activity,settings,profile}
     api/auth/[...all]  proxy.ts (checks optimistas por cookie + bloqueo de sign-up público)
   features/<feature>/  feature-first: actions/ queries/ schemas/ components/ services/ (solo lo necesario)
   db/schema/*          Drizzle = source of truth (casing snake_case). relations.ts. seed/ (dev)
@@ -223,7 +223,7 @@ Branding por tenant (colores/logo en `tenants.settings`) queda como evolución S
 
 Todos los módulos M00–M09 están implementados: sucursales, usuarios, prospectos (+búsqueda/filtros), interacciones,
 pipeline Kanban, seguimientos (agenda lista/semana), productos, dashboard (métricas + 7 gráficas), catálogos
-editables (etapas + listas), configuración del tenant y bitácora de actividad. Pendiente de negocio: campos
+editables (etapas + listas), configuración del tenant, perfil propio (nombre + contraseña) y bitácora de actividad. Pendiente de negocio: campos
 exactos del Excel del cliente, proveedor real de WhatsApp, importación masiva (fuera de alcance de Fase 1).
 
 ## Decisiones registradas (ver docs/adr/)
