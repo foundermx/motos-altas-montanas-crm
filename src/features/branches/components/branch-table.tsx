@@ -1,6 +1,7 @@
 "use client";
 
 import { MoreHorizontal, Pencil, Plus, Power } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -110,7 +111,11 @@ export function BranchTable({ branches, canCreate, canUpdate }: Props) {
             <TableBody>
               {branches.map((b) => (
                 <TableRow key={b.id} className={b.isActive ? undefined : "opacity-60"}>
-                  <TableCell className="font-medium">{b.name}</TableCell>
+                  <TableCell className="font-medium">
+                    <Link href={`/branches/${b.id}`} className="hover:underline">
+                      {b.name}
+                    </Link>
+                  </TableCell>
                   <TableCell className="text-muted-foreground">{b.code ?? "—"}</TableCell>
                   <TableCell>{b.city ?? "—"}</TableCell>
                   <TableCell>{b.phone ?? "—"}</TableCell>

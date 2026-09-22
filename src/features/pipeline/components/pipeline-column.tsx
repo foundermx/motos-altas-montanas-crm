@@ -1,7 +1,9 @@
 "use client";
 
 import { useDroppable } from "@dnd-kit/core";
-import { ArrowRight } from "lucide-react";
+import { useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { ArrowRight, GripVertical } from "lucide-react";
 import Link from "next/link";
 
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -18,23 +20,47 @@ type Props = {
   column: ColumnModel;
   stages: StageTarget[];
   canMove: boolean;
+  canReorder: boolean;
   onMove: (prospectId: string, toStageId: string) => void;
 };
 
-export function PipelineColumn({ column, stages, canMove, onMove }: Props) {
-  const { setNodeRef, isOver, active } = useDroppable({ id: column.id, disabled: !canMove });
+export function PipelineColumn({ column, stages, canMove, canReorder, onMove }: Props) {
+  // Two roles for the same column: drop target for cards, sortable item for stage reordering.
+  const {
+    setNodeRef: setDropRef,
+    isOver,
+    active,
+  } = useDroppable({
+    id: column.id,
+    disabled: !canMove,
+  });
+  const {
+    attributes,
+    listeners,
+    setNodeRef: setSortRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: column.id, data: { type: "column" }, disabled: !canReorder });
   const terminal = isTerminalCategory(column.category);
   const fromHere = active?.data.current?.stageId === column.id;
+  const draggingColumn = active?.data.current?.type === "column";
   const showAll = column.total > PIPELINE_COLUMN_LIMIT;
 
   return (
     <section
-      ref={setNodeRef}
+      ref={(node) => {
+        setDropRef(node);
+        setSortRef(node);
+      }}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
       aria-label={`${column.name} (${column.total})`}
       className={cn(
         "bg-muted/40 flex max-h-full w-[280px] shrink-0 snap-start flex-col rounded-xl border",
         terminal && "bg-muted/20 border-dashed",
-        isOver && !fromHere && "ring-primary/50 bg-primary/5 ring-2",
+        isOver && !fromHere && !draggingColumn && "ring-primary/50 bg-primary/5 ring-2",
+        isDragging && "opacity-40",
       )}
     >
       <header
@@ -43,7 +69,21 @@ export function PipelineColumn({ column, stages, canMove, onMove }: Props) {
           terminal && "opacity-70",
         )}
       >
-        <StatusBadge label={column.name} color={column.color} />
+        <div className="flex min-w-0 items-center gap-1">
+          {canReorder ? (
+            <button
+              type="button"
+              ref={setActivatorNodeRef}
+              {...attributes}
+              {...listeners}
+              aria-label={`Reordenar etapa ${column.name}`}
+              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring -ml-1 cursor-grab rounded p-0.5 focus-visible:ring-2 focus-visible:outline-none"
+            >
+              <GripVertical className="size-4" aria-hidden />
+            </button>
+          ) : null}
+          <StatusBadge label={column.name} color={column.color} />
+        </div>
         <span className="text-muted-foreground text-xs font-medium tabular-nums">
           {column.total}
         </span>

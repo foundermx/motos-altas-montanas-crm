@@ -47,7 +47,7 @@ export function TenantSwitcher({ tenant, memberships }: Props) {
   const trigger = (
     <SidebarMenuButton
       size="lg"
-      className="h-auto flex-col gap-2 py-3 data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:flex-row group-data-[collapsible=icon]:gap-0 group-data-[collapsible=icon]:py-0"
+      className="data-[state=open]:bg-sidebar-accent h-auto flex-col gap-2 py-3 group-data-[collapsible=icon]:flex-row group-data-[collapsible=icon]:gap-0 group-data-[collapsible=icon]:py-0"
       disabled={pending}
     >
       <BrandLogo

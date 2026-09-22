@@ -33,10 +33,10 @@ export function SidebarNavItem({
         isActive={active}
         tooltip={title}
         className={cn(
-          "h-10 gap-3 rounded-lg px-3 text-sidebar-foreground/75",
-          "transition-colors hover:text-sidebar-accent-foreground",
+          "text-sidebar-foreground/75 h-10 gap-3 rounded-lg px-3",
+          "hover:text-sidebar-accent-foreground transition-colors",
           // Active item reads as a filled brand pill (see the reference layout), not just tinted text.
-          "data-[active=true]:bg-sidebar-primary/12 data-[active=true]:font-medium data-[active=true]:text-sidebar-primary",
+          "data-[active=true]:bg-sidebar-primary/12 data-[active=true]:text-sidebar-primary data-[active=true]:font-medium",
           "data-[active=true]:[&>svg]:text-sidebar-primary",
           "group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0",
           "[&_svg]:size-[18px]",
