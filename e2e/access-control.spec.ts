@@ -77,6 +77,34 @@ test.describe("control de acceso por rol", () => {
     expect(updateUser.status()).toBe(404);
   });
 
+  test("gerente de sucursal: solo ve y gestiona usuarios de su sucursal", async ({ page }) => {
+    await login(page, USERS.branchManagerCentro);
+    // Neither URL filters nor the "all" status widen the scope.
+    await page.goto(`/users?status=all&role=seller&q=${encodeURIComponent("@demo.local")}`);
+    const table = page.getByRole("table");
+    await expect(table.getByRole("cell", { name: USERS.sellerCentro1 })).toBeVisible();
+    await expect(table.getByRole("cell", { name: USERS.sellerNorte1 })).toHaveCount(0);
+    await page.goto("/users?status=all");
+    await expect(table.getByRole("cell", { name: USERS.admin })).toHaveCount(0);
+    await expect(table.getByRole("cell", { name: USERS.generalManager })).toHaveCount(0);
+    await expect(table.getByRole("cell", { name: USERS.branchManagerNorte })).toHaveCount(0);
+
+    // The role filter only offers roles that exist inside a branch.
+    await page.getByRole("combobox", { name: "Rol" }).click();
+    await expect(page.getByRole("option", { name: "Vendedor" })).toBeVisible();
+    await expect(page.getByRole("option", { name: "Director / Admin" })).toHaveCount(0);
+    await expect(page.getByRole("option", { name: "Gerente General" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+
+    // New users are always sellers of the manager's own branch (both selects locked).
+    await page.getByRole("button", { name: "Nuevo usuario" }).first().click();
+    const sheet = page.getByRole("dialog");
+    await expect(sheet.getByLabel("Rol")).toBeDisabled();
+    await expect(sheet.getByLabel("Rol")).toHaveText(/Vendedor/);
+    await expect(sheet.getByLabel("Sucursal")).toBeDisabled();
+    await expect(sheet.getByLabel("Sucursal")).toHaveText(/Sucursal Centro/);
+  });
+
   test("gerente general: ve todo pero no administra catálogos", async ({ page }) => {
     await login(page, USERS.generalManager);
     await page.goto("/prospects");

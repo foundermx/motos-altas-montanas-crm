@@ -9,6 +9,7 @@ import {
   assignableRoles,
   canManageUsers,
   canManageMembership,
+  visibleRoles,
   wouldRemoveLastActiveAdmin,
   type MembershipActor,
 } from "../membership-rules";
@@ -226,5 +227,24 @@ describe("wouldRemoveLastActiveAdmin()", () => {
         activeAdminCount: 1,
       }),
     ).toBe(false);
+  });
+});
+
+describe("visibleRoles()", () => {
+  it("tenant-wide roles see every role; a branch manager only branch-scoped roles", () => {
+    expect(visibleRoles(admin, ROLES)).toEqual([...ROLES]);
+    expect(visibleRoles(generalManager, ROLES)).toEqual([...ROLES]);
+    expect(visibleRoles(managerA, ROLES)).toEqual(["branch_manager", "seller"]);
+  });
+});
+
+describe("branch manager limited to their own branch", () => {
+  it("cannot manage sellers of another branch nor move a seller out of their branch", () => {
+    const sellerB = { userId: "u-seller-b", role: "seller" as const, branchId: BRANCH_B };
+    expect(canManageMembership(managerA, sellerB)).toBe(false);
+    expect(code(() => assertCanManageMembership(managerA, sellerB))).toBe("FORBIDDEN");
+    expect(code(() => assertRoleAssignment(managerA, { role: "seller", branchId: BRANCH_B }))).toBe(
+      "FORBIDDEN",
+    );
   });
 });
