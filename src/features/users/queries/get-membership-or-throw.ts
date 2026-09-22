@@ -19,8 +19,10 @@ export type MembershipDetail = {
   branchId: string | null;
   branchName: string | null;
   isActive: boolean;
+  createdAt: Date;
   name: string;
   email: string;
+  image: string | null;
 };
 
 /**
@@ -42,8 +44,10 @@ export async function getMembershipOrThrow(
       branchId: memberships.branchId,
       branchName: branches.name,
       isActive: memberships.isActive,
+      createdAt: memberships.createdAt,
       name: users.name,
       email: users.email,
+      image: users.image,
     })
     .from(memberships)
     .innerJoin(users, eq(users.id, memberships.userId))
