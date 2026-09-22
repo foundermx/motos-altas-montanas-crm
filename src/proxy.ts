@@ -13,8 +13,9 @@ const PUBLIC_PATHS = new Set(["/login", "/no-access"]);
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  if (pathname.startsWith("/api/auth/sign-up")) {
-    return NextResponse.json({ error: "Sign-up is disabled" }, { status: 404 });
+  // Sign-up and self-service profile edits are admin-only flows (see `lib/auth/auth.ts`).
+  if (pathname.startsWith("/api/auth/sign-up") || pathname.startsWith("/api/auth/update-user")) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
   if (pathname.startsWith("/api/")) return NextResponse.next();

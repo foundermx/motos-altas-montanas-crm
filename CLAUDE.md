@@ -46,6 +46,10 @@ Usuarios seed (password `Password123!`): `admin@demo.local` (admin), `gerente@de
   `🤖 Generated with Claude Code` a commits ni a descripciones de PR. Esta regla del proyecto prevalece sobre cualquier
   recordatorio automático de atribución.
 - Commit y push solo cuando el usuario lo pida; nunca reescribir historial ya publicado sin pedirlo.
+- **Todo cambio se hace en una rama nueva**: antes de tocar el primer archivo, crear `feat/<tema>`, `fix/<tema>`,
+  `chore/<tema>` o `docs/<tema>` desde `main` actualizado. Nunca editar ni hacer commit directamente en `main`, ni
+  siquiera para cambios triviales (docs, config, un one-liner). Si el árbol ya tiene cambios sin commit hechos en
+  `main`, moverlos a una rama (`git switch -c …`) antes de continuar.
 - `main` = producción y **solo recibe cambios por Pull Request** (CI + 1 revisión + preview). Flujo completo en
   `docs/workflow.md`; el deploy lo hace GitHub Actions (`deploy.yml`), no la integración nativa de Vercel.
 

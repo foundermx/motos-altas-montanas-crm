@@ -14,7 +14,15 @@ import { env } from "@/lib/env";
  * Self sign-up is not a product feature: users are created by tenant admins through
  * `features/users`, which calls `auth.api.signUpEmail` server-side. The public
  * `/api/auth/sign-up/*` endpoint is blocked in `src/proxy.ts`.
+ *
+ * Identity edits go through validated, audited Server Actions (`features/profile` for the own
+ * name, `features/users` for admins), so the self-service `/update-user` endpoint is blocked too:
+ * it would let any member bypass that validation or point `image` at an arbitrary URL that other
+ * users' browsers load, outside Zod and the audit log.
  */
+
+/** Better Auth endpoints that must not be reachable over HTTP (server-side `auth.api.*` still works). */
+const HTTP_BLOCKED_PATHS = ["/sign-up", "/update-user"];
 export const auth = betterAuth({
   appName: "CRM",
   baseURL: env.BETTER_AUTH_URL,
@@ -38,11 +46,12 @@ export const auth = betterAuth({
     cookieCache: { enabled: false },
   },
   hooks: {
-    // Defense in depth for the proxy rule: sign-up over HTTP is rejected inside Better Auth too.
-    // Server-side `auth.api.signUpEmail` (user management, seed, tenant:create) has no `ctx.request`.
+    // Defense in depth for the proxy rule: sign-up (and self-service profile edits) over HTTP are
+    // rejected inside Better Auth too. Server-side calls (`auth.api.signUpEmail` from user
+    // management, seed, tenant:create) have no `ctx.request` and pass.
     before: createAuthMiddleware(async (ctx) => {
-      if (ctx.path.startsWith("/sign-up") && ctx.request) {
-        throw new APIError("NOT_FOUND", { message: "Sign-up is disabled" });
+      if (ctx.request && HTTP_BLOCKED_PATHS.some((p) => ctx.path.startsWith(p))) {
+        throw new APIError("NOT_FOUND", { message: "Not found" });
       }
     }),
   },
