@@ -37,6 +37,7 @@ vercel env add NEXT_PUBLIC_APP_URL production     # https://tu-dominio
 vercel env add NEXT_PUBLIC_APP_NAME production    # nombre mostrado en login/título
 vercel env add NEXT_PUBLIC_BRAND_LOGO production  # /logo.png
 vercel env add NEXT_PUBLIC_DEFAULT_TIMEZONE production  # America/Mexico_City
+vercel env add CRON_SECRET production             # openssl rand -hex 24 (protege /api/cron/*)
 vercel --prod
 ```
 
@@ -52,11 +53,26 @@ Notas:
 - Las migraciones **no** se ejecutan en el build de Vercel; aplícalas antes de promover un deploy que las necesite
   (en CI con `pnpm db:migrate` o manualmente). Las migraciones son aditivas y versionadas en `drizzle/migrations`.
 
+### Tareas programadas (retención de la bitácora)
+
+`vercel.json` declara un cron diario (`0 9 * * *` UTC ≈ 3:00 en México) que llama a
+`GET /api/cron/purge-activity`. La ruta borra de `activity_logs` el eco operativo (`interaction.*`,
+`follow_up.*`) más antiguo que la retención configurada por cada tenant (Configuración → _Retención de la
+bitácora_, 12 meses por defecto); el historial de cambios de los prospectos y las acciones administrativas se
+conservan siempre. Cada purga con resultados deja una fila permanente `tenant.activity_purged` con el conteo.
+
+- Requiere `CRON_SECRET` en el entorno _production_ de Vercel; Vercel lo envía como `Authorization: Bearer …`
+  y la ruta responde 401 a cualquier otra petición. Sin la variable no se purga nada (falla cerrado).
+- Los crons solo corren en producción (nunca en previews). En plan Hobby se ejecutan una vez al día en algún
+  momento de la hora indicada. Estado y logs: Vercel → Settings → Cron Jobs.
+- Probar en local: `CRON_SECRET` en `.env.local` y
+  `curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/purge-activity`.
+
 ## 3. Checklist antes de producción
 
 - [ ] `pnpm typecheck && pnpm lint && pnpm test && pnpm build` en verde.
 - [ ] Migraciones aplicadas en la base de datos destino.
-- [ ] Variables de entorno cargadas en Vercel (production/preview separadas).
+- [ ] Variables de entorno cargadas en Vercel (production/preview separadas), incluido `CRON_SECRET`.
 - [ ] Primer tenant y admin provisionados con `pnpm tenant:create`.
 - [ ] Sign-up público bloqueado (verificar `POST /api/auth/sign-up/email` → 404).
 - [ ] Pruebas de aislamiento: vendedor no ve prospectos ajenos, gerente de sucursal no ve otra sucursal.

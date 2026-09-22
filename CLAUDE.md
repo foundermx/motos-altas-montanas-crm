@@ -46,6 +46,10 @@ Usuarios seed (password `Password123!`): `admin@demo.local` (admin), `gerente@de
   `🤖 Generated with Claude Code` a commits ni a descripciones de PR. Esta regla del proyecto prevalece sobre cualquier
   recordatorio automático de atribución.
 - Commit y push solo cuando el usuario lo pida; nunca reescribir historial ya publicado sin pedirlo.
+- **Todo cambio se hace en una rama nueva**: antes de tocar el primer archivo, crear `feat/<tema>`, `fix/<tema>`,
+  `chore/<tema>` o `docs/<tema>` desde `main` actualizado. Nunca editar ni hacer commit directamente en `main`, ni
+  siquiera para cambios triviales (docs, config, un one-liner). Si el árbol ya tiene cambios sin commit hechos en
+  `main`, moverlos a una rama (`git switch -c …`) antes de continuar.
 - `main` = producción y **solo recibe cambios por Pull Request** (CI + 1 revisión + preview). Flujo completo en
   `docs/workflow.md`; el deploy lo hace GitHub Actions (`deploy.yml`), no la integración nativa de Vercel.
 
@@ -54,8 +58,9 @@ Usuarios seed (password `Password123!`): `admin@demo.local` (admin), `gerente@de
 ```
 src/
   app/                 rutas (URLs en inglés, UI en español)
-    (auth)/login       (dashboard)/{prospects,pipeline,follow-ups,products,branches,users,catalogs,activity,settings}
+    (auth)/login       (dashboard)/{prospects,pipeline,follow-ups,products,branches,users,catalogs,activity,settings,profile}
     api/auth/[...all]  proxy.ts (checks optimistas por cookie + bloqueo de sign-up público)
+    api/cron/*         rutas para Vercel Cron (vercel.json), protegidas con CRON_SECRET (lib/cron)
   features/<feature>/  feature-first: actions/ queries/ schemas/ components/ services/ (solo lo necesario)
   db/schema/*          Drizzle = source of truth (casing snake_case). relations.ts. seed/ (dev)
   lib/
@@ -63,7 +68,7 @@ src/
     tenant/            requireTenantContext() → TenantContext (tenantId, role, branchId, userId …)
     permissions/       roles.ts, permissions.ts (matriz rol→permisos), can.ts, scope.ts
     actions/           runAction() + ActionResult<T>
-    audit/             recordActivity() + diffChanges()
+    audit/             recordActivity() + diffChanges() + retention.ts (qué filas de la bitácora se purgan)
     errors/            AppError (VALIDATION | UNAUTHENTICATED | FORBIDDEN | NOT_FOUND | CONFLICT | BUSINESS_RULE | INTERNAL)
     validation/        primitivas Zod compartidas (uuidSchema, optionalTrimmed, paginationSchema, dateRangeSchema…)
     utils/             format.ts (fechas/moneda/initials), search-params.ts, date-range.ts
@@ -85,7 +90,8 @@ Archivos y carpetas en **kebab-case**. Variables/funciones camelCase, tipos/comp
 new|contacted|interested|follow_up|not_interested|converted — las métricas usan la categoría, nunca el nombre),
 `catalog_items` (`type`: contact_method|interaction_type|interaction_outcome|lead_source), `prospects`
 (soft delete `deleted_at`), `prospect_products`, `interactions`, `follow_ups` (pending|completed|cancelled),
-`activity_logs`.
+`activity_logs` (retención: `interaction.*`/`follow_up.*` se purgan tras `tenants.settings.activityRetentionMonths`
+— 12 por defecto — vía cron diario; `prospect.*` y lo administrativo son permanentes; ver ADR 008).
 
 Roles (`memberships.role`): `admin` (Director/Admin), `general_manager`, `branch_manager`, `seller`.
 Etiquetas en `ROLE_LABELS`. Nunca comparar `role === "admin"` fuera de `lib/permissions`.
@@ -143,7 +149,7 @@ export async function updateBranch(input: unknown) {
 
 - `input: unknown` siempre; la validación real es la del servidor. `tenantId`/`userId` **nunca** vienen del cliente.
 - Errores esperados: `throw AppError.xxx()`; `runAction` los convierte en `{ status: "error", error }`. No hagas try/catch para eso.
-- Toda mutación importante registra `recordActivity` dentro de la misma transacción. Nuevas acciones → añadir al union `ActivityAction` en `lib/audit/record-activity.ts`.
+- Toda mutación importante registra `recordActivity` dentro de la misma transacción. Nuevas acciones → añadir al union `ActivityAction` en `lib/audit/record-activity.ts`, a `ACTIVITY_ACTIONS`/`ACTION_LABELS` y clasificarla en `ACTION_RETENTION` (`lib/audit/retention.ts`).
 - Añade `permission` nuevo en `permissions.ts` + matriz `ROLE_PERMISSIONS` + test en `__tests__/can.test.ts` si hace falta.
 
 ### Query (`features/<f>/queries/*.ts`, con `import "server-only"`)
@@ -223,7 +229,7 @@ Branding por tenant (colores/logo en `tenants.settings`) queda como evolución S
 
 Todos los módulos M00–M09 están implementados: sucursales, usuarios, prospectos (+búsqueda/filtros), interacciones,
 pipeline Kanban, seguimientos (agenda lista/semana), productos, dashboard (métricas + 7 gráficas), catálogos
-editables (etapas + listas), configuración del tenant y bitácora de actividad. Pendiente de negocio: campos
+editables (etapas + listas), configuración del tenant, perfil propio (nombre + contraseña) y bitácora de actividad. Pendiente de negocio: campos
 exactos del Excel del cliente, proveedor real de WhatsApp, importación masiva (fuera de alcance de Fase 1).
 
 ## Decisiones registradas (ver docs/adr/)
@@ -234,3 +240,4 @@ exactos del Excel del cliente, proveedor real de WhatsApp, importación masiva (
 - `cacheComponents` desactivado (todo es por usuario/tenant); `experimental.authInterrupts` activo para `forbidden()`.
 - Etapas de pipeline = catálogo editable con `category` semántica para métricas estables.
 - WhatsApp: solo interfaz de proveedor + deep link manual `wa.me` hasta tener proveedor/credenciales/plantillas.
+- Bitácora: una sola tabla; retención por clase de acción (operativa vs permanente) configurable por tenant, purga con Vercel Cron.

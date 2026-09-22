@@ -10,6 +10,7 @@ import { activityLogs, type ActivityChanges } from "@/db/schema/activity-logs";
 export type ActivityAction =
   | "tenant.created"
   | "tenant.settings_updated"
+  | "tenant.activity_purged"
   | "branch.created"
   | "branch.updated"
   | "branch.deactivated"
@@ -21,6 +22,7 @@ export type ActivityAction =
   | "user.deactivated"
   | "user.activated"
   | "user.password_reset"
+  | "user.password_changed"
   | "product.created"
   | "product.updated"
   | "product.deactivated"
@@ -76,21 +78,27 @@ export type RecordActivityInput = {
 /**
  * The ONE way to write audit entries. Pass the transaction handle when the business
  * mutation runs inside a transaction so the log is atomic with the change.
+ * Returns the new row's id (most callers ignore it; the purge job updates its own evidence row).
  */
 export async function recordActivity(
   executor: DbExecutor,
   input: RecordActivityInput,
-): Promise<void> {
+): Promise<{ id: string }> {
   const changes = input.changes && Object.keys(input.changes).length > 0 ? input.changes : null;
-  await executor.insert(activityLogs).values({
-    tenantId: input.tenantId,
-    actorUserId: input.actorUserId,
-    action: input.action,
-    entityType: input.entityType,
-    entityId: input.entityId,
-    entityLabel: input.entityLabel ?? null,
-    branchId: input.branchId ?? null,
-    changes,
-    metadata: input.metadata ?? null,
-  });
+  const [row] = await executor
+    .insert(activityLogs)
+    .values({
+      tenantId: input.tenantId,
+      actorUserId: input.actorUserId,
+      action: input.action,
+      entityType: input.entityType,
+      entityId: input.entityId,
+      entityLabel: input.entityLabel ?? null,
+      branchId: input.branchId ?? null,
+      changes,
+      metadata: input.metadata ?? null,
+    })
+    .returning({ id: activityLogs.id });
+  if (!row) throw new Error("recordActivity: insert returned no row");
+  return row;
 }

@@ -49,6 +49,8 @@ export default async function DashboardPage(props: PageProps<"/">) {
     userOptions.map((u) => u.id),
   );
   const label = periodLabel(filters.period, filters.range);
+  // Greeting uses the first word of the trusted session name (never client input).
+  const firstName = ctx.user.name.trim().split(/\s+/)[0] || ctx.user.name;
   const key = dashboardFiltersKey(filters);
 
   return (
@@ -56,7 +58,7 @@ export default async function DashboardPage(props: PageProps<"/">) {
       <AppHeader />
       <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">
         <PageHeader
-          title={isOwnScope ? "Mi desempeño" : "Dashboard"}
+          title={`¡Bienvenido de regreso, ${firstName}!`}
           description={
             isOwnScope
               ? `Tus prospectos y seguimientos · ${label}`
@@ -85,6 +87,7 @@ export default async function DashboardPage(props: PageProps<"/">) {
             filters={filters}
             periodLabel={label}
             isOwnScope={isOwnScope}
+            showBranch={showBranch}
           />
         </Suspense>
       </div>

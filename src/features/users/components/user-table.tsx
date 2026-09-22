@@ -1,6 +1,7 @@
 "use client";
 
 import { KeyRound, MoreHorizontal, Pencil, Plus, Power, Users } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -168,7 +169,9 @@ export function UserTable({
                         <UserAvatar name={r.name} image={r.image} />
                         <div className="min-w-0">
                           <div className="truncate font-medium">
-                            {r.name}
+                            <Link href={`/users/${r.membershipId}`} className="hover:underline">
+                              {r.name}
+                            </Link>
                             {r.isSelf ? (
                               <span className="text-muted-foreground ml-1 text-xs">(tú)</span>
                             ) : null}

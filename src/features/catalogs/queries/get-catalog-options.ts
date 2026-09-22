@@ -39,6 +39,19 @@ export async function getActiveStages(ctx: TenantContext): Promise<StageOption[]
     .orderBy(asc(pipelineStages.sortOrder), asc(pipelineStages.name));
 }
 
+/**
+ * Ids of the tenant's inactive stages, in funnel order. The reorder action expects the full
+ * stage list, so callers that only render active stages append these.
+ */
+export async function getInactiveStageIds(ctx: TenantContext): Promise<string[]> {
+  const rows = await db
+    .select({ id: pipelineStages.id })
+    .from(pipelineStages)
+    .where(and(eq(pipelineStages.tenantId, ctx.tenantId), eq(pipelineStages.isActive, false)))
+    .orderBy(asc(pipelineStages.sortOrder), asc(pipelineStages.name));
+  return rows.map((r) => r.id);
+}
+
 /** The stage new prospects start in. Falls back to the first active stage. */
 export async function getDefaultStage(ctx: TenantContext): Promise<StageOption> {
   const stages = await getActiveStages(ctx);

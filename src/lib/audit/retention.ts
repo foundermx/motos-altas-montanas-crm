@@ -1,0 +1,88 @@
+import { subMonths } from "date-fns";
+
+import type { TenantSettings } from "@/db/schema/tenants";
+
+import type { ActivityAction } from "./record-activity";
+
+/**
+ * How long an audit row lives.
+ *  - `permanent`: never purged. Administrative/security operations (users, roles, branches,
+ *    catalogs, settings) and the prospect's own change history (`prospect.*`), which the detail
+ *    page shows as "Historial de cambios".
+ *  - `operational`: the high-volume echo of daily work (every interaction and follow-up already
+ *    lives in its own table). Deleted after the tenant's retention window.
+ */
+export type RetentionClass = "permanent" | "operational";
+
+/** Exhaustive by construction: adding an `ActivityAction` without classifying it fails `tsc`. */
+export const ACTION_RETENTION: Record<ActivityAction, RetentionClass> = {
+  "tenant.created": "permanent",
+  "tenant.settings_updated": "permanent",
+  "tenant.activity_purged": "permanent",
+  "branch.created": "permanent",
+  "branch.updated": "permanent",
+  "branch.deactivated": "permanent",
+  "branch.activated": "permanent",
+  "user.created": "permanent",
+  "user.updated": "permanent",
+  "user.role_changed": "permanent",
+  "user.branch_changed": "permanent",
+  "user.deactivated": "permanent",
+  "user.activated": "permanent",
+  "user.password_reset": "permanent",
+  "user.password_changed": "permanent",
+  "product.created": "permanent",
+  "product.updated": "permanent",
+  "product.deactivated": "permanent",
+  "product.activated": "permanent",
+  "catalog.created": "permanent",
+  "catalog.updated": "permanent",
+  "catalog.deactivated": "permanent",
+  "catalog.activated": "permanent",
+  "stage.created": "permanent",
+  "stage.updated": "permanent",
+  "stage.reordered": "permanent",
+  "stage.deactivated": "permanent",
+  "stage.activated": "permanent",
+  "prospect.created": "permanent",
+  "prospect.updated": "permanent",
+  "prospect.stage_changed": "permanent",
+  "prospect.assigned": "permanent",
+  "prospect.branch_changed": "permanent",
+  "prospect.deleted": "permanent",
+  "prospect.restored": "permanent",
+  "interaction.created": "operational",
+  "interaction.deleted": "operational",
+  "follow_up.created": "operational",
+  "follow_up.updated": "operational",
+  "follow_up.completed": "operational",
+  "follow_up.cancelled": "operational",
+  "follow_up.deleted": "operational",
+};
+
+/** Actions the purge job is allowed to delete. */
+export const OPERATIONAL_ACTIONS: readonly ActivityAction[] = (
+  Object.keys(ACTION_RETENTION) as ActivityAction[]
+).filter((action) => ACTION_RETENTION[action] === "operational");
+
+/** Choices offered in the tenant settings, in months. */
+export const ACTIVITY_RETENTION_MONTHS_OPTIONS = [3, 6, 12, 24] as const;
+export type ActivityRetentionMonths = (typeof ACTIVITY_RETENTION_MONTHS_OPTIONS)[number];
+export const DEFAULT_ACTIVITY_RETENTION_MONTHS: ActivityRetentionMonths = 12;
+
+export function isActivityRetentionMonths(value: unknown): value is ActivityRetentionMonths {
+  return (ACTIVITY_RETENTION_MONTHS_OPTIONS as readonly number[]).includes(value as number);
+}
+
+/** Retention window of a tenant; unknown/missing values fall back to the default. */
+export function tenantActivityRetentionMonths(
+  settings: Pick<TenantSettings, "activityRetentionMonths">,
+): ActivityRetentionMonths {
+  const v = settings.activityRetentionMonths;
+  return isActivityRetentionMonths(v) ? v : DEFAULT_ACTIVITY_RETENTION_MONTHS;
+}
+
+/** Operational rows created strictly before this instant are eligible for deletion. */
+export function retentionCutoff(now: Date, months: ActivityRetentionMonths): Date {
+  return subMonths(now, months);
+}

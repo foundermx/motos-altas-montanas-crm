@@ -26,6 +26,7 @@ export const PERMISSIONS = [
   "dashboard:view",
   "dashboard:compare_branches",
   "activity_log:view",
+  "activity_log:export",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];

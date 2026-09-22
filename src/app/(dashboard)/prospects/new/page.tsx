@@ -1,8 +1,11 @@
+import { ChevronLeft } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { forbidden } from "next/navigation";
 
 import { AppHeader } from "@/components/layout/app-header";
 import { PageHeader } from "@/components/shared/page-header";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ProspectForm } from "@/features/prospects/components/prospect-form";
 import { getProspectFormOptions } from "@/features/prospects/queries/get-prospect-form-options";
@@ -19,7 +22,14 @@ export default async function NewProspectPage() {
 
   return (
     <>
-      <AppHeader />
+      <AppHeader>
+        <Button asChild variant="ghost" size="sm">
+          <Link href="/prospects">
+            <ChevronLeft />
+            Prospectos
+          </Link>
+        </Button>
+      </AppHeader>
       <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">
         <PageHeader
           title="Nuevo prospecto"

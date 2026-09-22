@@ -15,14 +15,20 @@ import {
   type DragStartEvent,
   type PointerSensorOptions,
 } from "@dnd-kit/core";
+import {
+  horizontalListSortingStrategy,
+  SortableContext,
+  sortableKeyboardCoordinates,
+} from "@dnd-kit/sortable";
 import { useRouter } from "next/navigation";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
+import { reorderStages } from "@/features/catalogs/actions/stage-actions";
 import { changeProspectStage } from "@/features/prospects/actions/change-prospect-stage";
 
-import { moveCard, type PipelineColumn as ColumnModel } from "../lib/board-state";
+import { moveCard, moveColumn, type PipelineColumn as ColumnModel } from "../lib/board-state";
 import { PipelineCardBody, type StageTarget } from "./pipeline-card";
 import { PipelineColumn } from "./pipeline-column";
 
@@ -46,8 +52,13 @@ class MousePointerSensor extends PointerSensor {
   ];
 }
 
-/** Pointer position first (natural for mouse/touch), nearest column for keyboard moves. */
+/**
+ * Pointer position first (natural for mouse/touch), nearest column for keyboard moves.
+ * Dragging a column always uses `closestCenter`: the pointer sits inside the dragged column
+ * itself, so `pointerWithin` would never report a different drop target.
+ */
 const collisionDetection: CollisionDetection = (args) => {
+  if (args.active.data.current?.type === "column") return closestCenter(args);
   const within = pointerWithin(args);
   return within.length > 0 ? within : closestCenter(args);
 };
@@ -55,9 +66,12 @@ const collisionDetection: CollisionDetection = (args) => {
 type Props = {
   stages: ColumnModel[];
   canMove: boolean;
+  canReorder: boolean;
+  /** Ids of the tenant's inactive stages: the reorder action expects the full list. */
+  inactiveStageIds: string[];
 };
 
-export function PipelineBoard({ stages, canMove }: Props) {
+export function PipelineBoard({ stages, canMove, canReorder, inactiveStageIds }: Props) {
   const router = useRouter();
   const [, startTransition] = useTransition();
   // Server props are the source of truth; local state only holds optimistic moves until refresh.
@@ -72,7 +86,7 @@ export function PipelineBoard({ stages, canMove }: Props) {
   const sensors = useSensors(
     useSensor(MousePointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 8 } }),
-    useSensor(KeyboardSensor),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
   const targets: StageTarget[] = columns.map((c) => ({ id: c.id, name: c.name, color: c.color }));
@@ -106,6 +120,27 @@ export function PipelineBoard({ stages, canMove }: Props) {
     });
   }
 
+  function reorder(activeId: string, overId: string) {
+    if (!canReorder) return;
+    const next = moveColumn(columns, activeId, overId);
+    if (!next) return;
+    const previous = columns;
+    setColumns(next);
+
+    startTransition(async () => {
+      const res = await reorderStages({
+        ids: [...next.map((c) => c.id), ...inactiveStageIds],
+      });
+      if (res.status === "error") {
+        setColumns(previous);
+        toast.error(res.error.message);
+        return;
+      }
+      toast.success("Orden de etapas actualizado");
+      router.refresh();
+    });
+  }
+
   function onDragStart(event: DragStartEvent) {
     setActiveId(String(event.active.id));
   }
@@ -114,6 +149,10 @@ export function PipelineBoard({ stages, canMove }: Props) {
     setActiveId(null);
     const { active, over } = event;
     if (!over) return;
+    if (active.data.current?.type === "column") {
+      reorder(String(active.id), String(over.id));
+      return;
+    }
     const fromStageId = active.data.current?.stageId as string | undefined;
     const toStageId = String(over.id);
     if (!fromStageId || fromStageId === toStageId) return;
@@ -151,15 +190,18 @@ export function PipelineBoard({ stages, canMove }: Props) {
         role="list"
         aria-label="Etapas del pipeline"
       >
-        {columns.map((column) => (
-          <PipelineColumn
-            key={column.id}
-            column={column}
-            stages={targets}
-            canMove={canMove}
-            onMove={move}
-          />
-        ))}
+        <SortableContext items={columns.map((c) => c.id)} strategy={horizontalListSortingStrategy}>
+          {columns.map((column) => (
+            <PipelineColumn
+              key={column.id}
+              column={column}
+              stages={targets}
+              canMove={canMove}
+              canReorder={canReorder}
+              onMove={move}
+            />
+          ))}
+        </SortableContext>
       </div>
       <DragOverlay dropAnimation={null}>
         {activeCard && activeColumn ? (

@@ -10,6 +10,8 @@ export type TenantSettings = {
   timezone?: string;
   currency?: string;
   locale?: string;
+  /** Months to keep operational audit rows (see `lib/audit/retention.ts`). Default 12. */
+  activityRetentionMonths?: number;
 };
 
 /** A tenant is an organization using the platform (first tenant: Motos de las Altas Montañas). */

@@ -5,6 +5,7 @@ import {
   formatDaysInStage,
   isTerminalCategory,
   moveCard,
+  moveColumn,
   type PipelineCard,
   type PipelineColumn,
 } from "./board-state";
@@ -108,5 +109,26 @@ describe("moveCard", () => {
     expect(reverted.columns.map((c) => [c.id, c.total, c.prospects.map((p) => p.id)])).toEqual(
       board.map((c) => [c.id, c.total, c.prospects.map((p) => p.id)]),
     );
+  });
+});
+
+describe("moveColumn", () => {
+  const board = [column("a", []), column("b", []), column("c", [])];
+
+  it("moves a column to the position of the target", () => {
+    expect(moveColumn(board, "a", "c")!.map((c) => c.id)).toEqual(["b", "c", "a"]);
+    expect(moveColumn(board, "c", "a")!.map((c) => c.id)).toEqual(["c", "a", "b"]);
+  });
+
+  it("does not mutate the input", () => {
+    const snapshot = board.map((c) => c.id);
+    moveColumn(board, "a", "c");
+    expect(board.map((c) => c.id)).toEqual(snapshot);
+  });
+
+  it("returns null for same position or unknown ids", () => {
+    expect(moveColumn(board, "a", "a")).toBeNull();
+    expect(moveColumn(board, "nope", "a")).toBeNull();
+    expect(moveColumn(board, "a", "nope")).toBeNull();
   });
 });
