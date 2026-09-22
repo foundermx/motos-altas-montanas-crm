@@ -57,6 +57,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "dashboard:view",
     "dashboard:compare_branches",
     "activity_log:view",
+    "activity_log:export",
     "users:export",
     "products:export",
   ],
