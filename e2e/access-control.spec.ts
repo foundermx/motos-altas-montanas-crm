@@ -34,6 +34,19 @@ test.describe("control de acceso por rol", () => {
     await expect(table.getByText("Carla Centro")).toBeVisible();
   });
 
+  test("identidad de autoservicio bloqueada por HTTP (sign-up y update-user)", async ({ page }) => {
+    await login(page, USERS.sellerCentro1);
+    // Same browser context → the session cookie travels with these requests.
+    const signUp = await page.request.post("/api/auth/sign-up/email", {
+      data: { email: "e2e-intruso@demo.local", password: "Password123!", name: "Intruso" },
+    });
+    expect(signUp.status()).toBe(404);
+    const updateUser = await page.request.post("/api/auth/update-user", {
+      data: { name: "Admin", image: "https://evil.example/pixel.png" },
+    });
+    expect(updateUser.status()).toBe(404);
+  });
+
   test("gerente general: ve todo pero no administra catálogos", async ({ page }) => {
     await login(page, USERS.generalManager);
     await page.goto("/prospects");

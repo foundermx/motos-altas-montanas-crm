@@ -16,7 +16,8 @@ Lo que en planes de pago hace la integración nativa de Vercel lo hace `.github/
 - `main` = producción. **Nunca push directo**: todo cambio entra por Pull Request.
   (GitHub Free no permite proteger ramas en repos privados de organización; es un acuerdo del equipo y el
   pipeline lo refuerza: producción solo se despliega si `quality` pasa.)
-- Ramas de trabajo: `feat/<tema>`, `fix/<tema>`, `chore/<tema>`.
+- **Todo cambio empieza en una rama nueva** creada desde `main` actualizado, antes de tocar el primer archivo:
+  `feat/<tema>`, `fix/<tema>`, `chore/<tema>`, `docs/<tema>`. Aplica también a cambios triviales (docs, config).
 - Cada PR: descripción corta, 1 revisión de otro miembro, CI en verde (`quality`: typecheck + lint + tests + build)
   y preview de Vercel revisado. Commits en formato convencional sin trailers (ver CLAUDE.md).
 
