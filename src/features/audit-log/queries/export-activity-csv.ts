@@ -4,13 +4,10 @@ import { assertCan } from "@/lib/permissions/can";
 import type { TenantContext } from "@/lib/tenant/types";
 
 import { actionLabel, entityTypeLabel, summarizeChanges } from "../action-labels";
-import { toCsv } from "../csv";
+import { CSV_EXPORT_LIMIT, toCsv } from "@/lib/utils/csv";
 import type { ActivityFilters } from "../schemas/activity-filters-schema";
 
 import { listActivity } from "./list-activity";
-
-/** ponytail: one capped page instead of streaming cursors; paginate if a tenant ever exceeds it. */
-export const ACTIVITY_EXPORT_LIMIT = 5000;
 
 const HEADERS = [
   "Fecha",
@@ -24,7 +21,7 @@ const HEADERS = [
 
 /**
  * CSV of the activity log for the given filters (same scope and filtering as the page),
- * newest first and capped at `ACTIVITY_EXPORT_LIMIT` rows.
+ * newest first and capped at `CSV_EXPORT_LIMIT` rows.
  */
 export async function exportActivityCsv(
   ctx: TenantContext,
@@ -35,7 +32,7 @@ export async function exportActivityCsv(
   const { items } = await listActivity(ctx, {
     ...filters,
     page: 1,
-    pageSize: ACTIVITY_EXPORT_LIMIT,
+    pageSize: CSV_EXPORT_LIMIT,
   });
 
   return toCsv([

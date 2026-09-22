@@ -43,9 +43,24 @@ describe("can()", () => {
     expect(can(seller, "activity_log:view")).toBe(false);
   });
 
-  it("only admin can export the activity log", () => {
+  it("only admin and general manager can export the activity log", () => {
     for (const role of ROLES) {
-      expect(can({ role }, "activity_log:export")).toBe(role === "admin");
+      const allowed = role === "admin" || role === "general_manager";
+      expect(can({ role }, "activity_log:export")).toBe(allowed);
+    }
+  });
+
+  it("only admin and general manager can export the filtered lists", () => {
+    for (const perm of [
+      "prospects:export",
+      "users:export",
+      "products:export",
+      "follow_ups:export",
+    ] as const) {
+      expect(can({ role: "admin" }, perm)).toBe(true);
+      expect(can({ role: "general_manager" }, perm)).toBe(true);
+      expect(can({ role: "branch_manager" }, perm)).toBe(false);
+      expect(can({ role: "seller" }, perm)).toBe(false);
     }
   });
 

@@ -65,7 +65,11 @@ export default async function UsersPage(props: PageProps<"/users">) {
           title="Usuarios"
           description="Miembros de la organización, sus roles y sucursales."
         />
-        <UserFiltersBar filters={filters} branches={branches} />
+        <UserFiltersBar
+          filters={filters}
+          branches={branches}
+          canExport={can(ctx, "users:export")}
+        />
         <UserTable
           rows={rows}
           total={result.total}

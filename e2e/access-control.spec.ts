@@ -20,6 +20,36 @@ test.describe("control de acceso por rol", () => {
     // Prospect list never shows the other branch.
     await page.goto("/prospects");
     await expect(page.getByText("Sucursal Norte")).toHaveCount(0);
+
+    // CSV export is admin/GM only: no button, and the routes refuse the seller server-side.
+    await expect(page.getByRole("link", { name: "Exportar CSV" })).toHaveCount(0);
+    for (const path of [
+      "/api/prospects/export",
+      "/api/users/export",
+      "/api/products/export",
+      "/api/follow-ups/export",
+    ]) {
+      const res = await page.request.get(path);
+      expect(res.status(), path).toBe(403);
+    }
+  });
+
+  test("gerente general: exporta las listas filtradas a CSV", async ({ page }) => {
+    await login(page, USERS.generalManager);
+    for (const [path, name] of [
+      ["/api/prospects/export", "prospectos"],
+      ["/api/users/export", "usuarios"],
+      ["/api/products/export", "productos"],
+      ["/api/follow-ups/export", "seguimientos"],
+    ] as const) {
+      const res = await page.request.get(path);
+      expect(res.status(), path).toBe(200);
+      expect(res.headers()["content-type"]).toContain("text/csv");
+      expect(res.headers()["content-disposition"]).toContain(name);
+    }
+    // The button is visible on a filtered list.
+    await page.goto("/prospects");
+    await expect(page.getByRole("link", { name: "Exportar CSV" })).toBeVisible();
   });
 
   test("gerente de sucursal: solo su sucursal en prospectos y usuarios", async ({ page }) => {

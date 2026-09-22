@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { OptionSelect, type SelectOption } from "@/components/shared/option-select";
 import { SearchInput } from "@/components/shared/search-input";
+import { ExportCsvButton } from "@/components/shared/export-csv-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -24,13 +25,22 @@ type Props = {
   sellers: SelectOption[] | null;
   stages: SelectOption[];
   products: SelectOption[];
+  /** Admin / general manager only (server-derived); shows the CSV export button. */
+  canExport: boolean;
 };
 
 /**
  * Filters bar for /prospects. Every control writes to the URL so filtering stays server-side
  * (and shareable). Changing any filter resets the page.
  */
-export function ProspectFilters({ branches, branchLabel, sellers, stages, products }: Props) {
+export function ProspectFilters({
+  branches,
+  branchLabel,
+  sellers,
+  stages,
+  products,
+  canExport,
+}: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -147,6 +157,7 @@ export function ProspectFilters({ branches, branchLabel, sellers, stages, produc
             Limpiar filtros
           </Button>
         ) : null}
+        {canExport ? <ExportCsvButton path="/api/prospects/export" /> : null}
       </div>
     </div>
   );

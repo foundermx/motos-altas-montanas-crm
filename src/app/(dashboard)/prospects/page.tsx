@@ -68,6 +68,7 @@ export default async function ProspectsPage(props: PageProps<"/prospects">) {
           }
           stages={stages.map((s) => ({ value: s.id, label: s.name, color: s.color }))}
           products={products.map((p) => ({ value: p.id, label: p.name }))}
+          canExport={can(ctx, "prospects:export")}
         />
         <ProspectTable
           result={result}

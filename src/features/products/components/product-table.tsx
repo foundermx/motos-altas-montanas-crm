@@ -39,9 +39,17 @@ type Props = {
   currency: string;
   /** UI capability derived server-side from `products:manage` (server still enforces). */
   canManage: boolean;
+  canExport: boolean;
 };
 
-export function ProductTable({ result, includeInactive, hasSearch, currency, canManage }: Props) {
+export function ProductTable({
+  result,
+  includeInactive,
+  hasSearch,
+  currency,
+  canManage,
+  canExport,
+}: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -84,7 +92,7 @@ export function ProductTable({ result, includeInactive, hasSearch, currency, can
   return (
     <>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <ProductFilters includeInactive={includeInactive} />
+        <ProductFilters includeInactive={includeInactive} canExport={canExport} />
         {canManage ? (
           <Button onClick={openCreate} className="w-full sm:w-auto">
             <Plus />
