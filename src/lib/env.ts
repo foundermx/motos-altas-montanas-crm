@@ -16,7 +16,17 @@ const serverEnvSchema = z.object({
   /** IANA zone used to FORMAT dates (server and browser alike). Business calculations use the tenant zone. */
   NEXT_PUBLIC_DEFAULT_TIMEZONE: z.string().trim().max(64).optional(),
   WHATSAPP_PROVIDER: z.enum(["none"]).default("none"),
+  /** Shared secret Vercel Cron sends as `Authorization: Bearer …`. Unset/empty ⇒ cron routes always 401. */
+  CRON_SECRET: z.preprocess(
+    emptyToUndefined,
+    z.string().min(16, "CRON_SECRET must be at least 16 chars").optional(),
+  ),
 });
+
+/** `.env` templates ship optional keys as `KEY=`; an empty value must behave like an absent one. */
+function emptyToUndefined(value: unknown): unknown {
+  return typeof value === "string" && value.trim() === "" ? undefined : value;
+}
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
 

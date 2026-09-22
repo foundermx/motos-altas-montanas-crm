@@ -29,6 +29,30 @@ test.describe("administración", () => {
     await expect(page.getByText("Sin prospectos")).toBeVisible();
   });
 
+  test("admin cambia la retención de la bitácora y la página de actividad lo refleja", async ({
+    page,
+  }) => {
+    await login(page, USERS.admin);
+    await page.goto("/settings");
+    const retention = page.getByRole("combobox", { name: "Retención de la bitácora" });
+    await retention.click();
+    await page.getByRole("option", { name: "6 meses" }).click();
+    await page.getByRole("button", { name: "Guardar cambios" }).click();
+    await expect(page.getByText("Configuración guardada")).toBeVisible();
+
+    await page.goto("/activity");
+    await expect(page.getByText("se conservan 6 meses")).toBeVisible();
+    // The change itself is audited (permanent row); the chip exposes the full diff as `title`.
+    await expect(page.getByTitle("Retención de la bitácora (meses): 12 → 6").first()).toBeVisible();
+
+    // Leave the seed tenant as it was.
+    await page.goto("/settings");
+    await retention.click();
+    await page.getByRole("option", { name: "12 meses" }).click();
+    await page.getByRole("button", { name: "Guardar cambios" }).click();
+    await expect(page.getByText("Configuración guardada")).toBeVisible();
+  });
+
   test("admin edita catálogos: crea una etapa y una fuente", async ({ page }) => {
     const suffix = uniqueSuffix();
     await login(page, USERS.admin);

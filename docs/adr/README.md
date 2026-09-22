@@ -11,3 +11,4 @@ Decisiones importantes del proyecto. Formato corto: contexto → decisión → c
 | [005](005-pipeline-stages-as-catalog.md) | Etapas de pipeline editables con `category` semántica para métricas                     |
 | [006](006-integrations-boundary.md)      | Integraciones externas (WhatsApp) tras una interfaz de proveedor                        |
 | [007](007-server-actions-pattern.md)     | Server Actions con `runAction` y `ActionResult`; sin APIs innecesarias                  |
+| [008](008-activity-log-retention.md)     | Bitácora: retención por clase de acción, periodo por tenant, purga con Vercel Cron      |

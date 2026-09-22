@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { tenants } from "@/db/schema/tenants";
 import { diffChanges, recordActivity } from "@/lib/audit";
+import { tenantActivityRetentionMonths } from "@/lib/audit/retention";
 import { runAction } from "@/lib/actions/run-action";
 
 import { updateTenantSettingsSchema } from "../schemas/tenant-schema";
@@ -21,6 +22,7 @@ export async function updateTenantSettings(input: unknown) {
             ...(before?.settings ?? {}),
             timezone: input.timezone,
             currency: input.currency,
+            activityRetentionMonths: input.activityRetentionMonths,
           };
           const [updated] = await tx
             .update(tenants)
@@ -39,9 +41,18 @@ export async function updateTenantSettings(input: unknown) {
                 name: before?.name,
                 timezone: before?.settings.timezone,
                 currency: before?.settings.currency,
+                // Effective value, so tenants created before the setting existed do not log "— → 12".
+                activityRetentionMonths: before
+                  ? tenantActivityRetentionMonths(before.settings)
+                  : undefined,
               },
-              { name: input.name, timezone: input.timezone, currency: input.currency },
-              ["name", "timezone", "currency"],
+              {
+                name: input.name,
+                timezone: input.timezone,
+                currency: input.currency,
+                activityRetentionMonths: input.activityRetentionMonths,
+              },
+              ["name", "timezone", "currency", "activityRetentionMonths"],
             ),
           });
           return { id: updated?.id };
