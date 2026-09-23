@@ -4,7 +4,8 @@ name: Deploy
 #  - pull_request → preview deployment + comment with the URL
 #  - push to main → run pending migrations, then production deployment
 # Requires repo secrets: VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID, DATABASE_URL, BETTER_AUTH_SECRET,
-# DATABASE_URL_MIGRATIONS, CRON_SECRET. `vercel pull` writes Vercel "sensitive" variables as an 11-char masked
+# DATABASE_URL_MIGRATIONS, CRON_SECRET (and optionally DATABASE_URL_STAGING for preview builds).
+# `vercel pull` writes Vercel "sensitive" variables as an 11-char masked
 # placeholder, which fails the schema in `lib/env.ts` at build time; the real values are therefore provided to the
 # build from GitHub Secrets (they override the placeholder). At runtime the app reads the ones stored in Vercel.
 
@@ -47,7 +48,10 @@ jobs:
       - run: vercel pull --yes --environment=preview --token=${{ secrets.VERCEL_TOKEN }} --scope=${{ secrets.VERCEL_ORG_ID }}
       - run: vercel build --token=${{ secrets.VERCEL_TOKEN }} --scope=${{ secrets.VERCEL_ORG_ID }}
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          # Previews build (and run) against STAGING, never production. This secret only satisfies
+          # env validation at build; the deployment reads its runtime DB from Vercel's Preview env.
+          # Falls back to the prod secret so the pipeline keeps working until the staging one is set.
+          DATABASE_URL: ${{ secrets.DATABASE_URL_STAGING || secrets.DATABASE_URL }}
           BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
       - id: deploy
