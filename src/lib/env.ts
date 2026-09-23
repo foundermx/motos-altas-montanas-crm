@@ -16,6 +16,10 @@ const serverEnvSchema = z.object({
   /** IANA zone used to FORMAT dates (server and browser alike). Business calculations use the tenant zone. */
   NEXT_PUBLIC_DEFAULT_TIMEZONE: z.string().trim().max(64).optional(),
   WHATSAPP_PROVIDER: z.enum(["none"]).default("none"),
+  /** Vercel-injected: which environment this deployment runs in (used for preview auth URLs). */
+  VERCEL_ENV: z.enum(["production", "preview", "development"]).optional(),
+  /** Vercel-injected: this deployment's unique host, e.g. `motos-xxx.vercel.app` (no protocol). */
+  VERCEL_URL: z.string().optional(),
   /** Shared secret Vercel Cron sends as `Authorization: Bearer …`. Unset/empty ⇒ cron routes always 401. */
   CRON_SECRET: z.preprocess(
     emptyToUndefined,
