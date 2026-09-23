@@ -8,8 +8,15 @@ Lo que en planes de pago hace la integración nativa de Vercel lo hace `.github/
 1. Acceso _write_ al repo en la organización `foundermx`.
 2. Recibe por el canal seguro del equipo los archivos `.env.local` (desarrollo) y, si le toca operar
    producción, `.env.production`. Ambos están en `.gitignore`; `.env.example` documenta cada variable.
-3. `pnpm install && pnpm setup` (Docker → migraciones → seed → `pnpm doctor`). Si `doctor` marca ✗, indica el comando.
-4. Usuarios del seed: ver CLAUDE.md (`admin@demo.local` … `Password123!`).
+3. Base de datos de desarrollo, dos opciones:
+   - **Con Docker (recomendado si tu Mac tiene espacio)**: `pnpm install && pnpm setup`
+     (Docker → migraciones → seed → `pnpm doctor`). Postgres local aislado. Si `doctor` marca ✗, indica el comando.
+   - **Sin Docker (base compartida)**: pon en tu `.env.local` la `DATABASE_URL` de la **Supabase de desarrollo compartida**
+     (transaction pooler, puerto 6543) y corre `pnpm install && pnpm doctor` (sin `pnpm db:up`). Es la MISMA base que usan
+     los previews de PR. Reglas de convivencia: **nunca** `pnpm db:reset` ni `pnpm db:seed` contra ella (borrarías datos de
+     los demás); las migraciones las aplica **una** persona cuando cambia el schema
+     (`DATABASE_URL_MIGRATIONS="<session pooler 5432>" pnpm db:migrate`), no cada quien.
+4. Usuarios del seed (solo en la base con Docker): ver CLAUDE.md (`admin@demo.local` … `Password123!`).
 
 ## Ramas y PRs
 
@@ -29,8 +36,8 @@ Lo que en planes de pago hace la integración nativa de Vercel lo hace `.github/
 | PR abierto / actualizado | `deploy.yml → preview`                | `vercel build` + deploy preview; comenta la URL en el PR (se actualiza en cada push)                        |
 | Push a `main` (merge)    | `deploy.yml → quality` → `production` | CI de nuevo; aplica migraciones pendientes en Supabase (`drizzle-kit migrate`); build y deploy a producción |
 
-Los previews usan las variables del entorno _preview_ de Vercel, apuntando a la base de **staging** (un segundo
-proyecto Supabase, separado de producción). Para que un preview corra contra staging y NO contra producción:
+Los previews usan las variables del entorno _preview_ de Vercel, apuntando a la **base de desarrollo compartida** (la misma Supabase que usan los compañeros sin Docker,
+separada de producción). Para que un preview corra contra staging y NO contra producción:
 
 1. En Vercel → Project → Settings → Environment Variables, define `DATABASE_URL` (y, si quieres sesiones aisladas,
    `BETTER_AUTH_SECRET`) para el entorno **Preview** con la cadena del _transaction pooler_ (puerto 6543) de staging.
