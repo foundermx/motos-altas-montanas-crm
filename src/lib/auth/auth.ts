@@ -23,9 +23,31 @@ import { env } from "@/lib/env";
 
 /** Better Auth endpoints that must not be reachable over HTTP (server-side `auth.api.*` still works). */
 const HTTP_BLOCKED_PATHS = ["/sign-up", "/update-user"];
+
+/**
+ * Every Vercel preview deployment gets a unique URL, so Better Auth's `baseURL` (and the origins
+ * it accepts) must match the deployment being viewed or sign-in fails the origin check. On preview
+ * we derive it from `VERCEL_URL`; production and local use the fixed `BETTER_AUTH_URL`.
+ */
+export function resolveAuthBaseURL(cfg: {
+  vercelEnv?: string;
+  vercelUrl?: string;
+  betterAuthUrl: string;
+}): string {
+  if (cfg.vercelEnv === "preview" && cfg.vercelUrl) return `https://${cfg.vercelUrl}`;
+  return cfg.betterAuthUrl;
+}
+
 export const auth = betterAuth({
   appName: "CRM",
-  baseURL: env.BETTER_AUTH_URL,
+  baseURL: resolveAuthBaseURL({
+    vercelEnv: env.VERCEL_ENV,
+    vercelUrl: env.VERCEL_URL,
+    betterAuthUrl: env.BETTER_AUTH_URL,
+  }),
+  // Preview deployments are reachable through several *.vercel.app aliases; trust them so sign-in
+  // works from any of a PR's preview URLs. Production keeps the default (only its own origin).
+  trustedOrigins: env.VERCEL_ENV === "preview" ? ["https://*.vercel.app"] : undefined,
   secret: env.BETTER_AUTH_SECRET,
   database: drizzleAdapter(db, {
     provider: "pg",
