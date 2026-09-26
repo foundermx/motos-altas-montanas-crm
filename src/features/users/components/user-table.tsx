@@ -1,6 +1,6 @@
 "use client";
 
-import { KeyRound, MoreHorizontal, Pencil, Plus, Power, Users } from "lucide-react";
+import { KeyRound, MoreHorizontal, Pencil, Power, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -30,13 +30,14 @@ import {
 } from "@/components/ui/table";
 import type { BranchOption } from "@/features/branches/queries/get-branches";
 import { ROLE_LABELS, type Role } from "@/lib/permissions/roles";
+import { cn } from "@/lib/utils";
 import { formatDate } from "@/lib/utils/format";
 
 import { setMembershipActive } from "../actions/set-membership-active";
 import type { UserListItem } from "../queries/list-users";
 import { MembershipEditSheet, type MembershipEditData } from "./membership-edit-sheet";
 import { ResetPasswordDialog, type ResetPasswordTarget } from "./reset-password-dialog";
-import { UserCreateSheet } from "./user-create-sheet";
+import { UserCreateButton } from "./user-create-sheet";
 
 /** Row + UI capabilities computed server-side with the same rules the actions enforce. */
 export type UserRow = UserListItem & {
@@ -69,7 +70,6 @@ export function UserTable({
 }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [createOpen, setCreateOpen] = useState(false);
   const [editing, setEditing] = useState<MembershipEditData | null>(null);
   const [resetting, setResetting] = useState<ResetPasswordTarget | null>(null);
   const [toggling, setToggling] = useState<UserRow | null>(null);
@@ -120,14 +120,6 @@ export function UserTable({
 
   return (
     <>
-      {canCreate ? (
-        <div className="flex items-center justify-end">
-          <Button onClick={() => setCreateOpen(true)}>
-            <Plus />
-            Nuevo usuario
-          </Button>
-        </div>
-      ) : null}
       {rows.length === 0 ? (
         <EmptyState
           icon={Users}
@@ -139,10 +131,7 @@ export function UserTable({
           }
           action={
             canCreate && !hasFilters ? (
-              <Button onClick={() => setCreateOpen(true)}>
-                <Plus />
-                Nuevo usuario
-              </Button>
+              <UserCreateButton assignableRoles={assignableRoles} branches={branches} />
             ) : undefined
           }
         />
@@ -158,7 +147,7 @@ export function UserTable({
                   <TableHead>Sucursal</TableHead>
                   <TableHead>Estado</TableHead>
                   <TableHead className="hidden lg:table-cell">Alta</TableHead>
-                  {showActions ? <TableHead className="w-10" /> : null}
+                  {showActions ? <TableHead className="text-right">Acciones</TableHead> : null}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -166,7 +155,11 @@ export function UserTable({
                   <TableRow key={r.membershipId} className={r.isActive ? undefined : "opacity-60"}>
                     <TableCell>
                       <div className="flex min-w-0 items-center gap-2">
-                        <UserAvatar name={r.name} image={r.image} />
+                        <UserAvatar
+                          name={r.name}
+                          image={r.image}
+                          className="size-9 *:data-[slot=avatar-fallback]:text-xs"
+                        />
                         <div className="min-w-0">
                           <div className="truncate font-medium">
                             <Link href={`/users/${r.membershipId}`} className="hover:underline">
@@ -188,7 +181,14 @@ export function UserTable({
                     <TableCell className="whitespace-nowrap">{ROLE_LABELS[r.role]}</TableCell>
                     <TableCell>{r.branchName ?? "—"}</TableCell>
                     <TableCell>
-                      <Badge variant={r.isActive ? "secondary" : "outline"}>
+                      <Badge variant="outline" className="gap-1.5">
+                        <span
+                          className={cn(
+                            "size-1.5 rounded-full",
+                            r.isActive ? "bg-success" : "bg-muted-foreground",
+                          )}
+                          aria-hidden
+                        />
                         {r.isActive ? "Activa" : "Inactiva"}
                       </Badge>
                     </TableCell>
@@ -196,7 +196,7 @@ export function UserTable({
                       {formatDate(r.createdAt)}
                     </TableCell>
                     {showActions ? (
-                      <TableCell>
+                      <TableCell className="text-right">
                         {r.canEdit || r.canToggle || r.canResetPassword ? (
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
@@ -250,18 +250,15 @@ export function UserTable({
               </TableBody>
             </Table>
           </DataTableShell>
-          <PaginationControls page={page} pageSize={pageSize} total={total} />
+          <PaginationControls
+            page={page}
+            pageSize={pageSize}
+            total={total}
+            itemLabel={["usuario", "usuarios"]}
+          />
         </>
       )}
 
-      {canCreate ? (
-        <UserCreateSheet
-          open={createOpen}
-          onOpenChange={setCreateOpen}
-          assignableRoles={assignableRoles}
-          branches={branches}
-        />
-      ) : null}
       <MembershipEditSheet
         open={Boolean(editing)}
         onOpenChange={(o) => !o && setEditing(null)}
