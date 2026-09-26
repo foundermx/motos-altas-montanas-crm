@@ -15,6 +15,7 @@ import {
   assignableRoles,
   canManageMembership,
   canManageUsers,
+  visibleRoles,
 } from "@/features/users/services/membership-rules";
 import { can } from "@/lib/permissions/can";
 import { ROLES } from "@/lib/permissions/roles";
@@ -92,6 +93,7 @@ export default async function UsersPage(props: PageProps<"/users">) {
               filters={filters}
               branches={branches}
               canExport={can(ctx, "users:export")}
+              roles={visibleRoles(ctx, ROLES)}
             />
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
