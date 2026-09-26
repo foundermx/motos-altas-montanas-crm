@@ -27,6 +27,7 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-success: var(--success);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -67,6 +68,9 @@
   --accent: oklch(0.955 0.03 65);
   --accent-foreground: oklch(0.2 0.02 55);
   --destructive: oklch(0.577 0.245 27.325);
+  /* Active/online status (and the green tone of summary cards); readable on both themes,
+     so .dark inherits it. */
+  --success: oklch(0.723 0.219 149.6);
   --border: oklch(0.91 0.008 70);
   --input: oklch(0.91 0.008 70);
   --ring: oklch(0.728 0.186 52.3);

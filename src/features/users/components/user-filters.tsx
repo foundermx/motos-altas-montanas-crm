@@ -45,7 +45,6 @@ export function UserFiltersBar({ filters, branches, canExport, roles }: Props) {
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <SearchInput placeholder="Buscar por nombre o correo…" className="w-full sm:w-64" />
       <Select value={filters.role ?? ALL} onValueChange={(v) => setParam("role", v)}>
         <SelectTrigger className="w-full sm:w-44" aria-label="Rol">
           <SelectValue placeholder="Rol" />
@@ -87,6 +86,7 @@ export function UserFiltersBar({ filters, branches, canExport, roles }: Props) {
           <SelectItem value={ALL}>Todos</SelectItem>
         </SelectContent>
       </Select>
+      <SearchInput placeholder="Buscar por nombre o correo…" className="w-full sm:w-72" />
       {canExport ? <ExportCsvButton path="/api/users/export" /> : null}
     </div>
   );

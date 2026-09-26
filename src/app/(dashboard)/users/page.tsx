@@ -3,10 +3,13 @@ import { forbidden } from "next/navigation";
 
 import { AppHeader } from "@/components/layout/app-header";
 import { PageHeader } from "@/components/shared/page-header";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getBranchOptions } from "@/features/branches/queries/get-branches";
+import { UserCreateButton } from "@/features/users/components/user-create-sheet";
 import { UserFiltersBar } from "@/features/users/components/user-filters";
+import { UserCardGrid, UserStatCards } from "@/features/users/components/user-overview";
 import { UserTable, type UserRow } from "@/features/users/components/user-table";
-import { listUsers } from "@/features/users/queries/list-users";
+import { getUserStats, listUsers } from "@/features/users/queries/list-users";
 import { userFiltersSchema } from "@/features/users/schemas/user-schema";
 import {
   assignableRoles,
@@ -35,7 +38,11 @@ export default async function UsersPage(props: PageProps<"/users">) {
   });
   const filters = parsed.success ? parsed.data : userFiltersSchema.parse({});
 
-  const [result, branches] = await Promise.all([listUsers(ctx, filters), getBranchOptions(ctx)]);
+  const [result, stats, branches] = await Promise.all([
+    listUsers(ctx, filters),
+    getUserStats(ctx),
+    getBranchOptions(ctx),
+  ]);
 
   // UI capabilities derived with the same pure rules the actions enforce server-side.
   const rows: UserRow[] = result.items.map((m) => {
@@ -58,30 +65,50 @@ export default async function UsersPage(props: PageProps<"/users">) {
     Boolean(filters.branchId) ||
     filters.status !== "active";
 
+  const canCreate = canManageUsers(ctx);
+  const roles = assignableRoles(ctx, ROLES);
+
   return (
     <>
       <AppHeader />
-      <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">
+      <div className="flex flex-1 flex-col gap-4 p-4 md:gap-6 md:p-6">
         <PageHeader
           title="Usuarios"
           description="Miembros de la organización, sus roles y sucursales."
+          actions={
+            canCreate ? <UserCreateButton assignableRoles={roles} branches={branches} /> : undefined
+          }
         />
-        <UserFiltersBar
-          filters={filters}
-          branches={branches}
-          canExport={can(ctx, "users:export")}
-          roles={visibleRoles(ctx, ROLES)}
-        />
-        <UserTable
+        <UserStatCards stats={stats} branchCount={branches.length} />
+        <UserCardGrid
           rows={rows}
-          total={result.total}
-          page={result.page}
-          pageSize={result.pageSize}
-          hasFilters={hasFilters}
-          canCreate={canManageUsers(ctx)}
-          assignableRoles={assignableRoles(ctx, ROLES)}
+          canCreate={canCreate}
+          assignableRoles={roles}
           branches={branches}
         />
+        <Card>
+          <CardHeader className="flex flex-wrap items-center justify-between gap-3">
+            <CardTitle className="text-lg font-semibold">Lista de usuarios</CardTitle>
+            <UserFiltersBar
+              filters={filters}
+              branches={branches}
+              canExport={can(ctx, "users:export")}
+              roles={visibleRoles(ctx, ROLES)}
+            />
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            <UserTable
+              rows={rows}
+              total={result.total}
+              page={result.page}
+              pageSize={result.pageSize}
+              hasFilters={hasFilters}
+              canCreate={canCreate}
+              assignableRoles={roles}
+              branches={branches}
+            />
+          </CardContent>
+        </Card>
       </div>
     </>
   );
