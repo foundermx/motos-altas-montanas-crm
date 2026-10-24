@@ -36,8 +36,10 @@ pnpm db:seed | db:reset  # datos demo (solo dev) / truncar todo
 pnpm tenant:create --name "X" --slug x --admin-email a@x.com --admin-name "A" --password "S3cret!!"
 ```
 
-Usuarios seed (password `Password123!`): `admin@demo.local` (admin), `gerente@demo.local` (general_manager),
+Usuarios seed (password `Password123!`): `admin@demo.local` (admin), `gerente@demo.local` (general_manager = "Supervisor"),
 `gerente.centro@demo.local` / `gerente.norte@demo.local` (branch_manager), `vendedor1..4@demo.local` (seller).
+En el seed `vendedor1` nunca tiene seguimientos vencidos (los e2e registran prospectos con él) y `vendedor2` siempre
+tiene (demo del bloqueo + autorización).
 
 ## Commits
 
@@ -88,12 +90,15 @@ Archivos y carpetas en **kebab-case**. Variables/funciones camelCase, tipos/comp
 `role`, `branch_id`, `is_active`; unique tenant+user) → `tenants`. Negocio (todas con `tenant_id`):
 `branches`, `products`, `pipeline_stages` (nombre/color/orden editables + `category` semántica fija:
 new|contacted|interested|follow_up|not_interested|converted — las métricas usan la categoría, nunca el nombre),
-`catalog_items` (`type`: contact_method|interaction_type|interaction_outcome|lead_source), `prospects`
-(soft delete `deleted_at`), `prospect_products`, `interactions`, `follow_ups` (pending|completed|cancelled),
+`catalog_items` (`type`: contact_method|interaction_type|interaction_outcome|lead_source|financing_company), `prospects`
+(`folio` consecutivo por tenant vía `tenants.last_prospect_folio`; una sola moto `product_id`; `temperature`
+cold|warm|hot con reglas en `features/prospects/services/temperature.ts`; `phone_normalized` para duplicados
+tenant-wide; soft delete `deleted_at` + `deletion_reason` manual|inactivity), `interactions`, `follow_ups` (pending|completed|cancelled),
+`prospect_creation_exceptions` (vendedor con vencidos pide 1 alta; admin/supervisor autoriza), `notifications` (in-app, campana),
 `activity_logs` (retención: `interaction.*`/`follow_up.*` se purgan tras `tenants.settings.activityRetentionMonths`
 — 12 por defecto — vía cron diario; `prospect.*` y lo administrativo son permanentes; ver ADR 008).
 
-Roles (`memberships.role`): `admin` (Director/Admin), `general_manager`, `branch_manager`, `seller`.
+Roles (`memberships.role`): `admin` (Director/Admin), `general_manager` (etiqueta "Supervisor"), `branch_manager`, `seller`.
 Etiquetas en `ROLE_LABELS`. Nunca comparar `role === "admin"` fuera de `lib/permissions`.
 
 **Integridad cross-tenant a nivel DB**: las tablas referenciadas exponen `unique(tenant_id, id)` y las
@@ -232,8 +237,17 @@ pipeline Kanban, seguimientos (agenda lista/semana), productos, dashboard (métr
 editables (etapas + listas), configuración del tenant, perfil propio (nombre + contraseña) y bitácora de actividad.
 Export CSV de listas filtradas (prospectos, usuarios, productos, seguimientos y bitácora) vía `GET /api/<módulo>/export`
 con permiso `<módulo>:export` (solo admin + gerente general); helpers en `lib/utils/csv.ts`, botón `components/shared/export-csv-button.tsx`.
-Pendiente de negocio: campos
-exactos del Excel del cliente, proveedor real de WhatsApp, importación masiva (fuera de alcance de Fase 1).
+Requerimientos del cliente parte 1 (ADR 009): folio, duplicados por teléfono (bloquea) / nombre (advierte) en todas
+las sucursales, campos obligatorios (teléfono, origen, moto), temperatura frío/tibio/caliente + financiera/crédito/método
+de pago, bloqueo de alta por seguimientos vencidos con autorización (`/authorizations`), notificaciones in-app + cron
+diario `daily-prospect-jobs` (recordatorios y auto-eliminación por inactividad), eliminación manual solo tras N meses
+sin actividad, gráficas de temperatura y eliminados por mes. Parte 2 (ADR 010): cancelar un lead = etapa
+`not_interested`, solo su vendedor y con motivo (`cancel-rules.ts`); temperaturas renombrables (Catálogos →
+Temperaturas, `TemperatureLabelsProvider`); cierre de sesión por inactividad (`lib/auth/session-idle.ts`,
+`sessions.last_active_at` + `IdleGuard`); baja de usuario con transferencia de leads/pendientes; tablero de
+seguimientos; desempeño por vendedor, cambios de temperatura y cancelados en el dashboard; WhatsApp vía Meta Cloud
+API listo sin envío (`WHATSAPP_PROVIDER=meta` + `META_*`), cron diario a las 8:00 CDMX. Pendiente de negocio:
+plantilla/cuenta de WhatsApp Business, excepción de varias motos por lead, importación masiva.
 
 ## Decisiones registradas (ver docs/adr/)
 

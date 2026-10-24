@@ -4,7 +4,6 @@ import {
   assignProspectSchema,
   createProspectSchema,
   deleteProspectSchema,
-  PHONE_OR_EMAIL_MESSAGE,
   prospectFormSchema,
   transferProspectBranchSchema,
   updateProspectSchema,
@@ -12,84 +11,135 @@ import {
 
 const UUID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const UUID2 = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const UUID3 = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 
-describe("createProspectSchema", () => {
-  it("requires phone or email", () => {
-    const r = createProspectSchema.safeParse({ firstName: "Ana" });
-    expect(r.success).toBe(false);
-    if (!r.success) {
-      const issue = r.error.issues.find((i) => i.message === PHONE_OR_EMAIL_MESSAGE);
-      expect(issue?.path).toEqual(["phone"]);
-    }
-  });
+/** Minimum valid "Frío" prospect: name, phone, lead source and product. */
+const BASE = { firstName: "Ana", phone: "55 1234 5678", sourceId: UUID, productId: UUID2 };
 
-  it("accepts phone only", () => {
-    const r = createProspectSchema.safeParse({ firstName: "Ana", phone: "55 1234 5678" });
+function issuePaths(r: { success: boolean; error?: { issues: { path: PropertyKey[] }[] } }) {
+  return (r.error?.issues ?? []).map((i) => i.path.join("."));
+}
+
+describe("createProspectSchema — required fields", () => {
+  it("accepts the minimum cold prospect and defaults temperature to cold", () => {
+    const r = createProspectSchema.safeParse(BASE);
     expect(r.success).toBe(true);
     if (r.success) {
-      expect(r.data.phone).toBe("55 1234 5678");
+      expect(r.data.temperature).toBe("cold");
       expect(r.data.email).toBeUndefined();
-      expect(r.data.productIds).toEqual([]);
+      expect(r.data.hasDownPayment).toBe(false);
+      expect(r.data.confirmDuplicateName).toBe(false);
     }
   });
 
-  it("accepts email only and lowercases it", () => {
-    const r = createProspectSchema.safeParse({ firstName: "Ana", email: "ANA@Example.com" });
-    expect(r.success).toBe(true);
-    if (r.success) expect(r.data.email).toBe("ana@example.com");
-  });
-
-  it("treats empty strings as missing for the phone/email rule", () => {
-    const r = createProspectSchema.safeParse({ firstName: "Ana", phone: "", email: "  " });
+  it("requires phone, lead source and the product of interest", () => {
+    const r = createProspectSchema.safeParse({ firstName: "Ana" });
     expect(r.success).toBe(false);
+    expect(issuePaths(r)).toEqual(expect.arrayContaining(["phone", "sourceId", "productId"]));
   });
 
-  it("normalizes '' selects to null and dedupes product ids", () => {
+  it("requires a full 10-digit phone", () => {
+    expect(createProspectSchema.safeParse({ ...BASE, phone: "551234" }).success).toBe(false);
+    expect(createProspectSchema.safeParse({ ...BASE, phone: "abc" }).success).toBe(false);
+    expect(createProspectSchema.safeParse({ ...BASE, phone: "+52 (272) 123-4567" }).success).toBe(
+      true,
+    );
+  });
+
+  it("normalizes '' selects to null and lowercases email", () => {
     const r = createProspectSchema.safeParse({
-      firstName: "Ana",
-      phone: "5512345678",
+      ...BASE,
+      email: "ANA@Example.com",
       branchId: "",
       assignedUserId: "",
       stageId: "",
       contactMethodId: "",
-      sourceId: UUID,
-      productIds: [UUID, UUID2, UUID],
+      paymentMethod: "",
+      creditStatus: "",
+      expectedPurchaseDate: "",
     });
     expect(r.success).toBe(true);
     if (r.success) {
+      expect(r.data.email).toBe("ana@example.com");
       expect(r.data.branchId).toBeNull();
       expect(r.data.assignedUserId).toBeNull();
       expect(r.data.stageId).toBeNull();
       expect(r.data.contactMethodId).toBeNull();
-      expect(r.data.sourceId).toBe(UUID);
-      expect(r.data.productIds).toEqual([UUID, UUID2]);
+      expect(r.data.paymentMethod).toBeNull();
+      expect(r.data.creditStatus).toBeNull();
+      expect(r.data.expectedPurchaseDate).toBeNull();
     }
   });
 
-  it("rejects invalid ids and phones", () => {
-    expect(
-      createProspectSchema.safeParse({ firstName: "Ana", phone: "abc", branchId: "x" }).success,
-    ).toBe(false);
-    expect(
-      createProspectSchema.safeParse({ firstName: "Ana", phone: "551234", productIds: ["nope"] })
-        .success,
-    ).toBe(false);
+  it("rejects invalid ids", () => {
+    expect(createProspectSchema.safeParse({ ...BASE, branchId: "x" }).success).toBe(false);
+    expect(createProspectSchema.safeParse({ ...BASE, productId: "nope" }).success).toBe(false);
   });
 
   it("requires a first name", () => {
-    expect(createProspectSchema.safeParse({ firstName: "  ", phone: "5512345678" }).success).toBe(
-      false,
+    expect(createProspectSchema.safeParse({ ...BASE, firstName: "  " }).success).toBe(false);
+  });
+});
+
+describe("createProspectSchema — temperature rules", () => {
+  const WARM = {
+    ...BASE,
+    temperature: "warm",
+    email: "ana@example.com",
+    expectedPurchaseDate: "2026-11-27",
+    paymentMethod: "cash",
+  };
+
+  it("warm needs email, purchase date and payment method", () => {
+    const r = createProspectSchema.safeParse({ ...BASE, temperature: "warm" });
+    expect(r.success).toBe(false);
+    expect(issuePaths(r)).toEqual(
+      expect.arrayContaining(["email", "expectedPurchaseDate", "paymentMethod"]),
     );
+    expect(createProspectSchema.safeParse(WARM).success).toBe(true);
+  });
+
+  it("financed warm also needs financing company and credit status", () => {
+    const r = createProspectSchema.safeParse({ ...WARM, paymentMethod: "financed" });
+    expect(issuePaths(r)).toEqual(expect.arrayContaining(["financingCompanyId", "creditStatus"]));
+    expect(
+      createProspectSchema.safeParse({
+        ...WARM,
+        paymentMethod: "financed",
+        financingCompanyId: UUID3,
+        creditStatus: "pending",
+      }).success,
+    ).toBe(true);
+  });
+
+  it("hot needs an approved credit or a down payment", () => {
+    expect(createProspectSchema.safeParse({ ...WARM, temperature: "hot" }).success).toBe(false);
+    expect(
+      createProspectSchema.safeParse({ ...WARM, temperature: "hot", hasDownPayment: true }).success,
+    ).toBe(true);
+    expect(
+      createProspectSchema.safeParse({
+        ...WARM,
+        temperature: "hot",
+        paymentMethod: "financed",
+        financingCompanyId: UUID3,
+        creditStatus: "approved",
+      }).success,
+    ).toBe(true);
+  });
+
+  it("rejects an invalid purchase date", () => {
+    expect(
+      createProspectSchema.safeParse({ ...WARM, expectedPurchaseDate: "2026-13-40" }).success,
+    ).toBe(false);
   });
 });
 
 describe("updateProspectSchema", () => {
-  it("requires id and phone-or-email", () => {
-    expect(updateProspectSchema.safeParse({ firstName: "Ana", phone: "55" }).success).toBe(false);
+  it("requires id and the same fields as create", () => {
+    expect(updateProspectSchema.safeParse(BASE).success).toBe(false);
     expect(updateProspectSchema.safeParse({ id: UUID, firstName: "Ana" }).success).toBe(false);
-    expect(
-      updateProspectSchema.safeParse({ id: UUID, firstName: "Ana", email: "a@b.mx" }).success,
-    ).toBe(true);
+    expect(updateProspectSchema.safeParse({ ...BASE, id: UUID }).success).toBe(true);
   });
 });
 
@@ -116,17 +166,18 @@ describe("assign / transfer / delete schemas", () => {
 });
 
 describe("prospectFormSchema (client)", () => {
-  it("mirrors the phone-or-email rule on the phone field", () => {
-    const r = prospectFormSchema.safeParse({ firstName: "Ana" });
+  const FORM = { ...BASE, temperature: "cold" };
+  it("mirrors the required fields", () => {
+    const r = prospectFormSchema.safeParse({ firstName: "Ana", temperature: "cold" });
     expect(r.success).toBe(false);
-    if (!r.success) expect(r.error.issues[0]?.path).toEqual(["phone"]);
+    expect(issuePaths(r)).toEqual(expect.arrayContaining(["phone", "sourceId", "productId"]));
   });
   it("accepts an empty email but rejects a malformed one", () => {
-    expect(prospectFormSchema.safeParse({ firstName: "Ana", phone: "55", email: "" }).success).toBe(
-      true,
-    );
-    expect(
-      prospectFormSchema.safeParse({ firstName: "Ana", phone: "55", email: "nope" }).success,
-    ).toBe(false);
+    expect(prospectFormSchema.safeParse({ ...FORM, email: "" }).success).toBe(true);
+    expect(prospectFormSchema.safeParse({ ...FORM, email: "nope" }).success).toBe(false);
+  });
+  it("mirrors the temperature rules with string selects", () => {
+    const r = prospectFormSchema.safeParse({ ...FORM, temperature: "warm", paymentMethod: "" });
+    expect(issuePaths(r)).toEqual(expect.arrayContaining(["email", "paymentMethod"]));
   });
 });

@@ -37,6 +37,7 @@ export const DEFAULT_CATALOG_ITEMS: Record<
     { label: "No interesado", color: "#ef4444" },
     { label: "Reagendar", color: "#8b5cf6" },
     { label: "Cita agendada", color: "#06b6d4" },
+    { label: "Incontactable", color: "#64748b" },
   ],
   lead_source: [
     { label: "Facebook" },
@@ -46,4 +47,6 @@ export const DEFAULT_CATALOG_ITEMS: Record<
     { label: "Sitio web" },
     { label: "Otro" },
   ],
+  // Financing companies are business-specific: each tenant captures its own.
+  financing_company: [],
 };

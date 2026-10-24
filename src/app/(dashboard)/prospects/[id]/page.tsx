@@ -17,6 +17,8 @@ import { ProspectInteractionsSection } from "@/features/interactions/components/
 import { ProspectDetailActions } from "@/features/prospects/components/prospect-detail-actions";
 import { ProspectInfoCards } from "@/features/prospects/components/prospect-info-cards";
 import { getProspectDetail } from "@/features/prospects/queries/get-prospect-detail";
+import { productLabel } from "@/features/products/product-label";
+import { formatFolio } from "@/features/prospects/prospect-labels";
 import { getProspectFormOptions } from "@/features/prospects/queries/get-prospect-form-options";
 import { isAppError } from "@/lib/errors/app-error";
 import { can } from "@/lib/permissions/can";
@@ -83,7 +85,7 @@ export default async function ProspectDetailPage(props: PageProps<"/prospects/[i
       </AppHeader>
       <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">
         <PageHeader
-          title={name}
+          title={`${formatFolio(prospect.folio)} · ${name}`}
           description={`${prospect.branch.name}${prospect.assignedUser ? ` · ${prospect.assignedUser.name}` : " · Sin asignar"}`}
           actions={
             options ? (
@@ -94,6 +96,8 @@ export default async function ProspectDetailPage(props: PageProps<"/prospects/[i
                   assignedUserId: prospect.assignedUserId,
                   stageId: prospect.stageId,
                   fullName: name,
+                  deleteAvailableAt: prospect.deleteAvailableAt.toISOString(),
+                  deletableNow: prospect.deletableNow,
                 }}
                 initial={{
                   id: prospect.id,
@@ -103,7 +107,16 @@ export default async function ProspectDetailPage(props: PageProps<"/prospects/[i
                   email: prospect.email ?? "",
                   contactMethodId: prospect.contactMethodId ?? "",
                   sourceId: prospect.sourceId ?? "",
-                  productIds: prospect.products.map((p) => p.id),
+                  productId: prospect.productId ?? "",
+                  currentProduct: prospect.product
+                    ? { value: prospect.product.id, label: productLabel(prospect.product) }
+                    : null,
+                  temperature: prospect.temperature,
+                  expectedPurchaseDate: prospect.expectedPurchaseDate ?? "",
+                  paymentMethod: prospect.paymentMethod ?? "",
+                  financingCompanyId: prospect.financingCompanyId ?? "",
+                  creditStatus: prospect.creditStatus ?? "",
+                  hasDownPayment: prospect.hasDownPayment,
                   notes: prospect.notes ?? "",
                 }}
                 options={options}

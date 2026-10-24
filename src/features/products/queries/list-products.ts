@@ -4,7 +4,7 @@ import { and, asc, count, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm
 
 import { db } from "@/db/client";
 import { products } from "@/db/schema/products";
-import { prospectProducts, prospects } from "@/db/schema/prospects";
+import { prospects } from "@/db/schema/prospects";
 import { assertCan } from "@/lib/permissions/can";
 import { scopeCondition } from "@/lib/permissions/scope";
 import type { TenantContext } from "@/lib/tenant/types";
@@ -54,29 +54,19 @@ export async function listProducts(
 
   const interested = db
     .select({
-      productId: prospectProducts.productId,
+      productId: prospects.productId,
       count: sql<number>`count(*)::int`.as("interested_count"),
     })
-    .from(prospectProducts)
-    .innerJoin(
-      prospects,
-      and(
-        eq(prospects.id, prospectProducts.prospectId),
-        eq(prospects.tenantId, prospectProducts.tenantId),
-      ),
-    )
+    .from(prospects)
     .where(
-      and(
-        eq(prospectProducts.tenantId, ctx.tenantId),
-        scopeCondition(ctx, {
-          tenantId: prospects.tenantId,
-          branchId: prospects.branchId,
-          assignedUserId: prospects.assignedUserId,
-          deletedAt: prospects.deletedAt,
-        }),
-      ),
+      scopeCondition(ctx, {
+        tenantId: prospects.tenantId,
+        branchId: prospects.branchId,
+        assignedUserId: prospects.assignedUserId,
+        deletedAt: prospects.deletedAt,
+      }),
     )
-    .groupBy(prospectProducts.productId)
+    .groupBy(prospects.productId)
     .as("ic");
 
   const offset = (filters.page - 1) * filters.pageSize;

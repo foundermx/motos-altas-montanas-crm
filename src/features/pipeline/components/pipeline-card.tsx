@@ -15,6 +15,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { TemperatureBadge } from "@/features/prospects/components/temperature-badge";
+import { formatFolio } from "@/features/prospects/prospect-labels";
 import { formatDate } from "@/lib/utils/format";
 import { cn } from "@/lib/utils";
 
@@ -91,6 +93,13 @@ export function PipelineCardBody({
             </DropdownMenuContent>
           </DropdownMenu>
         ) : null}
+      </div>
+
+      <div className="flex items-center gap-1.5">
+        <span className="text-muted-foreground font-mono text-[11px]">
+          {formatFolio(card.folio)}
+        </span>
+        <TemperatureBadge temperature={card.temperature} size="sm" />
       </div>
 
       {card.phone ? (

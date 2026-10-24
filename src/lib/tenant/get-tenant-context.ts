@@ -6,9 +6,11 @@ import { cache } from "react";
 
 import { db } from "@/db/client";
 import { branches } from "@/db/schema/branches";
+import { sessions } from "@/db/schema/auth";
 import { memberships } from "@/db/schema/memberships";
 import { tenants } from "@/db/schema/tenants";
 import { getSession } from "@/lib/auth/get-session";
+import { sessionIdleVerdict, tenantSessionIdleMinutes } from "@/lib/auth/session-idle";
 import { AppError } from "@/lib/errors/app-error";
 
 import { readActiveTenantCookie } from "./active-tenant-cookie";
@@ -69,6 +71,31 @@ export const resolveTenantContext = cache(
 
     const requested = await readActiveTenantCookie();
     const active = rows.find((r) => r.tenantId === requested) ?? rows[0]!;
+
+    // Inactivity timeout of the active tenant: an idle session is deleted (signed out).
+    const [sessionRow] = await db
+      .select({ lastActiveAt: sessions.lastActiveAt })
+      .from(sessions)
+      .where(eq(sessions.id, session.session.id))
+      .limit(1);
+    if (sessionRow) {
+      const now = new Date();
+      const verdict = sessionIdleVerdict(
+        sessionRow.lastActiveAt,
+        tenantSessionIdleMinutes(active.tenantSettings),
+        now,
+      );
+      if (verdict === "expired") {
+        await db.delete(sessions).where(eq(sessions.id, session.session.id));
+        return { status: "unauthenticated" };
+      }
+      if (verdict === "touch") {
+        await db
+          .update(sessions)
+          .set({ lastActiveAt: now })
+          .where(eq(sessions.id, session.session.id));
+      }
+    }
 
     const summaries: TenantMembershipSummary[] = rows.map((r) => ({
       membershipId: r.membershipId,

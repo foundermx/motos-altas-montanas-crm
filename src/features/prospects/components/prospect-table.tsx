@@ -17,7 +17,9 @@ import {
 import { formatDate, formatRelative, fullName } from "@/lib/utils/format";
 import { cn } from "@/lib/utils";
 
+import { formatFolio } from "../prospect-labels";
 import type { ProspectListResult } from "../queries/list-prospects";
+import { TemperatureBadge } from "./temperature-badge";
 
 type Props = {
   result: ProspectListResult;
@@ -56,12 +58,14 @@ export function ProspectTable({ result, hasFilters, canCreate }: Props) {
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead className="w-16">Folio</TableHead>
               <TableHead>Nombre</TableHead>
               <TableHead className="hidden md:table-cell">Teléfono</TableHead>
-              <TableHead>Etapa</TableHead>
+              <TableHead>Temperatura</TableHead>
+              <TableHead className="hidden sm:table-cell">Etapa</TableHead>
               <TableHead className="hidden lg:table-cell">Sucursal</TableHead>
               <TableHead className="hidden md:table-cell">Vendedor</TableHead>
-              <TableHead className="hidden xl:table-cell">Producto de interés</TableHead>
+              <TableHead className="hidden xl:table-cell">Moto de interés</TableHead>
               <TableHead className="hidden lg:table-cell">Último contacto</TableHead>
               <TableHead className="hidden sm:table-cell">Creado</TableHead>
               <TableHead className="w-10" aria-label="Seguimientos pendientes" />
@@ -72,6 +76,9 @@ export function ProspectTable({ result, hasFilters, canCreate }: Props) {
               const overdue = p.hasOverdueFollowUp;
               return (
                 <TableRow key={p.id}>
+                  <TableCell className="text-muted-foreground font-mono text-xs">
+                    {formatFolio(p.folio)}
+                  </TableCell>
                   <TableCell className="font-medium">
                     <Link href={`/prospects/${p.id}`} className="hover:underline">
                       {fullName(p.firstName, p.lastName)}
@@ -82,6 +89,9 @@ export function ProspectTable({ result, hasFilters, canCreate }: Props) {
                   </TableCell>
                   <TableCell className="hidden md:table-cell">{p.phone ?? "—"}</TableCell>
                   <TableCell>
+                    <TemperatureBadge temperature={p.temperature} size="sm" />
+                  </TableCell>
+                  <TableCell className="hidden sm:table-cell">
                     <StatusBadge label={p.stage.name} color={p.stage.color} size="sm" />
                   </TableCell>
                   <TableCell className="hidden lg:table-cell">{p.branchName}</TableCell>

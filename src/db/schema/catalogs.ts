@@ -56,6 +56,7 @@ export const catalogTypeEnum = pgEnum("catalog_type", [
   "interaction_type",
   "interaction_outcome",
   "lead_source",
+  "financing_company",
 ]);
 
 export const catalogItems = pgTable(

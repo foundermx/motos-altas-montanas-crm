@@ -1,13 +1,23 @@
 import { z } from "zod";
 
 import {
+  creditStatusEnum,
+  leadTemperatureEnum,
+  paymentMethodEnum,
+  type CreditStatus,
+  type LeadTemperature,
+  type PaymentMethod,
+} from "@/db/schema/prospects";
+import { countPhoneDigits, MIN_PHONE_DIGITS } from "@/lib/utils/phone";
+import {
   optionalEmailSchema,
-  optionalPhoneSchema,
   optionalTrimmed,
   requiredTrimmed,
   userIdSchema,
   uuidSchema,
 } from "@/lib/validation/common";
+
+import { temperatureIssues, type TemperatureProfile } from "../services/temperature";
 
 /** Optional UUID that also accepts `""` from selects (normalized to `null`). */
 const optionalUuid = z
@@ -27,38 +37,73 @@ const optionalUserId = z
   .nullable()
   .optional();
 
-export const MAX_PROSPECT_PRODUCTS = 20;
+const requiredUuid = (label: string) =>
+  z
+    .string({ error: `${label} es requerido` })
+    .trim()
+    .min(1, `${label} es requerido`)
+    .pipe(uuidSchema);
 
-const productIdsSchema = z
-  .array(uuidSchema)
-  .max(MAX_PROSPECT_PRODUCTS, `Máximo ${MAX_PROSPECT_PRODUCTS} productos`)
-  .default([])
-  .transform((ids) => Array.from(new Set(ids)));
+/** Phone is required and must carry a full national number. */
+const requiredPhoneSchema = z
+  .string({ error: "Teléfono es requerido" })
+  .trim()
+  .min(1, "Teléfono es requerido")
+  .max(30, "Máximo 30 caracteres")
+  .regex(/^[0-9+()\-\s.]*$/, "Teléfono inválido")
+  .refine(
+    (v) => countPhoneDigits(v) >= MIN_PHONE_DIGITS,
+    `Captura al menos ${MIN_PHONE_DIGITS} dígitos`,
+  );
 
-export const PHONE_OR_EMAIL_MESSAGE = "Captura al menos un teléfono o un correo";
+/** `YYYY-MM-DD` (date input) or empty → null. */
+const optionalDateString = z
+  .string()
+  .trim()
+  .transform((v) => (v === "" ? null : v))
+  .pipe(z.iso.date({ error: "Fecha inválida" }).nullable())
+  .nullable()
+  .optional();
+
+const optionalEnum = <T extends readonly [string, ...string[]]>(values: T) =>
+  z
+    .string()
+    .trim()
+    .transform((v) => (v === "" ? null : v))
+    .pipe(z.enum(values).nullable())
+    .nullable()
+    .optional();
 
 /** Contact + commercial fields editable by users (shared by create/update). */
 export const prospectFieldsSchema = z.object({
   firstName: requiredTrimmed(80, "Nombre"),
   lastName: optionalTrimmed(80),
-  phone: optionalPhoneSchema,
+  phone: requiredPhoneSchema,
   email: optionalEmailSchema,
   contactMethodId: optionalUuid,
-  sourceId: optionalUuid,
-  /** First id is the primary product of interest. */
-  productIds: productIdsSchema,
+  sourceId: requiredUuid("Origen del lead"),
+  /** The one product (moto) of interest. */
+  productId: requiredUuid("Moto de interés"),
+  temperature: z.enum(leadTemperatureEnum.enumValues).default("cold"),
+  expectedPurchaseDate: optionalDateString,
+  paymentMethod: optionalEnum(paymentMethodEnum.enumValues),
+  financingCompanyId: optionalUuid,
+  creditStatus: optionalEnum(creditStatusEnum.enumValues),
+  hasDownPayment: z.boolean().default(false),
   notes: optionalTrimmed(2000),
+  /** Set after the user saw the "same name already registered" warning and chose to continue. */
+  confirmDuplicateName: z.boolean().default(false),
 });
 
-/** A prospect must be reachable: at least one of phone/email. */
-export function hasPhoneOrEmail(v: { phone?: string | null; email?: string | null }): boolean {
-  return Boolean(v.phone) || Boolean(v.email);
+/** Adds one issue per missing field the chosen temperature requires. */
+function refineTemperature(
+  v: TemperatureProfile & { temperature: LeadTemperature },
+  ctx: z.RefinementCtx,
+): void {
+  for (const issue of temperatureIssues(v.temperature, v)) {
+    ctx.addIssue({ code: "custom", message: issue.message, path: [issue.field] });
+  }
 }
-
-const phoneOrEmailRefinement = {
-  message: PHONE_OR_EMAIL_MESSAGE,
-  path: ["phone"] as string[],
-};
 
 export const createProspectSchema = prospectFieldsSchema
   .extend({
@@ -69,13 +114,23 @@ export const createProspectSchema = prospectFieldsSchema
     /** Defaults to the tenant's default stage. */
     stageId: optionalUuid,
   })
-  .refine(hasPhoneOrEmail, phoneOrEmailRefinement);
+  .superRefine(refineTemperature);
 export type CreateProspectInput = z.infer<typeof createProspectSchema>;
 
 export const updateProspectSchema = prospectFieldsSchema
   .extend({ id: uuidSchema })
-  .refine(hasPhoneOrEmail, phoneOrEmailRefinement);
+  .superRefine(refineTemperature);
 export type UpdateProspectInput = z.infer<typeof updateProspectSchema>;
+
+/** Immediate duplicate check while the form is being filled (phone blur / name change). */
+export const checkProspectDuplicatesSchema = z.object({
+  phone: z.string().trim().max(30).optional().default(""),
+  firstName: z.string().trim().max(80).optional().default(""),
+  lastName: z.string().trim().max(80).optional().default(""),
+  /** Prospect being edited (excluded from the matches). */
+  excludeId: uuidSchema.optional(),
+});
+export type CheckProspectDuplicatesInput = z.infer<typeof checkProspectDuplicatesSchema>;
 
 export const assignProspectSchema = z.object({
   id: uuidSchema,
@@ -100,13 +155,7 @@ export const prospectFormSchema = z
   .object({
     firstName: z.string().trim().min(1, "Nombre es requerido").max(80, "Máximo 80 caracteres"),
     lastName: z.string().trim().max(80, "Máximo 80 caracteres").optional().default(""),
-    phone: z
-      .string()
-      .trim()
-      .max(30, "Máximo 30 caracteres")
-      .regex(/^[0-9+()\-\s.]*$/, "Teléfono inválido")
-      .optional()
-      .default(""),
+    phone: requiredPhoneSchema,
     email: z
       .string()
       .trim()
@@ -114,12 +163,27 @@ export const prospectFormSchema = z
       .default("")
       .refine((v) => v === "" || z.email().safeParse(v).success, "Correo inválido"),
     contactMethodId: z.string().optional().default(""),
-    sourceId: z.string().optional().default(""),
+    sourceId: z.string().min(1, "Origen del lead es requerido"),
     branchId: z.string().optional().default(""),
     assignedUserId: z.string().optional().default(""),
     stageId: z.string().optional().default(""),
-    productIds: z.array(z.string()).max(MAX_PROSPECT_PRODUCTS).optional().default([]),
+    productId: z.string().min(1, "Moto de interés es requerida"),
+    temperature: z.enum(leadTemperatureEnum.enumValues),
+    expectedPurchaseDate: z.string().optional().default(""),
+    paymentMethod: z.string().optional().default(""),
+    financingCompanyId: z.string().optional().default(""),
+    creditStatus: z.string().optional().default(""),
+    hasDownPayment: z.boolean().optional().default(false),
     notes: z.string().trim().max(2000, "Máximo 2000 caracteres").optional().default(""),
   })
-  .refine(hasPhoneOrEmail, phoneOrEmailRefinement);
+  .superRefine((v, ctx) =>
+    refineTemperature(
+      {
+        ...v,
+        paymentMethod: (v.paymentMethod || null) as PaymentMethod | null,
+        creditStatus: (v.creditStatus || null) as CreditStatus | null,
+      },
+      ctx,
+    ),
+  );
 export type ProspectFormValues = z.input<typeof prospectFormSchema>;

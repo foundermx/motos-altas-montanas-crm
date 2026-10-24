@@ -7,9 +7,11 @@ import { CATALOG_TYPES } from "@/features/catalogs/catalog-type-labels";
 import { CatalogItemsTable } from "@/features/catalogs/components/catalog-items-table";
 import { CatalogTabs, type CatalogTab } from "@/features/catalogs/components/catalog-tabs";
 import { StagesTable } from "@/features/catalogs/components/stages-table";
+import { TemperatureLabelsForm } from "@/features/catalogs/components/temperature-labels-form";
 import { listCatalogItemsWithUsage } from "@/features/catalogs/queries/list-catalog-items-with-usage";
 import { listStagesWithUsage } from "@/features/catalogs/queries/list-stages-with-usage";
 import type { CatalogType } from "@/db/schema/catalogs";
+import { resolveTemperatureLabels } from "@/features/prospects/prospect-labels";
 import { can } from "@/lib/permissions/can";
 import { requireTenantContextOrRedirect } from "@/lib/tenant/get-tenant-context";
 import { getParam } from "@/lib/utils/search-params";
@@ -18,6 +20,7 @@ export const metadata: Metadata = { title: "Catálogos" };
 
 function parseTab(value: string | undefined): CatalogTab {
   if (value && (CATALOG_TYPES as string[]).includes(value)) return value as CatalogType;
+  if (value === "temperatures") return "temperatures";
   return "stages";
 }
 
@@ -34,11 +37,15 @@ export default async function CatalogsPage(props: PageProps<"/catalogs">) {
       <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">
         <PageHeader
           title="Catálogos"
-          description="Etapas del pipeline y listas configurables del proceso comercial."
+          description="Etapas del pipeline, temperaturas y listas configurables del proceso comercial."
         />
         <CatalogTabs active={tab}>
           {tab === "stages" ? (
             <StagesTable stages={await listStagesWithUsage(ctx)} />
+          ) : tab === "temperatures" ? (
+            <TemperatureLabelsForm
+              labels={resolveTemperatureLabels(ctx.tenant.settings.temperatureLabels)}
+            />
           ) : (
             <CatalogItemsTable type={tab} items={await listCatalogItemsWithUsage(ctx, tab)} />
           )}

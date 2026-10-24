@@ -46,6 +46,7 @@ export type MembershipEditData = {
   role: Role;
   branchId: string | null;
   branchName: string | null;
+  whatsappPhone: string | null;
   /** Own membership: only the name is editable. */
   isSelf: boolean;
 };
@@ -116,6 +117,7 @@ function MembershipEditForm({
       name: membership.name,
       role: membership.role,
       branchId: membership.branchId ?? "",
+      whatsappPhone: membership.whatsappPhone ?? "",
     },
   });
   const role = useWatch({ control: form.control, name: "role" });
@@ -158,6 +160,25 @@ function MembershipEditForm({
                   autoFocus
                   aria-invalid={fieldState.invalid}
                 />
+                {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
+              </Field>
+            )}
+          />
+          <Controller
+            control={form.control}
+            name="whatsappPhone"
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
+                <FieldLabel htmlFor="membership-whatsapp">WhatsApp (opcional)</FieldLabel>
+                <Input
+                  id="membership-whatsapp"
+                  {...field}
+                  inputMode="tel"
+                  aria-invalid={fieldState.invalid}
+                />
+                <FieldDescription>
+                  Para el resumen diario de pendientes a las 8:00.
+                </FieldDescription>
                 {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
               </Field>
             )}

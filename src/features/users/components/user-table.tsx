@@ -34,6 +34,7 @@ import { formatDate } from "@/lib/utils/format";
 
 import { setMembershipActive } from "../actions/set-membership-active";
 import type { UserListItem } from "../queries/list-users";
+import { DeactivateUserDialog, type TransferCandidate } from "./deactivate-user-dialog";
 import { MembershipEditSheet, type MembershipEditData } from "./membership-edit-sheet";
 import { ResetPasswordDialog, type ResetPasswordTarget } from "./reset-password-dialog";
 import { UserCreateSheet } from "./user-create-sheet";
@@ -55,6 +56,8 @@ type Props = {
   canCreate: boolean;
   assignableRoles: Role[];
   branches: BranchOption[];
+  /** Active members who can receive the work of someone being deactivated. */
+  transferCandidates: TransferCandidate[];
 };
 
 export function UserTable({
@@ -66,6 +69,7 @@ export function UserTable({
   canCreate,
   assignableRoles,
   branches,
+  transferCandidates,
 }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -84,24 +88,33 @@ export function UserTable({
       role: r.role,
       branchId: r.branchId,
       branchName: r.branchName,
+      whatsappPhone: r.whatsappPhone,
       isSelf: r.isSelf,
     });
   }
 
-  function confirmToggle() {
+  function confirmToggle(transferToUserId: string | null = null) {
     if (!toggling) return;
     const target = toggling;
     startTransition(async () => {
       const result = await setMembershipActive({
         id: target.membershipId,
         isActive: !target.isActive,
+        transferToUserId,
       });
       if (result.status === "error") {
         toast.error(result.error.message);
-      } else {
-        toast.success(target.isActive ? "Usuario desactivado" : "Usuario activado");
-        router.refresh();
+        return;
       }
+      const moved = result.data.transferredProspects + result.data.transferredFollowUps;
+      toast.success(
+        target.isActive
+          ? moved > 0
+            ? `Usuario dado de baja; se transfirieron ${result.data.transferredProspects} prospecto(s) y ${result.data.transferredFollowUps} seguimiento(s)`
+            : "Usuario dado de baja"
+          : "Usuario activado",
+      );
+      router.refresh();
       setToggling(null);
     });
   }
@@ -274,15 +287,22 @@ export function UserTable({
         onOpenChange={(o) => !o && setResetting(null)}
         target={resetting}
       />
+      <DeactivateUserDialog
+        target={toggling?.isActive ? toggling : null}
+        candidates={transferCandidates}
+        pending={pending}
+        onOpenChange={(o) => !o && setToggling(null)}
+        onConfirm={(to) => confirmToggle(to)}
+      />
       <ConfirmDialog
-        open={Boolean(toggling)}
+        open={Boolean(toggling) && !toggling?.isActive}
         onOpenChange={(o) => !o && setToggling(null)}
         title={toggling?.isActive ? "Desactivar usuario" : "Activar usuario"}
         description={toggleDescription}
         confirmLabel={toggling?.isActive ? "Desactivar" : "Activar"}
         destructive={Boolean(toggling?.isActive)}
         pending={pending}
-        onConfirm={confirmToggle}
+        onConfirm={() => confirmToggle()}
       />
     </>
   );

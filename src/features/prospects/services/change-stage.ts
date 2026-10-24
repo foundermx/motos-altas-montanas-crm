@@ -10,6 +10,8 @@ import type { TenantContext } from "@/lib/tenant/types";
 import { fullName } from "@/lib/utils/format";
 import { getStageOrThrow, type StageOption } from "@/features/catalogs/queries/get-catalog-options";
 
+import { assertCanCancel, CANCELLED_CATEGORY, isCancellation } from "./cancel-rules";
+
 /**
  * Single implementation of a pipeline stage transition (used by the prospect detail, the
  * Kanban and any future automation). Handles `stageChangedAt`, `convertedAt` and the audit entry.
@@ -20,7 +22,7 @@ export async function applyStageChange(
   ctx: TenantContext,
   prospect: Prospect,
   toStage: StageOption,
-  opts: { fromStage?: StageOption | null; note?: string | null } = {},
+  opts: { fromStage?: StageOption | null; note?: string | null; lostReason?: string | null } = {},
 ): Promise<{ changed: boolean; convertedAt: Date | null }> {
   if (!toStage.isActive) throw AppError.businessRule("La etapa seleccionada está inactiva");
   if (prospect.stageId === toStage.id) return { changed: false, convertedAt: prospect.convertedAt };
@@ -28,10 +30,20 @@ export async function applyStageChange(
   const fromStage = opts.fromStage ?? (await getStageOrThrow(ctx, prospect.stageId));
   const now = new Date();
   const convertedAt = toStage.category === "converted" ? (prospect.convertedAt ?? now) : null;
+  // Cancelling requires the responsible seller + a written reason; leaving the cancelled
+  // category clears it (the reason stays in the audit trail).
+  const cancelling = isCancellation(fromStage.category, toStage.category);
+  const lostReason = cancelling ? assertCanCancel(ctx.userId, prospect, opts.lostReason) : null;
+  const lost =
+    toStage.category === CANCELLED_CATEGORY
+      ? cancelling
+        ? { lostReason, lostAt: now }
+        : {}
+      : { lostReason: null, lostAt: null };
 
   await tx
     .update(prospects)
-    .set({ stageId: toStage.id, stageChangedAt: now, convertedAt })
+    .set({ stageId: toStage.id, stageChangedAt: now, convertedAt, ...lost })
     .where(and(eq(prospects.id, prospect.id), eq(prospects.tenantId, ctx.tenantId)));
 
   await recordActivity(tx, {
@@ -48,6 +60,7 @@ export async function applyStageChange(
       toStageId: toStage.id,
       toCategory: toStage.category,
       ...(opts.note ? { note: opts.note } : {}),
+      ...(lostReason ? { lostReason } : {}),
     },
   });
 

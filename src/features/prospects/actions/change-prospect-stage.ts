@@ -20,7 +20,10 @@ export async function changeProspectStage(input: unknown) {
         const toStage = await getStageOrThrow(ctx, input.stageId);
         const result = await db.transaction(async (tx) => {
           const prospect = await getProspectOrThrow(ctx, input.prospectId, tx);
-          return applyStageChange(tx, ctx, prospect, toStage, { note: input.note ?? null });
+          return applyStageChange(tx, ctx, prospect, toStage, {
+            note: input.note ?? null,
+            lostReason: input.lostReason ?? null,
+          });
         });
         revalidatePath("/prospects");
         revalidatePath(`/prospects/${input.prospectId}`);

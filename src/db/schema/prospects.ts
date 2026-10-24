@@ -1,9 +1,11 @@
 import {
   boolean,
+  date,
   foreignKey,
   index,
+  integer,
+  pgEnum,
   pgTable,
-  primaryKey,
   text,
   timestamp,
   unique,
@@ -18,6 +20,16 @@ import { catalogItems, pipelineStages } from "./catalogs";
 import { memberships } from "./memberships";
 import { products } from "./products";
 import { tenants } from "./tenants";
+
+/** Interest level, maintained by the seller (rules in `features/prospects/services/temperature.ts`). */
+export const leadTemperatureEnum = pgEnum("lead_temperature", ["cold", "warm", "hot"]);
+export const paymentMethodEnum = pgEnum("payment_method", ["financed", "cash"]);
+export const creditStatusEnum = pgEnum("credit_status", ["pending", "approved", "rejected"]);
+/** Why a prospect was soft-deleted: by a manager or by the inactivity job. */
+export const prospectDeletionReasonEnum = pgEnum("prospect_deletion_reason", [
+  "manual",
+  "inactivity",
+]);
 
 /**
  * Prospects (M04). Every prospect belongs to exactly one tenant and one branch and may be
@@ -38,16 +50,32 @@ export const prospects = pgTable(
     /** Seller responsible for the prospect. Must be an active member of the same tenant. */
     assignedUserId: text(),
     stageId: uuid().notNull(),
+    /** Consecutive number per tenant ("lead #25"), assigned from `tenants.lastProspectFolio`. */
+    folio: integer().notNull(),
 
     // Contact information
     firstName: varchar({ length: 80 }).notNull(),
     lastName: varchar({ length: 80 }),
     phone: varchar({ length: 30 }),
+    /** Digits-only phone (`normalizePhone`) used for the tenant-wide duplicate check. */
+    phoneNormalized: varchar({ length: 20 }),
     email: varchar({ length: 160 }),
     contactMethodId: uuid(),
 
     // Commercial information
     sourceId: uuid(),
+    /** The one product of interest (required by the app; nullable only for legacy rows). */
+    productId: uuid(),
+    temperature: leadTemperatureEnum().notNull().default("cold"),
+    expectedPurchaseDate: date({ mode: "string" }),
+    paymentMethod: paymentMethodEnum(),
+    financingCompanyId: uuid(),
+    creditStatus: creditStatusEnum(),
+    /** Down payment / reservation already made (one of the ways to qualify as "hot"). */
+    hasDownPayment: boolean().notNull().default(false),
+    /** Mandatory free-text reason written by the seller when cancelling (lost) the lead. */
+    lostReason: text(),
+    lostAt: tz(),
     notes: text(),
 
     // Relevant dates
@@ -58,10 +86,13 @@ export const prospects = pgTable(
     createdByUserId: text().references(() => users.id, { onDelete: "set null" }),
     /** Soft delete. Every query must filter `deletedAt IS NULL` unless explicitly auditing. */
     deletedAt: tz(),
+    deletionReason: prospectDeletionReasonEnum(),
+    deletedByUserId: text().references(() => users.id, { onDelete: "set null" }),
     ...timestamps,
   },
   (t) => [
     unique("prospects_tenant_id_id_unique").on(t.tenantId, t.id),
+    unique("prospects_tenant_id_folio_unique").on(t.tenantId, t.folio),
     foreignKey({
       columns: [t.tenantId, t.branchId],
       foreignColumns: [branches.tenantId, branches.id],
@@ -87,44 +118,30 @@ export const prospects = pgTable(
       foreignColumns: [catalogItems.tenantId, catalogItems.id],
       name: "prospects_tenant_source_fk",
     }).onDelete("restrict"),
+    foreignKey({
+      columns: [t.tenantId, t.productId],
+      foreignColumns: [products.tenantId, products.id],
+      name: "prospects_tenant_product_fk",
+    }).onDelete("restrict"),
+    foreignKey({
+      columns: [t.tenantId, t.financingCompanyId],
+      foreignColumns: [catalogItems.tenantId, catalogItems.id],
+      name: "prospects_tenant_financing_company_fk",
+    }).onDelete("restrict"),
     index("prospects_tenant_branch_idx").on(t.tenantId, t.branchId),
     index("prospects_tenant_assigned_user_idx").on(t.tenantId, t.assignedUserId),
     index("prospects_tenant_stage_idx").on(t.tenantId, t.stageId),
     index("prospects_tenant_created_at_idx").on(t.tenantId, t.createdAt),
     index("prospects_tenant_deleted_at_idx").on(t.tenantId, t.deletedAt),
-    index("prospects_tenant_phone_idx").on(t.tenantId, t.phone),
+    index("prospects_tenant_phone_normalized_idx").on(t.tenantId, t.phoneNormalized),
+    index("prospects_tenant_product_idx").on(t.tenantId, t.productId),
     index("prospects_tenant_email_idx").on(t.tenantId, t.email),
-  ],
-);
-
-/** Products a prospect is interested in (M04/M05). */
-export const prospectProducts = pgTable(
-  "prospect_products",
-  {
-    tenantId: uuid()
-      .notNull()
-      .references(() => tenants.id, { onDelete: "cascade" }),
-    prospectId: uuid().notNull(),
-    productId: uuid().notNull(),
-    isPrimary: boolean().notNull().default(false),
-    createdAt: timestamp({ withTimezone: true, mode: "date" }).notNull().defaultNow(),
-  },
-  (t) => [
-    primaryKey({ columns: [t.prospectId, t.productId] }),
-    foreignKey({
-      columns: [t.tenantId, t.prospectId],
-      foreignColumns: [prospects.tenantId, prospects.id],
-      name: "prospect_products_tenant_prospect_fk",
-    }).onDelete("cascade"),
-    foreignKey({
-      columns: [t.tenantId, t.productId],
-      foreignColumns: [products.tenantId, products.id],
-      name: "prospect_products_tenant_product_fk",
-    }).onDelete("restrict"),
-    index("prospect_products_tenant_product_idx").on(t.tenantId, t.productId),
   ],
 );
 
 export type Prospect = typeof prospects.$inferSelect;
 export type NewProspect = typeof prospects.$inferInsert;
-export type ProspectProduct = typeof prospectProducts.$inferSelect;
+export type LeadTemperature = (typeof leadTemperatureEnum.enumValues)[number];
+export type PaymentMethod = (typeof paymentMethodEnum.enumValues)[number];
+export type CreditStatus = (typeof creditStatusEnum.enumValues)[number];
+export type ProspectDeletionReason = (typeof prospectDeletionReasonEnum.enumValues)[number];

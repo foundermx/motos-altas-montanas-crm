@@ -1,0 +1,22 @@
+import type { z } from "zod";
+
+import type { prospectFieldsSchema } from "../schemas/prospect-schema";
+
+type ProspectFields = z.output<typeof prospectFieldsSchema>;
+
+/**
+ * Column values for the commercial profile. Financing data only makes sense for financed
+ * purchases, so it is cleared for cash.
+ */
+export function commercialColumns(input: ProspectFields) {
+  const financed = input.paymentMethod === "financed";
+  return {
+    productId: input.productId,
+    temperature: input.temperature,
+    expectedPurchaseDate: input.expectedPurchaseDate ?? null,
+    paymentMethod: input.paymentMethod ?? null,
+    financingCompanyId: financed ? (input.financingCompanyId ?? null) : null,
+    creditStatus: financed ? (input.creditStatus ?? null) : null,
+    hasDownPayment: input.hasDownPayment,
+  };
+}

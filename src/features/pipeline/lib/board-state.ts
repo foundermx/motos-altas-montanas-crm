@@ -1,9 +1,12 @@
 import type { PipelineStageCategory } from "@/db/schema/catalogs";
+import type { LeadTemperature } from "@/db/schema/prospects";
 
 /** Pure, serializable board model shared by the query (server) and the Kanban (client). */
 export type PipelineCard = {
   id: string;
   fullName: string;
+  folio: number;
+  temperature: LeadTemperature;
   phone: string | null;
   branchName: string;
   assignedUserId: string | null;

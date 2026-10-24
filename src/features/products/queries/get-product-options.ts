@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 
 import { db } from "@/db/client";
 import { products } from "@/db/schema/products";
@@ -30,19 +30,23 @@ export async function getProductOptions(ctx: TenantContext): Promise<ProductOpti
     .orderBy(asc(products.name));
 }
 
-/** Ensures every id is a product of the tenant (inactive allowed so existing links survive). */
-export async function assertProductsBelongToTenant(
+/**
+ * Ensures `id` is a product of the tenant. Inactive products are accepted only when the record
+ * already pointed at them (`allowInactive`), so editing an old prospect does not force a change.
+ */
+export async function assertProductOfTenant(
   ctx: TenantContext,
-  ids: string[],
+  id: string,
+  opts: { allowInactive?: boolean } = {},
 ): Promise<void> {
-  if (ids.length === 0) return;
-  const rows = await db
-    .select({ id: products.id })
+  const [row] = await db
+    .select({ isActive: products.isActive })
     .from(products)
-    .where(and(eq(products.tenantId, ctx.tenantId), inArray(products.id, ids)));
-  if (rows.length !== new Set(ids).size) {
-    throw AppError.validation("Producto inválido", {
-      productIds: ["Uno o más productos no existen"],
+    .where(and(eq(products.tenantId, ctx.tenantId), eq(products.id, id)))
+    .limit(1);
+  if (!row || (!row.isActive && !opts.allowInactive)) {
+    throw AppError.validation("Moto inválida", {
+      productId: ["La moto no existe o está inactiva en el catálogo"],
     });
   }
 }

@@ -26,6 +26,12 @@ export const NAV_SECTIONS: NavSection[] = [
         permission: "follow_ups:manage",
       },
       { title: "Productos", href: "/products", icon: "products", permission: "products:view" },
+      {
+        title: "Autorizaciones",
+        href: "/authorizations",
+        icon: "authorizations",
+        permission: "prospects:authorize_exception",
+      },
     ],
   },
   {
