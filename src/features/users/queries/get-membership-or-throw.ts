@@ -19,6 +19,7 @@ export type MembershipDetail = {
   branchId: string | null;
   branchName: string | null;
   isActive: boolean;
+  whatsappPhone: string | null;
   createdAt: Date;
   name: string;
   email: string;
@@ -44,6 +45,7 @@ export async function getMembershipOrThrow(
       branchId: memberships.branchId,
       branchName: branches.name,
       isActive: memberships.isActive,
+      whatsappPhone: memberships.whatsappPhone,
       createdAt: memberships.createdAt,
       name: users.name,
       email: users.email,

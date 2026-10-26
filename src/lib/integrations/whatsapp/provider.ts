@@ -13,10 +13,16 @@ export type WhatsAppMessage = {
   /** Optional provider template id — required by most providers for business-initiated messages. */
   templateId?: string;
   variables?: Record<string, string>;
+  /** Ordered body parameters of the template ({{1}}, {{2}}…). */
+  bodyParams?: string[];
+  /** Dynamic suffix of the template's URL button (e.g. "/follow-ups"). */
+  buttonUrlSuffix?: string;
 };
 
 export type WhatsAppSendResult =
-  { status: "sent"; providerMessageId: string } | { status: "unavailable"; reason: string };
+  | { status: "sent"; providerMessageId: string }
+  | { status: "unavailable"; reason: string }
+  | { status: "failed"; reason: string };
 
 export interface WhatsAppProvider {
   readonly name: string;

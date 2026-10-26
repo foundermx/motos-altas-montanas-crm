@@ -32,11 +32,13 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { formatDate } from "@/lib/utils/format";
 
 import { assignProspect } from "../actions/assign-prospect";
 import { changeProspectStage } from "../actions/change-prospect-stage";
 import { deleteProspect } from "../actions/delete-prospect";
 import { transferProspectBranch } from "../actions/transfer-prospect-branch";
+import { CancelProspectDialog } from "./cancel-prospect-dialog";
 import { ProspectForm, type ProspectFormInitial, type ProspectFormOptions } from "./prospect-form";
 
 type Props = {
@@ -46,6 +48,9 @@ type Props = {
     assignedUserId: string | null;
     stageId: string;
     fullName: string;
+    /** ISO date from which a manager may delete it (inactivity minimum). */
+    deleteAvailableAt: string;
+    deletableNow: boolean;
   };
   initial: ProspectFormInitial;
   options: ProspectFormOptions;
@@ -73,6 +78,8 @@ export function ProspectDetailActions({
   const [assignOpen, setAssignOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  /** Stage picked in the select that cancels the lead: waits for the reason dialog. */
+  const [cancelStageId, setCancelStageId] = useState<string | null>(null);
 
   function run(
     fn: () => Promise<
@@ -104,6 +111,17 @@ export function ProspectDetailActions({
           className="w-[180px]"
           onChange={(stageId) => {
             if (!stageId || stageId === prospect.stageId) return;
+            const cancels =
+              options.cancelStageIds.includes(stageId) &&
+              !options.cancelStageIds.includes(prospect.stageId);
+            if (cancels) {
+              if (prospect.assignedUserId !== currentUserId) {
+                toast.error("Solo el vendedor responsable puede cancelar el prospecto");
+                return;
+              }
+              setCancelStageId(stageId);
+              return;
+            }
             run(
               () => changeProspectStage({ prospectId: prospect.id, stageId }),
               "Etapa actualizada",
@@ -142,9 +160,20 @@ export function ProspectDetailActions({
             {capabilities.canDelete ? (
               <>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem variant="destructive" onSelect={() => setDeleteOpen(true)}>
+                <DropdownMenuItem
+                  variant="destructive"
+                  disabled={!prospect.deletableNow}
+                  onSelect={() => setDeleteOpen(true)}
+                  title={
+                    prospect.deletableNow
+                      ? undefined
+                      : `Solo tras el periodo mínimo sin actividad (desde ${formatDate(prospect.deleteAvailableAt)})`
+                  }
+                >
                   <Trash2 />
-                  Eliminar
+                  {prospect.deletableNow
+                    ? "Eliminar"
+                    : `Eliminar (desde ${formatDate(prospect.deleteAvailableAt)})`}
                 </DropdownMenuItem>
               </>
             ) : null}
@@ -219,11 +248,36 @@ export function ProspectDetailActions({
         />
       ) : null}
 
+      <CancelProspectDialog
+        open={cancelStageId !== null}
+        onOpenChange={(open) => {
+          if (!open) setCancelStageId(null);
+        }}
+        prospectName={prospect.fullName}
+        stageName={options.stages.find((s) => s.value === cancelStageId)?.label ?? ""}
+        pending={pending}
+        onConfirm={(lostReason) =>
+          run(
+            () =>
+              changeProspectStage({
+                prospectId: prospect.id,
+                stageId: cancelStageId ?? "",
+                lostReason,
+              }),
+            "Prospecto cancelado",
+            () => {
+              setCancelStageId(null);
+              router.refresh();
+            },
+          )
+        }
+      />
+
       <ConfirmDialog
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
         title="Eliminar prospecto"
-        description={`${prospect.fullName} dejará de aparecer en listados, pipeline y métricas. Su historial se conserva para auditoría.`}
+        description={`${prospect.fullName} dejará de aparecer en listados, pipeline y métricas y su teléfono quedará libre para registrarse de nuevo. Su historial se conserva para auditoría y cuenta en el reporte de eliminados.`}
         confirmLabel="Eliminar"
         destructive
         pending={pending}

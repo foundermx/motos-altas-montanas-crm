@@ -43,6 +43,9 @@ export type ActivityAction =
   | "prospect.branch_changed"
   | "prospect.deleted"
   | "prospect.restored"
+  | "prospect_exception.requested"
+  | "prospect_exception.approved"
+  | "prospect_exception.rejected"
   | "interaction.created"
   | "interaction.deleted"
   | "follow_up.created"
@@ -59,6 +62,7 @@ export type ActivityEntityType =
   | "catalog_item"
   | "pipeline_stage"
   | "prospect"
+  | "prospect_exception"
   | "interaction"
   | "follow_up";
 

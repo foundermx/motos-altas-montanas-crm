@@ -3,6 +3,7 @@ import { z } from "zod";
 import { isBranchScopedRole, ROLES } from "@/lib/permissions/roles";
 import {
   emailSchema,
+  optionalPhoneSchema,
   optionalTrimmed,
   paginationSchema,
   requiredTrimmed,
@@ -35,6 +36,8 @@ export const createUserSchema = z.object({
   password: passwordSchema,
   role: roleSchema,
   branchId: optionalBranchIdSchema,
+  /** For the daily WhatsApp digest (optional). */
+  whatsappPhone: optionalPhoneSchema,
 });
 export type CreateUserInput = z.infer<typeof createUserSchema>;
 
@@ -43,10 +46,22 @@ export const updateMembershipSchema = z.object({
   name: requiredTrimmed(120, "Nombre"),
   role: roleSchema,
   branchId: optionalBranchIdSchema,
+  whatsappPhone: optionalPhoneSchema,
 });
 export type UpdateMembershipInput = z.infer<typeof updateMembershipSchema>;
 
-export const setMembershipActiveSchema = z.object({ id: uuidSchema, isActive: z.boolean() });
+export const setMembershipActiveSchema = z.object({
+  id: uuidSchema,
+  isActive: z.boolean(),
+  /** When deactivating: active member who receives the leads and pending follow-ups. */
+  transferToUserId: z
+    .string()
+    .trim()
+    .max(64)
+    .transform((v) => (v === "" ? null : v))
+    .nullable()
+    .optional(),
+});
 export type SetMembershipActiveInput = z.infer<typeof setMembershipActiveSchema>;
 
 export const resetPasswordSchema = z.object({ id: uuidSchema, password: passwordSchema });
@@ -71,6 +86,13 @@ export type UserFilters = z.infer<typeof userFiltersSchema>;
 const nameField = z.string().trim().min(1, "Nombre es requerido").max(120, "Máximo 120 caracteres");
 const roleField = z.enum(ROLES, { error: "Selecciona un rol" });
 const branchField = z.string().optional().default("");
+const whatsappField = z
+  .string()
+  .trim()
+  .max(30, "Máximo 30 caracteres")
+  .regex(/^[0-9+()\-\s.]*$/, "Teléfono inválido")
+  .optional()
+  .default("");
 
 function requireBranchForScopedRole<T extends { role: (typeof ROLES)[number]; branchId?: string }>(
   values: T,
@@ -97,6 +119,7 @@ export const createUserFormSchema = z
     password: passwordSchema,
     role: roleField,
     branchId: branchField,
+    whatsappPhone: whatsappField,
   })
   .superRefine(requireBranchForScopedRole);
 export type CreateUserFormValues = z.input<typeof createUserFormSchema>;
@@ -106,6 +129,7 @@ export const updateMembershipFormSchema = z
     name: nameField,
     role: roleField,
     branchId: branchField,
+    whatsappPhone: whatsappField,
   })
   .superRefine(requireBranchForScopedRole);
 export type UpdateMembershipFormValues = z.input<typeof updateMembershipFormSchema>;

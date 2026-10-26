@@ -7,7 +7,7 @@ import type { CatalogType } from "@/db/schema/catalogs";
 
 import { CATALOG_TYPE_LABELS, CATALOG_TYPES } from "../catalog-type-labels";
 
-export type CatalogTab = "stages" | CatalogType;
+export type CatalogTab = "stages" | "temperatures" | CatalogType;
 
 /** URL-driven tab strip (?tab=). Content is rendered by the page (server) for the active tab. */
 export function CatalogTabs({
@@ -34,6 +34,7 @@ export function CatalogTabs({
       <div className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
         <TabsList>
           <TabsTrigger value="stages">Etapas del pipeline</TabsTrigger>
+          <TabsTrigger value="temperatures">Temperaturas</TabsTrigger>
           {CATALOG_TYPES.map((t) => (
             <TabsTrigger key={t} value={t}>
               {CATALOG_TYPE_LABELS[t]}

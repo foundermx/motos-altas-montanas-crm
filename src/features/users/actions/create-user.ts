@@ -102,6 +102,7 @@ export async function createUser(input: unknown) {
                 userId,
                 role: assignment.role,
                 branchId: assignment.branchId,
+                whatsappPhone: input.whatsappPhone ?? null,
                 isActive: true,
               })
               .returning({ id: memberships.id });

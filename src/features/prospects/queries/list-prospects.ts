@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, count, desc, eq, exists, gte, ilike, lte, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, lte, or, sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/db/client";
 import { users } from "@/db/schema/auth";
@@ -8,7 +8,7 @@ import { branches } from "@/db/schema/branches";
 import { pipelineStages, type PipelineStageCategory } from "@/db/schema/catalogs";
 import { followUps } from "@/db/schema/follow-ups";
 import { products } from "@/db/schema/products";
-import { prospectProducts, prospects } from "@/db/schema/prospects";
+import { prospects, type LeadTemperature } from "@/db/schema/prospects";
 import { getUserOptions } from "@/features/users/queries/get-assignable-users";
 import { resolveBranchFilter, scopeCondition } from "@/lib/permissions/scope";
 import type { TenantContext } from "@/lib/tenant/types";
@@ -19,6 +19,8 @@ import type { ProspectFilters, ProspectSortField } from "../schemas/prospect-fil
 
 export type ProspectListItem = {
   id: string;
+  folio: number;
+  temperature: LeadTemperature;
   firstName: string;
   lastName: string | null;
   phone: string | null;
@@ -113,26 +115,16 @@ export async function listProspects(
         ilike(prospects.phone, pattern),
         ilike(prospects.email, pattern),
         sql`concat_ws(' ', ${prospects.firstName}, ${prospects.lastName}) ilike ${pattern}`,
+        // "25" or "#25" also finds lead #25.
+        /^#?\d{1,9}$/.test(filters.q)
+          ? eq(prospects.folio, Number(filters.q.replace("#", "")))
+          : undefined,
       ),
     );
   }
 
-  if (filters.productId) {
-    conditions.push(
-      exists(
-        db
-          .select({ one: sql`1` })
-          .from(prospectProducts)
-          .where(
-            and(
-              eq(prospectProducts.tenantId, ctx.tenantId),
-              eq(prospectProducts.prospectId, prospects.id),
-              eq(prospectProducts.productId, filters.productId),
-            ),
-          ),
-      ),
-    );
-  }
+  if (filters.productId) conditions.push(eq(prospects.productId, filters.productId));
+  if (filters.temperature) conditions.push(eq(prospects.temperature, filters.temperature));
 
   const range = resolveProspectDateRange(filters, new Date(), tenantTimeZone(ctx));
   if (range) {
@@ -148,14 +140,6 @@ export async function listProspects(
       : [sql`${sortColumn} desc nulls last`, desc(prospects.id)];
 
   // Scalar subqueries keep the list a single round-trip (no N+1).
-  const primaryProductName = sql<string | null>`(
-    select ${products.name} from ${prospectProducts}
-    inner join ${products} on ${products.id} = ${prospectProducts.productId}
-    where ${prospectProducts.prospectId} = ${prospects.id}
-      and ${prospectProducts.tenantId} = ${prospects.tenantId}
-    order by ${prospectProducts.isPrimary} desc, ${prospectProducts.createdAt} asc
-    limit 1
-  )`;
   const pendingFollowUpCount = sql<number>`(
     select count(*)::int from ${followUps}
     where ${followUps.prospectId} = ${prospects.id}
@@ -183,6 +167,8 @@ export async function listProspects(
     db
       .select({
         id: prospects.id,
+        folio: prospects.folio,
+        temperature: prospects.temperature,
         firstName: prospects.firstName,
         lastName: prospects.lastName,
         phone: prospects.phone,
@@ -195,7 +181,7 @@ export async function listProspects(
         stageName: pipelineStages.name,
         stageColor: pipelineStages.color,
         stageCategory: pipelineStages.category,
-        primaryProductName,
+        primaryProductName: products.name,
         lastContactAt: prospects.lastContactAt,
         stageChangedAt: prospects.stageChangedAt,
         createdAt: prospects.createdAt,
@@ -207,6 +193,10 @@ export async function listProspects(
       .innerJoin(branches, eq(branches.id, prospects.branchId))
       .innerJoin(pipelineStages, eq(pipelineStages.id, prospects.stageId))
       .leftJoin(users, eq(users.id, prospects.assignedUserId))
+      .leftJoin(
+        products,
+        and(eq(products.id, prospects.productId), eq(products.tenantId, prospects.tenantId)),
+      )
       .where(where)
       .orderBy(...orderBy)
       .limit(filters.pageSize)
@@ -217,6 +207,8 @@ export async function listProspects(
   return {
     items: rows.map((r) => ({
       id: r.id,
+      folio: r.folio,
+      temperature: r.temperature,
       firstName: r.firstName,
       lastName: r.lastName,
       phone: r.phone,

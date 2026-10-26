@@ -15,8 +15,35 @@ describe("can()", () => {
     expect(can({ role: "general_manager" }, "tenant:settings")).toBe(false);
     expect(can({ role: "general_manager" }, "users:manage")).toBe(false);
     expect(can({ role: "general_manager" }, "catalogs:manage")).toBe(false);
-    expect(can({ role: "general_manager" }, "products:manage")).toBe(false);
     expect(can({ role: "general_manager" }, "branches:create")).toBe(false);
+  });
+
+  it("supervisor (general manager) manages the moto catalog, deactivates users and authorizes exceptions", () => {
+    expect(can({ role: "general_manager" }, "products:manage")).toBe(true);
+    expect(can({ role: "general_manager" }, "users:set_active")).toBe(true);
+    expect(can({ role: "general_manager" }, "prospects:authorize_exception")).toBe(true);
+  });
+
+  it("only admin and supervisor deactivate users; branch managers only add sellers", () => {
+    for (const role of ROLES) {
+      const allowed = role === "admin" || role === "general_manager";
+      expect(can({ role }, "users:set_active")).toBe(allowed);
+      expect(can({ role }, "products:manage")).toBe(allowed);
+      expect(can({ role }, "prospects:authorize_exception")).toBe(allowed);
+    }
+    expect(can({ role: "branch_manager" }, "users:manage_branch_sellers")).toBe(true);
+  });
+
+  it("only sellers are subject to the overdue follow-ups block", () => {
+    for (const role of ROLES) {
+      expect(can({ role }, "prospects:bypass_overdue_block")).toBe(role !== "seller");
+    }
+  });
+
+  it("sellers never delete prospects; managers do", () => {
+    expect(can({ role: "seller" }, "prospects:delete")).toBe(false);
+    expect(can({ role: "branch_manager" }, "prospects:delete")).toBe(true);
+    expect(can({ role: "general_manager" }, "prospects:delete")).toBe(true);
   });
 
   it("general manager has tenant-wide commercial access", () => {

@@ -1,6 +1,6 @@
 import { AppError } from "@/lib/errors/app-error";
 import { can } from "@/lib/permissions/can";
-import type { Role } from "@/lib/permissions/roles";
+import { ROLE_RANK, type Role } from "@/lib/permissions/roles";
 import { requiresBranch } from "@/lib/permissions/scope";
 
 /**
@@ -57,6 +57,29 @@ export function assertCanManageMembership(
     throw AppError.businessRule("No puedes modificar tu propia membresía");
   }
   if (!canManageMembership(actor, target, opts)) throw AppError.forbidden();
+}
+
+/**
+ * Whether the actor may deactivate / reactivate a membership. Separate from editing on purpose:
+ * branch managers can add sellers but never remove them (otherwise they could deactivate and
+ * re-add a seller to clear restrictions). `users:set_active` without `users:manage` (supervisor)
+ * only reaches members of a lower rank.
+ */
+export function canSetMembershipActive(actor: MembershipActor, target: MembershipTarget): boolean {
+  if (actor.userId === target.userId) return false;
+  if (!can(actor, "users:set_active")) return false;
+  if (can(actor, "users:manage")) return true;
+  return ROLE_RANK[target.role] < ROLE_RANK[actor.role];
+}
+
+export function assertCanSetMembershipActive(
+  actor: MembershipActor,
+  target: MembershipTarget,
+): void {
+  if (actor.userId === target.userId) {
+    throw AppError.businessRule("No puedes desactivar tu propia membresía");
+  }
+  if (!canSetMembershipActive(actor, target)) throw AppError.forbidden();
 }
 
 /**

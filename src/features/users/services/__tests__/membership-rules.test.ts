@@ -9,6 +9,7 @@ import {
   assignableRoles,
   canManageUsers,
   canManageMembership,
+  canSetMembershipActive,
   wouldRemoveLastActiveAdmin,
   type MembershipActor,
 } from "../membership-rules";
@@ -226,5 +227,46 @@ describe("wouldRemoveLastActiveAdmin()", () => {
         activeAdminCount: 1,
       }),
     ).toBe(false);
+  });
+});
+
+describe("canSetMembershipActive() — only admin and supervisor remove people", () => {
+  const sellerTarget = { userId: "s1", role: "seller", branchId: BRANCH_A } as const;
+
+  it("admin deactivates anyone but themselves", () => {
+    expect(canSetMembershipActive(admin, sellerTarget)).toBe(true);
+    expect(canSetMembershipActive(admin, { userId: "a2", role: "admin", branchId: null })).toBe(
+      true,
+    );
+    expect(
+      canSetMembershipActive(admin, { userId: admin.userId, role: "admin", branchId: null }),
+    ).toBe(false);
+  });
+
+  it("supervisor deactivates lower roles only (never admins or other supervisors)", () => {
+    expect(canSetMembershipActive(generalManager, sellerTarget)).toBe(true);
+    expect(
+      canSetMembershipActive(generalManager, {
+        userId: "m1",
+        role: "branch_manager",
+        branchId: BRANCH_A,
+      }),
+    ).toBe(true);
+    expect(
+      canSetMembershipActive(generalManager, {
+        userId: "g2",
+        role: "general_manager",
+        branchId: null,
+      }),
+    ).toBe(false);
+    expect(
+      canSetMembershipActive(generalManager, { userId: "a1", role: "admin", branchId: null }),
+    ).toBe(false);
+  });
+
+  it("branch manager can edit their sellers but never deactivate them", () => {
+    expect(canManageMembership(managerA, sellerTarget)).toBe(true);
+    expect(canSetMembershipActive(managerA, sellerTarget)).toBe(false);
+    expect(canSetMembershipActive(sellerA, sellerTarget)).toBe(false);
   });
 });

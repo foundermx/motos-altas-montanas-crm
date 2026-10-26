@@ -88,6 +88,7 @@ function UserCreateForm({
       password: "",
       role: lockedRole ?? ("seller" satisfies Role),
       branchId: lockedBranch?.id ?? "",
+      whatsappPhone: "",
     },
   });
   const role = useWatch({ control: form.control, name: "role" });
@@ -160,6 +161,25 @@ function UserCreateForm({
                   aria-invalid={fieldState.invalid}
                 />
                 <FieldDescription>Mínimo 8 caracteres. Compártela con el usuario.</FieldDescription>
+                {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
+              </Field>
+            )}
+          />
+          <Controller
+            control={form.control}
+            name="whatsappPhone"
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
+                <FieldLabel htmlFor="user-whatsapp">WhatsApp (opcional)</FieldLabel>
+                <Input
+                  id="user-whatsapp"
+                  {...field}
+                  inputMode="tel"
+                  aria-invalid={fieldState.invalid}
+                />
+                <FieldDescription>
+                  Para el resumen diario de pendientes a las 8:00.
+                </FieldDescription>
                 {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
               </Field>
             )}

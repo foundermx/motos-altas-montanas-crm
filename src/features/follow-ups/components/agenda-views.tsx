@@ -120,3 +120,39 @@ export function AgendaWeek({ days }: { days: WeekDay<FollowUpItemData>[] }) {
     </div>
   );
 }
+
+/**
+ * Kanban of pending tasks by urgency (Vencidos · Hoy · Próximos 7 días · Después). Each card
+ * keeps its actions (complete, reschedule) so the seller works the board left to right.
+ */
+export function AgendaBoard({ buckets }: { buckets: Bucketed<FollowUpItemData> }) {
+  return (
+    <div className="-mx-4 overflow-x-auto px-4 pb-2 md:mx-0 md:px-0">
+      <div className="grid min-w-[960px] grid-cols-4 gap-3">
+        {AGENDA_BUCKETS.map((b) => (
+          <section
+            key={b}
+            className="bg-muted/40 flex min-h-40 flex-col gap-2 rounded-lg border p-2"
+            aria-label={AGENDA_BUCKET_LABELS[b]}
+          >
+            <h2 className={cn("px-1 text-sm font-semibold", BUCKET_STYLES[b])}>
+              {AGENDA_BUCKET_LABELS[b]}{" "}
+              <span className="text-muted-foreground font-normal tabular-nums">
+                ({buckets[b].length})
+              </span>
+            </h2>
+            {buckets[b].length === 0 ? (
+              <p className="text-muted-foreground px-1 py-4 text-center text-xs">Sin tareas</p>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {buckets[b].map((item) => (
+                  <FollowUpItem key={item.id} item={item} formContext={null} />
+                ))}
+              </ul>
+            )}
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}

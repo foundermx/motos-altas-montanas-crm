@@ -1,0 +1,63 @@
+import { describe, expect, it } from "vitest";
+
+import { suggestTemperature, temperatureIssues } from "../temperature";
+
+const WARM = {
+  email: "a@b.mx",
+  productId: "p1",
+  expectedPurchaseDate: "2026-11-20",
+  paymentMethod: "cash" as const,
+};
+
+describe("temperatureIssues()", () => {
+  it("cold never requires anything", () => {
+    expect(temperatureIssues("cold", {})).toEqual([]);
+  });
+
+  it("warm requires email, product, purchase date and payment method", () => {
+    expect(temperatureIssues("warm", {}).map((i) => i.field)).toEqual([
+      "email",
+      "productId",
+      "expectedPurchaseDate",
+      "paymentMethod",
+    ]);
+    expect(temperatureIssues("warm", WARM)).toEqual([]);
+  });
+
+  it("financed requires financing company and credit status", () => {
+    const fields = temperatureIssues("warm", { ...WARM, paymentMethod: "financed" }).map(
+      (i) => i.field,
+    );
+    expect(fields).toEqual(["financingCompanyId", "creditStatus"]);
+  });
+
+  it("hot requires an approved credit or a down payment", () => {
+    expect(temperatureIssues("hot", WARM).map((i) => i.field)).toEqual(["hasDownPayment"]);
+    expect(temperatureIssues("hot", { ...WARM, hasDownPayment: true })).toEqual([]);
+    const financed = {
+      ...WARM,
+      paymentMethod: "financed" as const,
+      financingCompanyId: "f1",
+    };
+    expect(
+      temperatureIssues("hot", { ...financed, creditStatus: "pending" }).map((i) => i.field),
+    ).toEqual(["creditStatus"]);
+    expect(temperatureIssues("hot", { ...financed, creditStatus: "approved" })).toEqual([]);
+  });
+});
+
+describe("suggestTemperature()", () => {
+  it("suggests the highest level the data supports", () => {
+    expect(suggestTemperature({ productId: "p1" })).toBe("cold");
+    expect(suggestTemperature(WARM)).toBe("warm");
+    expect(suggestTemperature({ ...WARM, hasDownPayment: true })).toBe("hot");
+    expect(
+      suggestTemperature({
+        ...WARM,
+        paymentMethod: "financed",
+        financingCompanyId: "f1",
+        creditStatus: "rejected",
+      }),
+    ).toBe("warm");
+  });
+});

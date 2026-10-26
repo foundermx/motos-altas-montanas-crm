@@ -5,6 +5,7 @@ import { AppHeader } from "@/components/layout/app-header";
 import { PageHeader } from "@/components/shared/page-header";
 import { AgendaFilters } from "@/features/follow-ups/components/agenda-filters";
 import {
+  AgendaBoard,
   AgendaList,
   AgendaSummary,
   AgendaWeek,
@@ -77,6 +78,8 @@ export default async function FollowUpsPage(props: PageProps<"/follow-ups">) {
         />
         {filters.view === "week" ? (
           <AgendaWeek days={groupByWeekDay(items, weekStart, tz)} />
+        ) : filters.view === "board" ? (
+          <AgendaBoard buckets={bucketFollowUps(items, now, tz)} />
         ) : (
           <AgendaList
             buckets={bucketFollowUps(items, now, tz)}
