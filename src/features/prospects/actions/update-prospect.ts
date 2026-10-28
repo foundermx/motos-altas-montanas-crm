@@ -33,6 +33,7 @@ const AUDITED_FIELDS = [
   "temperature",
   "expectedPurchaseDate",
   "paymentMethod",
+  "paymentInstrument",
   "financingCompanyId",
   "creditStatus",
   "hasDownPayment",

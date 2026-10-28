@@ -219,6 +219,7 @@ export const FIELD_LABELS: Record<string, string> = {
   cancelledAt: "Cancelado el",
   occurredAt: "Fecha",
   products: "Motos de interés",
+  paymentInstrument: "Forma de pago",
   settings: "Configuración",
   currency: "Moneda",
   timezone: "Zona horaria",

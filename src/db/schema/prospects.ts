@@ -25,6 +25,8 @@ import { tenants } from "./tenants";
 /** Interest level, maintained by the seller (rules in `features/prospects/services/temperature.ts`). */
 export const leadTemperatureEnum = pgEnum("lead_temperature", ["cold", "warm", "hot"]);
 export const paymentMethodEnum = pgEnum("payment_method", ["financed", "cash"]);
+/** How the customer pays: financed ⇒ always card; cash ⇒ card or cash. */
+export const paymentInstrumentEnum = pgEnum("payment_instrument", ["card", "cash"]);
 export const creditStatusEnum = pgEnum("credit_status", ["pending", "approved", "rejected"]);
 /** Why a prospect was soft-deleted: by a manager or by the inactivity job. */
 export const prospectDeletionReasonEnum = pgEnum("prospect_deletion_reason", [
@@ -73,6 +75,8 @@ export const prospects = pgTable(
     temperature: leadTemperatureEnum().notNull().default("cold"),
     expectedPurchaseDate: date({ mode: "string" }),
     paymentMethod: paymentMethodEnum(),
+    /** Card or cash (`commercialColumns`: forced to card when financed, null without a method). */
+    paymentInstrument: paymentInstrumentEnum(),
     financingCompanyId: uuid(),
     creditStatus: creditStatusEnum(),
     /** Down payment / reservation already made (one of the ways to qualify as "hot"). */
@@ -180,6 +184,7 @@ export type Prospect = typeof prospects.$inferSelect;
 export type NewProspect = typeof prospects.$inferInsert;
 export type LeadTemperature = (typeof leadTemperatureEnum.enumValues)[number];
 export type PaymentMethod = (typeof paymentMethodEnum.enumValues)[number];
+export type PaymentInstrument = (typeof paymentInstrumentEnum.enumValues)[number];
 export type CreditStatus = (typeof creditStatusEnum.enumValues)[number];
 export type ProspectProduct = typeof prospectProducts.$inferSelect;
 export type ProspectDeletionReason = (typeof prospectDeletionReasonEnum.enumValues)[number];

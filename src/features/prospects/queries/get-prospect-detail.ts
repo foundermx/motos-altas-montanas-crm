@@ -8,6 +8,7 @@ import {
   prospects,
   type CreditStatus,
   type LeadTemperature,
+  type PaymentInstrument,
   type PaymentMethod,
 } from "@/db/schema/prospects";
 import { AppError } from "@/lib/errors/app-error";
@@ -38,6 +39,7 @@ export type ProspectDetail = {
   temperature: LeadTemperature;
   expectedPurchaseDate: string | null;
   paymentMethod: PaymentMethod | null;
+  paymentInstrument: PaymentInstrument | null;
   financingCompanyId: string | null;
   creditStatus: CreditStatus | null;
   hasDownPayment: boolean;
@@ -113,6 +115,7 @@ export async function getProspectDetail(
       temperature: true,
       expectedPurchaseDate: true,
       paymentMethod: true,
+      paymentInstrument: true,
       financingCompanyId: true,
       creditStatus: true,
       hasDownPayment: true,
@@ -170,6 +173,7 @@ export async function getProspectDetail(
     temperature: row.temperature,
     expectedPurchaseDate: row.expectedPurchaseDate,
     paymentMethod: row.paymentMethod,
+    paymentInstrument: row.paymentInstrument,
     financingCompanyId: row.financingCompanyId,
     creditStatus: row.creditStatus,
     hasDownPayment: row.hasDownPayment,

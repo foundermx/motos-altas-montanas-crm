@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   creditStatusEnum,
   leadTemperatureEnum,
+  paymentInstrumentEnum,
   paymentMethodEnum,
   type CreditStatus,
   type LeadTemperature,
@@ -17,7 +18,11 @@ import {
 } from "@/lib/validation/common";
 
 import { MAX_PRODUCT_QUANTITY, productLinesIssues } from "../services/product-lines";
-import { temperatureIssues, type TemperatureProfile } from "../services/temperature";
+import {
+  forcedTemperature,
+  temperatureIssues,
+  type TemperatureProfile,
+} from "../services/temperature";
 
 /** Optional UUID that also accepts `""` from selects (normalized to `null`). */
 const optionalUuid = z
@@ -109,6 +114,8 @@ export const prospectFieldsSchema = z.object({
   temperature: z.enum(leadTemperatureEnum.enumValues).default("cold"),
   expectedPurchaseDate: optionalDateString,
   paymentMethod: optionalEnum(paymentMethodEnum.enumValues),
+  /** Card or cash; required for cash purchases, always card when financed. */
+  paymentInstrument: optionalEnum(paymentInstrumentEnum.enumValues),
   financingCompanyId: optionalUuid,
   creditStatus: optionalEnum(creditStatusEnum.enumValues),
   hasDownPayment: z.boolean().default(false),
@@ -119,22 +126,37 @@ export const prospectFieldsSchema = z.object({
 
 type CommercialRefineInput = Omit<TemperatureProfile, "productId"> & {
   temperature: LeadTemperature;
+  paymentInstrument?: string | null;
   products: { productId: string; quantity: number }[];
 };
 
 /**
- * Adds one issue per missing field the chosen temperature requires, plus the moto-lines rule.
+ * Adds one issue per missing field the effective temperature requires (an approved credit forces
+ * Caliente), plus the payment-instrument and moto-lines rules.
  * The temperature's "moto" requirement is reported on `products`.
  */
 function refineCommercial(v: CommercialRefineInput, ctx: z.RefinementCtx): void {
   const profile = { ...v, productId: v.products[0]?.productId ?? null };
-  for (const issue of temperatureIssues(v.temperature, profile)) {
+  const temperature = forcedTemperature(v) ?? v.temperature;
+  if (v.paymentMethod === "cash" && !v.paymentInstrument) {
+    ctx.addIssue({
+      code: "custom",
+      message: "Forma de pago es requerida",
+      path: ["paymentInstrument"],
+    });
+  }
+  for (const issue of temperatureIssues(temperature, profile)) {
     const path = issue.field === "productId" ? "products" : issue.field;
     ctx.addIssue({ code: "custom", message: issue.message, path: [path] });
   }
   for (const issue of productLinesIssues(v.products, v.paymentMethod)) {
     ctx.addIssue({ code: "custom", message: issue.message, path: ["products"] });
   }
+}
+
+/** Stores the temperature the data imposes (approved credit ⇒ Caliente) over the one sent. */
+function applyForcedTemperature<T extends CommercialRefineInput>(v: T): T {
+  return { ...v, temperature: forcedTemperature(v) ?? v.temperature };
 }
 
 export const createProspectSchema = prospectFieldsSchema
@@ -146,12 +168,14 @@ export const createProspectSchema = prospectFieldsSchema
     /** Defaults to the tenant's default stage. */
     stageId: optionalUuid,
   })
-  .superRefine(refineCommercial);
+  .superRefine(refineCommercial)
+  .transform(applyForcedTemperature);
 export type CreateProspectInput = z.infer<typeof createProspectSchema>;
 
 export const updateProspectSchema = prospectFieldsSchema
   .extend({ id: uuidSchema })
-  .superRefine(refineCommercial);
+  .superRefine(refineCommercial)
+  .transform(applyForcedTemperature);
 export type UpdateProspectInput = z.infer<typeof updateProspectSchema>;
 
 /** Immediate duplicate check while the form is being filled (phone blur / name change). */
@@ -209,6 +233,7 @@ export const prospectFormSchema = z
     temperature: z.enum(leadTemperatureEnum.enumValues),
     expectedPurchaseDate: z.string().optional().default(""),
     paymentMethod: z.string().optional().default(""),
+    paymentInstrument: z.string().optional().default(""),
     financingCompanyId: z.string().optional().default(""),
     creditStatus: z.string().optional().default(""),
     hasDownPayment: z.boolean().optional().default(false),

@@ -7,7 +7,12 @@ import { buildWhatsAppLink } from "@/lib/integrations/whatsapp/link";
 import { productLabel } from "@/features/products/product-label";
 import { formatDate, formatDateTime, formatRelative } from "@/lib/utils/format";
 
-import { CREDIT_STATUS_LABELS, formatFolio, PAYMENT_METHOD_LABELS } from "../prospect-labels";
+import {
+  CREDIT_STATUS_LABELS,
+  formatFolio,
+  PAYMENT_INSTRUMENT_LABELS,
+  PAYMENT_METHOD_LABELS,
+} from "../prospect-labels";
 import type { ProspectDetail } from "../queries/get-prospect-detail";
 import { TemperatureBadge } from "./temperature-badge";
 
@@ -124,6 +129,12 @@ export function ProspectInfoCards({ prospect }: { prospect: ProspectDetail }) {
             </Row>
             <Row label="Método de pago">
               {prospect.paymentMethod ? PAYMENT_METHOD_LABELS[prospect.paymentMethod] : "—"}
+              {prospect.paymentInstrument ? (
+                <span className="text-muted-foreground">
+                  {" "}
+                  · {PAYMENT_INSTRUMENT_LABELS[prospect.paymentInstrument]}
+                </span>
+              ) : null}
             </Row>
             {prospect.paymentMethod === "financed" ? (
               <>

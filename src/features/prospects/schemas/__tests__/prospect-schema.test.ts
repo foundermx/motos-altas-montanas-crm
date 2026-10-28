@@ -98,6 +98,7 @@ describe("createProspectSchema — temperature rules", () => {
     email: "ana@example.com",
     expectedPurchaseDate: "2026-11-27",
     paymentMethod: "cash",
+    paymentInstrument: "cash",
   };
 
   it("warm needs purchase date and payment method", () => {
@@ -145,6 +146,49 @@ describe("createProspectSchema — temperature rules", () => {
   });
 });
 
+describe("createProspectSchema — payment instrument and approved credit", () => {
+  const FINANCED = {
+    ...BASE,
+    expectedPurchaseDate: "2026-11-27",
+    paymentMethod: "financed",
+    financingCompanyId: UUID3,
+  };
+
+  it("cash requires choosing card or cash; financed does not ask", () => {
+    const r = createProspectSchema.safeParse({ ...BASE, paymentMethod: "cash" });
+    expect(issuePaths(r)).toContain("paymentInstrument");
+    expect(
+      createProspectSchema.safeParse({ ...BASE, paymentMethod: "cash", paymentInstrument: "card" })
+        .success,
+    ).toBe(true);
+    expect(createProspectSchema.safeParse({ ...FINANCED, creditStatus: "pending" }).success).toBe(
+      true,
+    );
+  });
+
+  it("an approved credit stores the lead as hot whatever temperature was sent", () => {
+    const r = createProspectSchema.safeParse({
+      ...FINANCED,
+      creditStatus: "approved",
+      temperature: "cold",
+    });
+    expect(r.success).toBe(true);
+    if (r.success) expect(r.data.temperature).toBe("hot");
+    const pending = createProspectSchema.safeParse({ ...FINANCED, creditStatus: "pending" });
+    if (pending.success) expect(pending.data.temperature).toBe("cold");
+  });
+
+  it("the forced hot level still needs the warm data", () => {
+    const r = createProspectSchema.safeParse({
+      ...BASE,
+      paymentMethod: "financed",
+      financingCompanyId: UUID3,
+      creditStatus: "approved",
+    });
+    expect(issuePaths(r)).toContain("expectedPurchaseDate");
+  });
+});
+
 describe("updateProspectSchema", () => {
   it("requires id and the same fields as create", () => {
     expect(updateProspectSchema.safeParse(BASE).success).toBe(false);
@@ -182,13 +226,19 @@ describe("createProspectSchema — several motos", () => {
   ];
   it("allows several models or units only for cash", () => {
     expect(
-      createProspectSchema.safeParse({ ...BASE, products: TWO, paymentMethod: "cash" }).success,
+      createProspectSchema.safeParse({
+        ...BASE,
+        products: TWO,
+        paymentMethod: "cash",
+        paymentInstrument: "card",
+      }).success,
     ).toBe(true);
     expect(
       createProspectSchema.safeParse({
         ...BASE,
         products: [{ productId: UUID2, quantity: "4" }],
         paymentMethod: "cash",
+        paymentInstrument: "cash",
       }).success,
     ).toBe(true);
     const financed = createProspectSchema.safeParse({

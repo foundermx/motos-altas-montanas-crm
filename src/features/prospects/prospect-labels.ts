@@ -1,4 +1,9 @@
-import type { CreditStatus, LeadTemperature, PaymentMethod } from "@/db/schema/prospects";
+import type {
+  CreditStatus,
+  LeadTemperature,
+  PaymentInstrument,
+  PaymentMethod,
+} from "@/db/schema/prospects";
 import type { TenantSettings } from "@/db/schema/tenants";
 
 /**
@@ -40,6 +45,11 @@ export function resolveTemperatureLabels(
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   financed: "Financiado",
   cash: "Contado",
+};
+
+export const PAYMENT_INSTRUMENT_LABELS: Record<PaymentInstrument, string> = {
+  card: "Tarjeta",
+  cash: "Efectivo",
 };
 
 export const CREDIT_STATUS_LABELS: Record<CreditStatus, string> = {

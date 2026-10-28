@@ -10,7 +10,7 @@ export type TenantSettings = {
   timezone?: string;
   currency?: string;
   locale?: string;
-  /** Months to keep operational audit rows (see `lib/audit/retention.ts`). Default 12. */
+  /** Months to keep operational audit rows (see `lib/audit/retention.ts`). Default 3. */
   activityRetentionMonths?: number;
   /** Months without activity before a manager may delete a prospect (see `prospect-retention.ts`). Default 2. */
   prospectDeleteAfterMonths?: number;

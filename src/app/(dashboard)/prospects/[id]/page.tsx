@@ -117,6 +117,7 @@ export default async function ProspectDetailPage(props: PageProps<"/prospects/[i
                   temperature: prospect.temperature,
                   expectedPurchaseDate: prospect.expectedPurchaseDate ?? "",
                   paymentMethod: prospect.paymentMethod ?? "",
+                  paymentInstrument: prospect.paymentInstrument ?? "",
                   financingCompanyId: prospect.financingCompanyId ?? "",
                   creditStatus: prospect.creditStatus ?? "",
                   hasDownPayment: prospect.hasDownPayment,

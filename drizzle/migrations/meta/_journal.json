@@ -36,6 +36,13 @@
       "when": 1793148372256,
       "tag": "0004_multi_product_cash",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1793205787858,
+      "tag": "0005_payment_instrument",
+      "breakpoints": true
     }
   ]
 }

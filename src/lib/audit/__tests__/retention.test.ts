@@ -39,11 +39,11 @@ describe("ACTION_RETENTION", () => {
 });
 
 describe("tenantActivityRetentionMonths()", () => {
-  it("defaults to 12 months when the setting is missing or invalid", () => {
-    expect(DEFAULT_ACTIVITY_RETENTION_MONTHS).toBe(12);
-    expect(tenantActivityRetentionMonths({})).toBe(12);
-    expect(tenantActivityRetentionMonths({ activityRetentionMonths: 7 })).toBe(12);
-    expect(tenantActivityRetentionMonths({ activityRetentionMonths: 0 })).toBe(12);
+  it("defaults to 3 months when the setting is missing or invalid", () => {
+    expect(DEFAULT_ACTIVITY_RETENTION_MONTHS).toBe(3);
+    expect(tenantActivityRetentionMonths({})).toBe(3);
+    expect(tenantActivityRetentionMonths({ activityRetentionMonths: 7 })).toBe(3);
+    expect(tenantActivityRetentionMonths({ activityRetentionMonths: 0 })).toBe(3);
   });
 
   it("honours every offered option", () => {

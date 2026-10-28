@@ -26,10 +26,34 @@ estatus; alta de usuarios por gerente de sucursal y bajas con transferencia por 
 sesión de 5 minutos configurable; motivo de cancelación; gráficas de origen, cambios de temperatura y eliminados por
 mes; WhatsApp para todos menos administradores (pendiente de cuenta Meta); alcance del gerente a su sucursal.
 
-## Abierto
+## Respuestas del cliente (2026-10-28)
 
-- "Cambio de status automático: si se aceptó la financiera cambia a tibio": hoy el sistema sugiere la temperatura y el
-  vendedor la confirma. Falta confirmar si debe aplicarse sola y a qué nivel (la misma lista dice que "banco aprobado"
-  es Caliente).
-- "Método de pago (tarjeta)": hoy es Financiado / Contado; falta confirmar si "Tarjeta" es una opción aparte.
-- "Actividad de usuarios máximo 2 meses": la bitácora conserva lo operativo 12 meses por defecto (configurable).
+- **Crédito aprobado ⇒ Caliente automático.** Si el pago es financiado y el estatus del crédito es "Aprobado", el
+  lead se guarda en Caliente sin importar lo que se haya elegido (`forcedTemperature` en `services/temperature.ts`,
+  aplicado por los schemas del servidor y por el formulario). Al marcar "Aprobado" el formulario cambia la temperatura,
+  bloquea las otras y avisa al vendedor (toast + nota). Caliente sigue pidiendo los datos de Tibio (fecha de compra…).
+  La migración 0005 pasa a Caliente los leads existentes con crédito aprobado (sin entrada en la bitácora).
+- **Forma de pago (tarjeta / efectivo).** Columna nueva `prospects.payment_instrument` (`card | cash`). Financiado ⇒
+  siempre tarjeta (`commercialColumns` la fija; el formulario la muestra fija). Contado ⇒ el vendedor elige tarjeta o
+  efectivo y es obligatoria. Sin método de pago queda vacía. La 0005 rellena tarjeta en los financiados; los de contado
+  existentes la piden al editarse.
+- **Actividad de usuarios: 3 meses.** `DEFAULT_ACTIVITY_RETENTION_MONTHS = 3` (opciones 2/3/6/12/24, configurable en
+  Configuración). La 0005 mueve a 3 los tenants que tenían guardado 12 (el default anterior). En la siguiente corrida
+  del cron se purgan de la bitácora las interacciones y seguimientos con más de 3 meses.
+
+## Retención de todo lo demás (revisado)
+
+| Dato                                                                                                                  | Cuánto se guarda                           | Por qué                                                                                        |
+| --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| Actividad de usuarios en la bitácora (`interaction.*`, `follow_up.*`)                                                 | 3 meses (configurable)                     | Alto volumen y redundante: la interacción/seguimiento sigue en su tabla y en la ficha del lead |
+| Interacciones y seguimientos (tablas propias)                                                                         | Lo que viva el lead                        | Son el historial comercial del lead; se van con él                                             |
+| Historial de cambios del lead (`prospect.*`: temperatura, etapa, responsable, eliminación)                            | Indefinido                                 | Crítico: ficha del lead y gráficas de cambios de temperatura / eliminados por mes              |
+| Autorizaciones de alta con pendientes (`prospect_exception.*`)                                                        | Indefinido                                 | Crítico: quién autorizó saltarse el bloqueo                                                    |
+| Administración y seguridad (usuarios, roles, bajas, contraseñas, sucursales, catálogos, motos, configuración, purgas) | Indefinido                                 | Crítico y de muy bajo volumen (decenas de filas al mes)                                        |
+| Notificaciones in-app                                                                                                 | 90 días leídas, 180 sin leer               | Avisos efímeros (ya existía en `daily-reminders.ts`)                                           |
+| Leads Fríos sin cambios                                                                                               | Se eliminan a los 6 meses (configurable)   | Requerimiento: "los leads en frío que no han cambiado en 6 meses se borran en automático"      |
+| Leads Tibios / Calientes sin cambios                                                                                  | No se eliminan; aviso a vendedor y gerente | Requerimiento                                                                                  |
+| Leads eliminados                                                                                                      | Soft delete (no visibles)                  | Alimentan "eliminados por mes" y permiten restaurar                                            |
+
+Lo indefinido no necesita límite por fecha: el volumen es bajo (ADR 008) y su valor es justamente poder auditar
+hacia atrás. Si algún día crece, se reclasifica en `ACTION_RETENTION` sin cambiar el schema.

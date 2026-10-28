@@ -261,6 +261,7 @@ async function main() {
                 .toISOString()
                 .slice(0, 10),
               paymentMethod: financed ? ("financed" as const) : ("cash" as const),
+              paymentInstrument: financed || rng() < 0.5 ? ("card" as const) : ("cash" as const),
               financingCompanyId: financed ? pick(rng, financing).id : null,
               creditStatus: financed
                 ? temperature === "hot"
