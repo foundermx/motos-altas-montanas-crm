@@ -283,10 +283,7 @@ async function main() {
           lastName: pick(rng, lastNames),
           phone,
           phoneNormalized: normalizePhone(phone),
-          email:
-            temperature !== "cold" || rng() < 0.4
-              ? `prospecto${prospectCount}@ejemplo.local`
-              : null,
+          email: `prospecto${prospectCount}@ejemplo.local`,
           contactMethodId: pick(rng, contactMethods).id,
           sourceId: pick(rng, sources).id,
           productId: primary.id,

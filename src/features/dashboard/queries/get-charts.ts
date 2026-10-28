@@ -15,7 +15,7 @@ import type { TenantContext } from "@/lib/tenant/types";
 import { chooseBucket, enumerateBuckets, fillBuckets, type Bucket } from "../lib/buckets";
 import { FUNNEL_CATEGORIES, STAGE_CATEGORY_LABELS } from "../lib/stage-categories";
 import type { DashboardFilters } from "../schemas/dashboard-filters-schema";
-import { bucketTimeZone, prospectScopeWhere } from "./shared";
+import { bucketTimeZone, isOpenLead, prospectScopeWhere } from "./shared";
 
 export type BucketPoint = { bucket: string; count: number };
 export type StageSlice = {
@@ -30,6 +30,8 @@ export type SellerPoint = { userId: string | null; name: string; count: number }
 export type BranchPoint = {
   branchId: string;
   name: string;
+  /** Open leads of the branch right now (not limited to the period). */
+  openCount: number;
   newCount: number;
   convertedCount: number;
   pendingFollowUps: number;
@@ -165,6 +167,7 @@ async function branchComparison(
   const prospectAgg = db
     .select({
       branchId: prospects.branchId,
+      openCount: sql<number>`count(*) filter (where ${isOpenLead})::int`.as("open_count"),
       newCount: sql<number>`count(*) filter (where ${inRange(prospects.createdAt, range)})::int`.as(
         "new_count",
       ),
@@ -203,6 +206,7 @@ async function branchComparison(
     .select({
       branchId: branches.id,
       name: branches.name,
+      openCount: sql<number>`coalesce(${prospectAgg.openCount}, 0)`,
       newCount: sql<number>`coalesce(${prospectAgg.newCount}, 0)`,
       convertedCount: sql<number>`coalesce(${prospectAgg.convertedCount}, 0)`,
       pendingFollowUps: sql<number>`coalesce(${followUpAgg.pending}, 0)`,

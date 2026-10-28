@@ -34,7 +34,8 @@ export function SellerPerformanceTable({
       <CardHeader>
         <CardTitle className="text-base">Desempeño por vendedor</CardTitle>
         <CardDescription>
-          {periodLabel} · vencidos = seguimientos pendientes atrasados hoy
+          {periodLabel} · activos = leads abiertos hoy · vencidos = seguimientos pendientes
+          atrasados hoy
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -49,6 +50,7 @@ export function SellerPerformanceTable({
                 <TableRow>
                   <TableHead>Vendedor</TableHead>
                   <TableHead className="hidden md:table-cell">Sucursal</TableHead>
+                  <TableHead className="text-right">Activos</TableHead>
                   <TableHead className="text-right">Nuevos</TableHead>
                   <TableHead className="text-right">Ventas</TableHead>
                   <TableHead className="text-right">Cancelados</TableHead>
@@ -65,6 +67,7 @@ export function SellerPerformanceTable({
                     <TableCell className="text-muted-foreground hidden md:table-cell">
                       {r.branchName ?? "—"}
                     </TableCell>
+                    <TableCell className="text-right tabular-nums">{r.open}</TableCell>
                     <TableCell className="text-right tabular-nums">{r.created}</TableCell>
                     <TableCell className="text-right tabular-nums">{r.converted}</TableCell>
                     <TableCell className="text-right tabular-nums">{r.cancelled}</TableCell>

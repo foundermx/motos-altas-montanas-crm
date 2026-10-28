@@ -20,6 +20,8 @@ import { ACTIVITY_RETENTION_MONTHS_OPTIONS } from "@/lib/audit/retention";
 import { SESSION_IDLE_MINUTES_OPTIONS } from "@/lib/auth/session-idle";
 import { applyFieldErrors } from "@/lib/forms/apply-field-errors";
 
+import { useTemperatureLabels } from "@/features/prospects/components/temperature-labels-provider";
+
 import { updateTenantSettings } from "../actions/update-tenant-settings";
 import { tenantSettingsFormSchema, type TenantSettingsFormValues } from "../schemas/tenant-schema";
 
@@ -94,6 +96,7 @@ export function TenantSettingsForm({ tenant }: Props) {
     ? CURRENCIES
     : [{ value: tenant.currency, label: tenant.currency }, ...CURRENCIES];
 
+  const temperatureLabels = useTemperatureLabels();
   const form = useForm<TenantSettingsFormValues>({
     resolver: zodResolver(tenantSettingsFormSchema),
     defaultValues: {
@@ -233,7 +236,9 @@ export function TenantSettingsForm({ tenant }: Props) {
             name="prospectAutoDeleteMonths"
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="tenant-prospect-auto">Eliminación automática tras</FieldLabel>
+                <FieldLabel htmlFor="tenant-prospect-auto">
+                  Eliminación automática ({temperatureLabels.cold.label}) tras
+                </FieldLabel>
                 <OptionSelect
                   id="tenant-prospect-auto"
                   value={field.value}
@@ -242,7 +247,9 @@ export function TenantSettingsForm({ tenant }: Props) {
                   invalid={fieldState.invalid}
                 />
                 <FieldDescription>
-                  Sin actividad. Los prospectos convertidos (venta) no se eliminan.
+                  Sin actividad. Solo se eliminan los {temperatureLabels.cold.label}; de{" "}
+                  {temperatureLabels.warm.label} y {temperatureLabels.hot.label} se avisa al
+                  vendedor y al gerente. Los convertidos (venta) nunca se eliminan.
                 </FieldDescription>
                 {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
               </Field>

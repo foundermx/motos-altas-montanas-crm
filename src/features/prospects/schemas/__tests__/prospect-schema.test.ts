@@ -17,6 +17,7 @@ const UUID3 = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const BASE = {
   firstName: "Ana",
   phone: "55 1234 5678",
+  email: "ana@example.com",
   sourceId: UUID,
   products: [{ productId: UUID2, quantity: 1 }],
 };
@@ -31,7 +32,7 @@ describe("createProspectSchema — required fields", () => {
     expect(r.success).toBe(true);
     if (r.success) {
       expect(r.data.temperature).toBe("cold");
-      expect(r.data.email).toBeUndefined();
+      expect(r.data.email).toBe("ana@example.com");
       expect(r.data.hasDownPayment).toBe(false);
       expect(r.data.confirmDuplicateName).toBe(false);
     }
@@ -40,6 +41,7 @@ describe("createProspectSchema — required fields", () => {
   it("requires phone, lead source and the product of interest", () => {
     const r = createProspectSchema.safeParse({ firstName: "Ana" });
     expect(r.success).toBe(false);
+    expect(issuePaths(r)).toContain("email");
     expect(issuePaths(r)).toEqual(expect.arrayContaining(["phone", "sourceId", "products"]));
   });
 
@@ -98,11 +100,11 @@ describe("createProspectSchema — temperature rules", () => {
     paymentMethod: "cash",
   };
 
-  it("warm needs email, purchase date and payment method", () => {
+  it("warm needs purchase date and payment method", () => {
     const r = createProspectSchema.safeParse({ ...BASE, temperature: "warm" });
     expect(r.success).toBe(false);
     expect(issuePaths(r)).toEqual(
-      expect.arrayContaining(["email", "expectedPurchaseDate", "paymentMethod"]),
+      expect.arrayContaining(["expectedPurchaseDate", "paymentMethod"]),
     );
     expect(createProspectSchema.safeParse(WARM).success).toBe(true);
   });
@@ -218,12 +220,15 @@ describe("prospectFormSchema (client)", () => {
     expect(r.success).toBe(false);
     expect(issuePaths(r)).toEqual(expect.arrayContaining(["phone", "sourceId", "products"]));
   });
-  it("accepts an empty email but rejects a malformed one", () => {
-    expect(prospectFormSchema.safeParse({ ...FORM, email: "" }).success).toBe(true);
+  it("requires a well-formed email", () => {
+    expect(prospectFormSchema.safeParse(FORM).success).toBe(true);
+    expect(prospectFormSchema.safeParse({ ...FORM, email: "" }).success).toBe(false);
     expect(prospectFormSchema.safeParse({ ...FORM, email: "nope" }).success).toBe(false);
   });
   it("mirrors the temperature rules with string selects", () => {
     const r = prospectFormSchema.safeParse({ ...FORM, temperature: "warm", paymentMethod: "" });
-    expect(issuePaths(r)).toEqual(expect.arrayContaining(["email", "paymentMethod"]));
+    expect(issuePaths(r)).toEqual(
+      expect.arrayContaining(["expectedPurchaseDate", "paymentMethod"]),
+    );
   });
 });

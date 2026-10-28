@@ -79,7 +79,7 @@ export async function updateProspect(input: unknown) {
           lastName: input.lastName ?? null,
           phone: input.phone,
           phoneNormalized: normalizePhone(input.phone),
-          email: input.email ?? null,
+          email: input.email,
           contactMethodId: input.contactMethodId ?? null,
           sourceId: input.sourceId,
           ...commercial,

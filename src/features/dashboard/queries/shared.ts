@@ -1,7 +1,8 @@
 import "server-only";
 
-import { and, eq, type SQL } from "drizzle-orm";
+import { and, eq, sql, type SQL } from "drizzle-orm";
 
+import { pipelineStages } from "@/db/schema/catalogs";
 import { prospects } from "@/db/schema/prospects";
 import { scopeCondition } from "@/lib/permissions/scope";
 import { tenantTimeZone } from "@/lib/utils/time-zone";
@@ -35,3 +36,12 @@ export function prospectScopeWhere(ctx: TenantContext, filters: DashboardFilters
 export function bucketTimeZone(ctx: TenantContext): string {
   return tenantTimeZone(ctx);
 }
+
+/**
+ * A lead still being worked: not deleted and not in a closed stage (converted / cancelled).
+ * Used for "how many leads each seller / branch has right now", independent of the period.
+ */
+export const isOpenLead = sql`(${prospects.deletedAt} is null and ${prospects.stageId} in (
+  select ${pipelineStages.id} from ${pipelineStages}
+  where ${pipelineStages.category} not in ('converted', 'not_interested')
+))`;

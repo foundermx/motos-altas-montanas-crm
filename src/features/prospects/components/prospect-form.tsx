@@ -282,7 +282,6 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
                 <Field data-invalid={fieldState.invalid}>
                   <FieldLabel htmlFor="p-email">Correo</FieldLabel>
                   <Input id="p-email" {...field} type="email" aria-invalid={fieldState.invalid} />
-                  <FieldDescription>Obligatorio para Tibio y Caliente.</FieldDescription>
                   {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
                 </Field>
               )}

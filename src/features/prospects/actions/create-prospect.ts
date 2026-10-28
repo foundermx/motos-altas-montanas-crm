@@ -127,7 +127,7 @@ export async function createProspect(input: unknown) {
               lastName: input.lastName ?? null,
               phone: input.phone,
               phoneNormalized,
-              email: input.email ?? null,
+              email: input.email,
               contactMethodId: input.contactMethodId ?? null,
               sourceId: input.sourceId,
               ...commercial,
