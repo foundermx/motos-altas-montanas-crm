@@ -69,9 +69,10 @@ export const OPERATIONAL_ACTIONS: readonly ActivityAction[] = (
 ).filter((action) => ACTION_RETENTION[action] === "operational");
 
 /** Choices offered in the tenant settings, in months. */
-export const ACTIVITY_RETENTION_MONTHS_OPTIONS = [3, 6, 12, 24] as const;
+export const ACTIVITY_RETENTION_MONTHS_OPTIONS = [2, 3, 6, 12, 24] as const;
 export type ActivityRetentionMonths = (typeof ACTIVITY_RETENTION_MONTHS_OPTIONS)[number];
-export const DEFAULT_ACTIVITY_RETENTION_MONTHS: ActivityRetentionMonths = 12;
+/** Users' day-to-day activity is kept at most 3 months (client requirement, ADR 012). */
+export const DEFAULT_ACTIVITY_RETENTION_MONTHS: ActivityRetentionMonths = 3;
 
 export function isActivityRetentionMonths(value: unknown): value is ActivityRetentionMonths {
   return (ACTIVITY_RETENTION_MONTHS_OPTIONS as readonly number[]).includes(value as number);

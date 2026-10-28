@@ -4,7 +4,7 @@ import { and, asc, count, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm
 
 import { db } from "@/db/client";
 import { products } from "@/db/schema/products";
-import { prospects } from "@/db/schema/prospects";
+import { prospectProducts, prospects } from "@/db/schema/prospects";
 import { assertCan } from "@/lib/permissions/can";
 import { scopeCondition } from "@/lib/permissions/scope";
 import type { TenantContext } from "@/lib/tenant/types";
@@ -52,12 +52,20 @@ export async function listProducts(
   }
   const where = and(...conditions);
 
+  // A lead counts once for every moto it carries (cash leads may carry several).
   const interested = db
     .select({
-      productId: prospects.productId,
-      count: sql<number>`count(*)::int`.as("interested_count"),
+      productId: prospectProducts.productId,
+      count: sql<number>`count(distinct ${prospects.id})::int`.as("interested_count"),
     })
-    .from(prospects)
+    .from(prospectProducts)
+    .innerJoin(
+      prospects,
+      and(
+        eq(prospects.id, prospectProducts.prospectId),
+        eq(prospects.tenantId, prospectProducts.tenantId),
+      ),
+    )
     .where(
       scopeCondition(ctx, {
         tenantId: prospects.tenantId,
@@ -66,7 +74,7 @@ export async function listProducts(
         deletedAt: prospects.deletedAt,
       }),
     )
-    .groupBy(prospects.productId)
+    .groupBy(prospectProducts.productId)
     .as("ic");
 
   const offset = (filters.page - 1) * filters.pageSize;

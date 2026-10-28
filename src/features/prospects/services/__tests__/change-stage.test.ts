@@ -47,6 +47,7 @@ function prospect(overrides: Partial<Prospect> = {}): Prospect {
     temperature: "cold",
     expectedPurchaseDate: null,
     paymentMethod: null,
+    paymentInstrument: null,
     financingCompanyId: null,
     creditStatus: null,
     hasDownPayment: false,

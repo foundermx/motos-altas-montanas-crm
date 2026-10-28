@@ -9,6 +9,7 @@ import { followUps } from "@/db/schema/follow-ups";
 import { products } from "@/db/schema/products";
 import { prospects } from "@/db/schema/prospects";
 import { getActiveStages } from "@/features/catalogs/queries/get-catalog-options";
+import { productSummarySql } from "@/features/prospects/queries/product-summary";
 import { getDataScope, resolveBranchFilter, scopeCondition } from "@/lib/permissions/scope";
 import type { TenantContext } from "@/lib/tenant/types";
 import { fullName } from "@/lib/utils/format";
@@ -132,7 +133,7 @@ export async function getPipelineBoard(
         assignedUserName: users.name,
         folio: ranked.folio,
         temperature: ranked.temperature,
-        primaryProductName: products.name,
+        primaryProductName: productSummarySql(products.name, ranked.id),
         nextFollowUpAt: pendingFollowUps.nextDueAt,
         hasOverdueFollowUp: pendingFollowUps.hasOverdue,
       })

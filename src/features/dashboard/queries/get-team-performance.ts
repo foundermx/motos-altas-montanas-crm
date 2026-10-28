@@ -15,7 +15,7 @@ import { scopeCondition } from "@/lib/permissions/scope";
 import type { TenantContext } from "@/lib/tenant/types";
 
 import type { DashboardFilters } from "../schemas/dashboard-filters-schema";
-import { prospectScopeWhere } from "./shared";
+import { isOpenLead, prospectScopeWhere } from "./shared";
 
 function inRange(col: PgColumn | SQL, range: DashboardFilters["range"]): SQL {
   return sql`${col} >= ${range.from.toISOString()}::timestamptz and ${col} <= ${range.to.toISOString()}::timestamptz`;
@@ -74,6 +74,8 @@ export type SellerPerformanceRow = {
   userId: string;
   name: string;
   branchName: string | null;
+  /** Open leads assigned right now (not limited to the period). */
+  open: number;
   created: number;
   converted: number;
   cancelled: number;
@@ -90,6 +92,7 @@ export async function getSellerPerformance(
   const prospectAgg = db
     .select({
       userId: prospects.assignedUserId,
+      open: sql<number>`count(*) filter (where ${isOpenLead})::int`.as("open"),
       created: sql<number>`count(*) filter (where ${inRange(prospects.createdAt, range)})::int`.as(
         "created",
       ),
@@ -131,6 +134,7 @@ export async function getSellerPerformance(
     .select({
       userId: users.id,
       name: users.name,
+      open: sql<number>`coalesce(${prospectAgg.open}, 0)`,
       created: sql<number>`coalesce(${prospectAgg.created}, 0)`,
       converted: sql<number>`coalesce(${prospectAgg.converted}, 0)`,
       cancelled: sql<number>`coalesce(${prospectAgg.cancelled}, 0)`,
@@ -149,7 +153,9 @@ export async function getSellerPerformance(
 
   return rows
     .filter(
-      (r) => r.created + r.converted + r.cancelled + r.completedFollowUps + r.overdueFollowUps > 0,
+      (r) =>
+        r.open + r.created + r.converted + r.cancelled + r.completedFollowUps + r.overdueFollowUps >
+        0,
     )
     .sort(
       (a, b) => b.converted - a.converted || b.created - a.created || a.name.localeCompare(b.name),

@@ -8,7 +8,7 @@ import { followUps } from "./schema/follow-ups";
 import { interactions } from "./schema/interactions";
 import { memberships } from "./schema/memberships";
 import { products } from "./schema/products";
-import { prospects } from "./schema/prospects";
+import { prospectProducts, prospects } from "./schema/prospects";
 import { tenants } from "./schema/tenants";
 
 export const usersRelations = relations(users, ({ many }) => ({
@@ -33,6 +33,7 @@ export const tenantsRelations = relations(tenants, ({ many }) => ({
   pipelineStages: many(pipelineStages),
   catalogItems: many(catalogItems),
   prospects: many(prospects),
+  prospectLines: many(prospectProducts),
 }));
 
 export const membershipsRelations = relations(memberships, ({ one }) => ({
@@ -91,8 +92,17 @@ export const prospectsRelations = relations(prospects, ({ one, many }) => ({
     references: [catalogItems.id],
     relationName: "financingCompany",
   }),
+  productLines: many(prospectProducts),
   interactions: many(interactions),
   followUps: many(followUps),
+}));
+
+export const prospectProductsRelations = relations(prospectProducts, ({ one }) => ({
+  prospect: one(prospects, {
+    fields: [prospectProducts.prospectId],
+    references: [prospects.id],
+  }),
+  product: one(products, { fields: [prospectProducts.productId], references: [products.id] }),
 }));
 
 export const interactionsRelations = relations(interactions, ({ one }) => ({

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { suggestTemperature, temperatureIssues } from "../temperature";
+import { forcedTemperature, suggestTemperature, temperatureIssues } from "../temperature";
 
 const WARM = {
   email: "a@b.mx",
@@ -59,5 +59,14 @@ describe("suggestTemperature()", () => {
         creditStatus: "rejected",
       }),
     ).toBe("warm");
+  });
+});
+
+describe("forcedTemperature()", () => {
+  it("an approved financed credit forces hot; anything else leaves it to the seller", () => {
+    expect(forcedTemperature({ paymentMethod: "financed", creditStatus: "approved" })).toBe("hot");
+    expect(forcedTemperature({ paymentMethod: "financed", creditStatus: "pending" })).toBeNull();
+    expect(forcedTemperature({ paymentMethod: "cash", creditStatus: "approved" })).toBeNull();
+    expect(forcedTemperature({})).toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, count, desc, eq, gte, ilike, lte, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, exists, gte, ilike, lte, or, sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/db/client";
 import { users } from "@/db/schema/auth";
@@ -8,7 +8,7 @@ import { branches } from "@/db/schema/branches";
 import { pipelineStages, type PipelineStageCategory } from "@/db/schema/catalogs";
 import { followUps } from "@/db/schema/follow-ups";
 import { products } from "@/db/schema/products";
-import { prospects, type LeadTemperature } from "@/db/schema/prospects";
+import { prospectProducts, prospects, type LeadTemperature } from "@/db/schema/prospects";
 import { getUserOptions } from "@/features/users/queries/get-assignable-users";
 import { resolveBranchFilter, scopeCondition } from "@/lib/permissions/scope";
 import type { TenantContext } from "@/lib/tenant/types";
@@ -16,6 +16,7 @@ import { resolvePeriod, type DateRange } from "@/lib/utils/date-range";
 import { tenantTimeZone } from "@/lib/utils/time-zone";
 
 import type { ProspectFilters, ProspectSortField } from "../schemas/prospect-filters-schema";
+import { productSummarySql } from "./product-summary";
 
 export type ProspectListItem = {
   id: string;
@@ -123,7 +124,25 @@ export async function listProspects(
     );
   }
 
-  if (filters.productId) conditions.push(eq(prospects.productId, filters.productId));
+  if (filters.productId) {
+    // Any of the lead's motos, not only the principal one.
+    conditions.push(
+      or(
+        eq(prospects.productId, filters.productId),
+        exists(
+          db
+            .select({ one: sql`1` })
+            .from(prospectProducts)
+            .where(
+              and(
+                eq(prospectProducts.prospectId, prospects.id),
+                eq(prospectProducts.productId, filters.productId),
+              ),
+            ),
+        ),
+      ),
+    );
+  }
   if (filters.temperature) conditions.push(eq(prospects.temperature, filters.temperature));
 
   const range = resolveProspectDateRange(filters, new Date(), tenantTimeZone(ctx));
@@ -181,7 +200,7 @@ export async function listProspects(
         stageName: pipelineStages.name,
         stageColor: pipelineStages.color,
         stageCategory: pipelineStages.category,
-        primaryProductName: products.name,
+        primaryProductName: productSummarySql(products.name, prospects.id),
         lastContactAt: prospects.lastContactAt,
         stageChangedAt: prospects.stageChangedAt,
         createdAt: prospects.createdAt,

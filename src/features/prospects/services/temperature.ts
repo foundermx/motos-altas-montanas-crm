@@ -7,6 +7,7 @@ import type { CreditStatus, LeadTemperature, PaymentMethod } from "@/db/schema/p
  *    (financed ⇒ financing company + credit status).
  *  - Caliente: Tibio + credit approved or down payment made — ready to close.
  * The seller sets the temperature; the system suggests it and rejects one whose data is missing.
+ * Exception: an approved credit moves the lead to Caliente automatically (`forcedTemperature`).
  */
 export type TemperatureProfile = {
   email?: string | null;
@@ -52,4 +53,14 @@ export function suggestTemperature(p: TemperatureProfile): LeadTemperature {
   if (temperatureIssues("hot", p).length === 0) return "hot";
   if (temperatureIssues("warm", p).length === 0) return "warm";
   return "cold";
+}
+
+/**
+ * Temperature imposed by the data, whatever the seller picked: once the bank approves the credit
+ * the lead is Caliente (client rule). `null` = the seller decides.
+ */
+export function forcedTemperature(
+  p: Pick<TemperatureProfile, "paymentMethod" | "creditStatus">,
+): LeadTemperature | null {
+  return p.paymentMethod === "financed" && p.creditStatus === "approved" ? "hot" : null;
 }

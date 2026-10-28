@@ -8,7 +8,7 @@ import { followUps } from "@/db/schema/follow-ups";
 import { interactions } from "@/db/schema/interactions";
 import { memberships, type MembershipRole } from "@/db/schema/memberships";
 import { products } from "@/db/schema/products";
-import { prospects, type LeadTemperature } from "@/db/schema/prospects";
+import { prospectProducts, prospects, type LeadTemperature } from "@/db/schema/prospects";
 import { tenants } from "@/db/schema/tenants";
 import { provisionTenant } from "@/features/tenants/services/provision-tenant";
 import { auth } from "@/lib/auth/auth";
@@ -261,6 +261,7 @@ async function main() {
                 .toISOString()
                 .slice(0, 10),
               paymentMethod: financed ? ("financed" as const) : ("cash" as const),
+              paymentInstrument: financed || rng() < 0.5 ? ("card" as const) : ("cash" as const),
               financingCompanyId: financed ? pick(rng, financing).id : null,
               creditStatus: financed
                 ? temperature === "hot"
@@ -283,10 +284,7 @@ async function main() {
           lastName: pick(rng, lastNames),
           phone,
           phoneNormalized: normalizePhone(phone),
-          email:
-            temperature !== "cold" || rng() < 0.4
-              ? `prospecto${prospectCount}@ejemplo.local`
-              : null,
+          email: `prospecto${prospectCount}@ejemplo.local`,
           contactMethodId: pick(rng, contactMethods).id,
           sourceId: pick(rng, sources).id,
           productId: primary.id,
@@ -301,6 +299,25 @@ async function main() {
         })
         .returning();
       if (!p) continue;
+      // Cash leads sometimes carry a second model or several units (fleet); financed ones never.
+      const lines = [{ productId: primary.id, quantity: 1 }];
+      if (!financed && temperature !== "cold" && rng() < 0.25) {
+        const other = pick(
+          rng,
+          productRows.filter((x) => x.isActive && x.id !== primary.id),
+        );
+        if (rng() < 0.5 && other) lines.push({ productId: other.id, quantity: 1 });
+        else lines[0]!.quantity = 2 + Math.floor(rng() * 4);
+      }
+      await db.insert(prospectProducts).values(
+        lines.map((l, position) => ({
+          tenantId: tenant.id,
+          prospectId: p.id,
+          productId: l.productId,
+          quantity: l.quantity,
+          position,
+        })),
+      );
 
       if (assignedUserId) {
         const nInteractions = Math.floor(rng() * 4);

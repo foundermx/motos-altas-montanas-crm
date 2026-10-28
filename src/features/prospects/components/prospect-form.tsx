@@ -7,7 +7,6 @@ import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 
 import { FormError } from "@/components/shared/form-error";
-import { OptionCombobox } from "@/components/shared/option-combobox";
 import { OptionSelect, type SelectOption } from "@/components/shared/option-select";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { SubmitButton } from "@/components/shared/submit-button";
@@ -27,19 +26,34 @@ import { Textarea } from "@/components/ui/textarea";
 import type { ActionError } from "@/lib/actions/action-result";
 import { applyFieldErrors } from "@/lib/forms/apply-field-errors";
 
-import type { CreditStatus, LeadTemperature, PaymentMethod } from "@/db/schema/prospects";
+import type {
+  CreditStatus,
+  LeadTemperature,
+  PaymentInstrument,
+  PaymentMethod,
+} from "@/db/schema/prospects";
 
 import { checkProspectDuplicates } from "../actions/check-prospect-duplicates";
 import { createProspect } from "../actions/create-prospect";
 import { updateProspect } from "../actions/update-prospect";
-import { CREDIT_STATUS_LABELS, PAYMENT_METHOD_LABELS, TEMPERATURES } from "../prospect-labels";
+import {
+  CREDIT_STATUS_LABELS,
+  PAYMENT_INSTRUMENT_LABELS,
+  PAYMENT_METHOD_LABELS,
+  TEMPERATURES,
+} from "../prospect-labels";
 import { prospectFormSchema, type ProspectFormValues } from "../schemas/prospect-schema";
-import { suggestTemperature } from "../services/temperature";
+import { allowsMultipleProducts } from "../services/product-lines";
+import { forcedTemperature, suggestTemperature } from "../services/temperature";
+import { ProductLinesField } from "./product-lines-field";
 import { useTemperatureLabels } from "./temperature-labels-provider";
 
 const PAYMENT_OPTIONS: SelectOption[] = (Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[]).map(
   (v) => ({ value: v, label: PAYMENT_METHOD_LABELS[v] }),
 );
+const INSTRUMENT_OPTIONS: SelectOption[] = (
+  Object.keys(PAYMENT_INSTRUMENT_LABELS) as PaymentInstrument[]
+).map((v) => ({ value: v, label: PAYMENT_INSTRUMENT_LABELS[v] }));
 const CREDIT_OPTIONS: SelectOption[] = (Object.keys(CREDIT_STATUS_LABELS) as CreditStatus[]).map(
   (v) => ({ value: v, label: CREDIT_STATUS_LABELS[v] }),
 );
@@ -72,8 +86,8 @@ export type ProspectFormOptions = {
 
 export type ProspectFormInitial = Partial<ProspectFormValues> & {
   id?: string;
-  /** Current product when it is no longer active (so the select can still show it). */
-  currentProduct?: SelectOption | null;
+  /** Current motos that are no longer active (so the selects can still show them). */
+  currentProducts?: SelectOption[];
 };
 
 type Props = {
@@ -120,10 +134,11 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
       branchId: initialBranch,
       assignedUserId: initial?.assignedUserId ?? (options.assigneeLocked ? currentUserId : ""),
       stageId: initial?.stageId ?? options.defaultStageId,
-      productId: initial?.productId ?? "",
+      products: initial?.products?.length ? initial.products : [{ productId: "", quantity: "1" }],
       temperature: initial?.temperature ?? "cold",
       expectedPurchaseDate: initial?.expectedPurchaseDate ?? "",
       paymentMethod: initial?.paymentMethod ?? "",
+      paymentInstrument: initial?.paymentInstrument ?? "",
       financingCompanyId: initial?.financingCompanyId ?? "",
       creditStatus: initial?.creditStatus ?? "",
       hasDownPayment: initial?.hasDownPayment ?? false,
@@ -138,18 +153,22 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
   const watched = form.watch();
   const suggested = suggestTemperature({
     email: watched.email,
-    productId: watched.productId,
+    productId: watched.products[0]?.productId,
     expectedPurchaseDate: watched.expectedPurchaseDate,
     paymentMethod: (watched.paymentMethod || null) as PaymentMethod | null,
     financingCompanyId: watched.financingCompanyId,
     creditStatus: (watched.creditStatus || null) as CreditStatus | null,
     hasDownPayment: watched.hasDownPayment,
   });
-  const productOptions =
-    initial?.currentProduct &&
-    !options.products.some((p) => p.value === initial.currentProduct?.value)
-      ? [initial.currentProduct, ...options.products]
-      : options.products;
+  /** Approved credit ⇒ Caliente, whatever the seller picks (the server applies it too). */
+  const forced = forcedTemperature({
+    paymentMethod: (paymentMethod || null) as PaymentMethod | null,
+    creditStatus: (watched.creditStatus || null) as CreditStatus | null,
+  });
+  const inactiveCurrent = (initial?.currentProducts ?? []).filter(
+    (c) => !options.products.some((p) => p.value === c.value),
+  );
+  const productOptions = [...inactiveCurrent, ...options.products];
 
   function checkDuplicates() {
     const { phone, firstName, lastName } = form.getValues();
@@ -282,7 +301,6 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
                 <Field data-invalid={fieldState.invalid}>
                   <FieldLabel htmlFor="p-email">Correo</FieldLabel>
                   <Input id="p-email" {...field} type="email" aria-invalid={fieldState.invalid} />
-                  <FieldDescription>Obligatorio para Tibio y Caliente.</FieldDescription>
                   {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
                 </Field>
               )}
@@ -431,30 +449,12 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
         <FieldLegend>Interés y perfil</FieldLegend>
         <FieldGroup>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Controller
+            <ProductLinesField
               control={form.control}
-              name="productId"
-              render={({ field, fieldState }) => (
-                <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="p-product">Moto de interés</FieldLabel>
-                  {productOptions.length === 0 ? (
-                    <p className="text-muted-foreground text-sm">
-                      No hay motos activas en el catálogo.
-                    </p>
-                  ) : (
-                    <OptionCombobox
-                      id="p-product"
-                      value={field.value ?? ""}
-                      onChange={field.onChange}
-                      options={productOptions}
-                      placeholder="Selecciona la moto"
-                      searchPlaceholder="Buscar marca o modelo…"
-                      invalid={fieldState.invalid}
-                    />
-                  )}
-                  <FieldDescription>Una sola moto por prospecto.</FieldDescription>
-                  {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
-                </Field>
+              errors={form.formState.errors}
+              options={productOptions}
+              allowMultiple={allowsMultipleProducts(
+                (paymentMethod || null) as PaymentMethod | null,
               )}
             />
             <Controller
@@ -492,6 +492,32 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
                 </Field>
               )}
             />
+            {paymentMethod === "financed" ? (
+              <Field>
+                <FieldLabel htmlFor="p-instrument">Forma de pago</FieldLabel>
+                <Input id="p-instrument" value={PAYMENT_INSTRUMENT_LABELS.card} readOnly disabled />
+                <FieldDescription>El financiamiento se paga solo con tarjeta.</FieldDescription>
+              </Field>
+            ) : paymentMethod === "cash" ? (
+              <Controller
+                control={form.control}
+                name="paymentInstrument"
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel htmlFor="p-instrument">Forma de pago</FieldLabel>
+                    <OptionSelect
+                      id="p-instrument"
+                      value={field.value ?? ""}
+                      onChange={field.onChange}
+                      options={INSTRUMENT_OPTIONS}
+                      emptyLabel="Sin definir"
+                      invalid={fieldState.invalid}
+                    />
+                    {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
+                  </Field>
+                )}
+              />
+            ) : null}
             <Controller
               control={form.control}
               name="hasDownPayment"
@@ -540,7 +566,15 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
                       <OptionSelect
                         id="p-credit"
                         value={field.value ?? ""}
-                        onChange={field.onChange}
+                        onChange={(value) => {
+                          field.onChange(value);
+                          if (value === "approved" && temperature !== "hot") {
+                            form.setValue("temperature", "hot", { shouldValidate: true });
+                            toast.info(
+                              `Crédito aprobado: el lead cambió automáticamente a ${temperatureLabels.hot.label}`,
+                            );
+                          }
+                        }}
                         options={CREDIT_OPTIONS}
                         emptyLabel="Sin definir"
                         invalid={fieldState.invalid}
@@ -562,25 +596,29 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
               <Field data-invalid={fieldState.invalid}>
                 <FieldLabel>Temperatura</FieldLabel>
                 <div className="flex flex-wrap items-center gap-2" role="radiogroup">
-                  {TEMPERATURES.map((t: LeadTemperature) => (
-                    <Button
-                      key={t}
-                      type="button"
-                      role="radio"
-                      aria-checked={field.value === t}
-                      variant={field.value === t ? "default" : "outline"}
-                      size="sm"
-                      onClick={() => field.onChange(t)}
-                      style={
-                        field.value === t
-                          ? { backgroundColor: temperatureLabels[t].color, color: "white" }
-                          : undefined
-                      }
-                    >
-                      {temperatureLabels[t].label}
-                    </Button>
-                  ))}
-                  {suggested !== temperature ? (
+                  {TEMPERATURES.map((t: LeadTemperature) => {
+                    const selected = (forced ?? field.value) === t;
+                    return (
+                      <Button
+                        key={t}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        variant={selected ? "default" : "outline"}
+                        size="sm"
+                        disabled={forced !== null && !selected}
+                        onClick={() => field.onChange(t)}
+                        style={
+                          selected
+                            ? { backgroundColor: temperatureLabels[t].color, color: "white" }
+                            : undefined
+                        }
+                      >
+                        {temperatureLabels[t].label}
+                      </Button>
+                    );
+                  })}
+                  {!forced && suggested !== temperature ? (
                     <Button
                       type="button"
                       variant="link"
@@ -593,6 +631,12 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
                     </Button>
                   ) : null}
                 </div>
+                {forced ? (
+                  <FieldDescription className="text-foreground font-medium">
+                    Con el crédito aprobado el lead pasa automáticamente a{" "}
+                    {temperatureLabels[forced].label}.
+                  </FieldDescription>
+                ) : null}
                 <FieldDescription>
                   {temperatureLabels.cold.label}: solo datos básicos. {temperatureLabels.warm.label}
                   : fecha de compra, correo y método de pago. {temperatureLabels.hot.label}: crédito

@@ -91,12 +91,14 @@ Archivos y carpetas en **kebab-case**. Variables/funciones camelCase, tipos/comp
 `branches`, `products`, `pipeline_stages` (nombre/color/orden editables + `category` semántica fija:
 new|contacted|interested|follow_up|not_interested|converted — las métricas usan la categoría, nunca el nombre),
 `catalog_items` (`type`: contact_method|interaction_type|interaction_outcome|lead_source|financing_company), `prospects`
-(`folio` consecutivo por tenant vía `tenants.last_prospect_folio`; una sola moto `product_id`; `temperature`
-cold|warm|hot con reglas en `features/prospects/services/temperature.ts`; `phone_normalized` para duplicados
+(`folio` consecutivo por tenant vía `tenants.last_prospect_folio`; moto principal `product_id` + todas sus motos con
+cantidad en `prospect_products` — varias solo de contado, reglas en `services/product-lines.ts`, ADR 011; `temperature`
+cold|warm|hot con reglas en `features/prospects/services/temperature.ts` (crédito aprobado ⇒ hot automático);
+`payment_instrument` card|cash (financiado ⇒ tarjeta); `phone_normalized` para duplicados
 tenant-wide; soft delete `deleted_at` + `deletion_reason` manual|inactivity), `interactions`, `follow_ups` (pending|completed|cancelled),
 `prospect_creation_exceptions` (vendedor con vencidos pide 1 alta; admin/supervisor autoriza), `notifications` (in-app, campana),
 `activity_logs` (retención: `interaction.*`/`follow_up.*` se purgan tras `tenants.settings.activityRetentionMonths`
-— 12 por defecto — vía cron diario; `prospect.*` y lo administrativo son permanentes; ver ADR 008).
+— 3 por defecto — vía cron diario; `prospect.*` y lo administrativo son permanentes; ver ADR 008).
 
 Roles (`memberships.role`): `admin` (Director/Admin), `general_manager` (etiqueta "Supervisor"), `branch_manager`, `seller`.
 Etiquetas en `ROLE_LABELS`. Nunca comparar `role === "admin"` fuera de `lib/permissions`.
@@ -246,8 +248,11 @@ sin actividad, gráficas de temperatura y eliminados por mes. Parte 2 (ADR 010):
 Temperaturas, `TemperatureLabelsProvider`); cierre de sesión por inactividad (`lib/auth/session-idle.ts`,
 `sessions.last_active_at` + `IdleGuard`); baja de usuario con transferencia de leads/pendientes; tablero de
 seguimientos; desempeño por vendedor, cambios de temperatura y cancelados en el dashboard; WhatsApp vía Meta Cloud
-API listo sin envío (`WHATSAPP_PROVIDER=meta` + `META_*`), cron diario a las 8:00 CDMX. Pendiente de negocio:
-plantilla/cuenta de WhatsApp Business, excepción de varias motos por lead, importación masiva.
+API listo sin envío (`WHATSAPP_PROVIDER=meta` + `META_*`), cron diario a las 8:00 CDMX. Varias motos por lead
+con cantidad, solo de contado (ADR 011). Parte 3 (ADR 012): correo obligatorio; la auto-eliminación por
+inactividad solo aplica a Fríos y de Tibios/Calientes se notifica a vendedor y gerente (`stale-lead-alerts.ts`);
+leads activos por vendedor/sucursal en el dashboard; crédito aprobado ⇒ Caliente automático; forma de pago
+tarjeta/efectivo; actividad de usuarios 3 meses por defecto. Pendiente de negocio: plantilla/cuenta de WhatsApp Business, importación masiva.
 
 ## Decisiones registradas (ver docs/adr/)
 

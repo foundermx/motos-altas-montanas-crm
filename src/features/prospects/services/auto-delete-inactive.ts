@@ -26,9 +26,11 @@ export type TenantAutoDeleteResult = {
 };
 
 /**
- * Daily job: soft-deletes (`deletionReason = inactivity`) every live, non-converted prospect
- * whose last activity is older than the tenant's `prospectAutoDeleteMonths`. Each deletion is
- * audited as `prospect.deleted` (system actor). Idempotent: deleted rows are never selected again.
+ * Daily job: soft-deletes (`deletionReason = inactivity`) every live, non-converted **cold**
+ * prospect whose last activity is older than the tenant's `prospectAutoDeleteMonths`. Warm and hot
+ * leads are never auto-deleted: `stale-lead-alerts.ts` notifies their seller and branch managers
+ * instead. Each deletion is audited as `prospect.deleted` (system actor). Idempotent: deleted rows
+ * are never selected again.
  */
 export async function autoDeleteInactiveProspects(
   now = new Date(),
@@ -87,6 +89,7 @@ async function deleteBatch(
         and(
           eq(prospects.tenantId, tenantId),
           isNull(prospects.deletedAt),
+          eq(prospects.temperature, "cold"),
           ne(pipelineStages.category, "converted"),
           sql`${prospectLastActivityAt} < ${cutoff.toISOString()}::timestamptz`,
         ),

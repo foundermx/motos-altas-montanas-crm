@@ -107,13 +107,17 @@ export default async function ProspectDetailPage(props: PageProps<"/prospects/[i
                   email: prospect.email ?? "",
                   contactMethodId: prospect.contactMethodId ?? "",
                   sourceId: prospect.sourceId ?? "",
-                  productId: prospect.productId ?? "",
-                  currentProduct: prospect.product
-                    ? { value: prospect.product.id, label: productLabel(prospect.product) }
-                    : null,
+                  products: prospect.products.map((p) => ({
+                    productId: p.id,
+                    quantity: String(p.quantity),
+                  })),
+                  currentProducts: prospect.products
+                    .filter((p) => !p.isActive)
+                    .map((p) => ({ value: p.id, label: productLabel(p) })),
                   temperature: prospect.temperature,
                   expectedPurchaseDate: prospect.expectedPurchaseDate ?? "",
                   paymentMethod: prospect.paymentMethod ?? "",
+                  paymentInstrument: prospect.paymentInstrument ?? "",
                   financingCompanyId: prospect.financingCompanyId ?? "",
                   creditStatus: prospect.creditStatus ?? "",
                   hasDownPayment: prospect.hasDownPayment,

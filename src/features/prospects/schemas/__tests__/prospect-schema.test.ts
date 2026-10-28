@@ -14,7 +14,13 @@ const UUID2 = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const UUID3 = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 
 /** Minimum valid "Frío" prospect: name, phone, lead source and product. */
-const BASE = { firstName: "Ana", phone: "55 1234 5678", sourceId: UUID, productId: UUID2 };
+const BASE = {
+  firstName: "Ana",
+  phone: "55 1234 5678",
+  email: "ana@example.com",
+  sourceId: UUID,
+  products: [{ productId: UUID2, quantity: 1 }],
+};
 
 function issuePaths(r: { success: boolean; error?: { issues: { path: PropertyKey[] }[] } }) {
   return (r.error?.issues ?? []).map((i) => i.path.join("."));
@@ -26,7 +32,7 @@ describe("createProspectSchema — required fields", () => {
     expect(r.success).toBe(true);
     if (r.success) {
       expect(r.data.temperature).toBe("cold");
-      expect(r.data.email).toBeUndefined();
+      expect(r.data.email).toBe("ana@example.com");
       expect(r.data.hasDownPayment).toBe(false);
       expect(r.data.confirmDuplicateName).toBe(false);
     }
@@ -35,7 +41,8 @@ describe("createProspectSchema — required fields", () => {
   it("requires phone, lead source and the product of interest", () => {
     const r = createProspectSchema.safeParse({ firstName: "Ana" });
     expect(r.success).toBe(false);
-    expect(issuePaths(r)).toEqual(expect.arrayContaining(["phone", "sourceId", "productId"]));
+    expect(issuePaths(r)).toContain("email");
+    expect(issuePaths(r)).toEqual(expect.arrayContaining(["phone", "sourceId", "products"]));
   });
 
   it("requires a full 10-digit phone", () => {
@@ -73,7 +80,10 @@ describe("createProspectSchema — required fields", () => {
 
   it("rejects invalid ids", () => {
     expect(createProspectSchema.safeParse({ ...BASE, branchId: "x" }).success).toBe(false);
-    expect(createProspectSchema.safeParse({ ...BASE, productId: "nope" }).success).toBe(false);
+    expect(
+      createProspectSchema.safeParse({ ...BASE, products: [{ productId: "nope", quantity: 1 }] })
+        .success,
+    ).toBe(false);
   });
 
   it("requires a first name", () => {
@@ -88,13 +98,14 @@ describe("createProspectSchema — temperature rules", () => {
     email: "ana@example.com",
     expectedPurchaseDate: "2026-11-27",
     paymentMethod: "cash",
+    paymentInstrument: "cash",
   };
 
-  it("warm needs email, purchase date and payment method", () => {
+  it("warm needs purchase date and payment method", () => {
     const r = createProspectSchema.safeParse({ ...BASE, temperature: "warm" });
     expect(r.success).toBe(false);
     expect(issuePaths(r)).toEqual(
-      expect.arrayContaining(["email", "expectedPurchaseDate", "paymentMethod"]),
+      expect.arrayContaining(["expectedPurchaseDate", "paymentMethod"]),
     );
     expect(createProspectSchema.safeParse(WARM).success).toBe(true);
   });
@@ -135,6 +146,49 @@ describe("createProspectSchema — temperature rules", () => {
   });
 });
 
+describe("createProspectSchema — payment instrument and approved credit", () => {
+  const FINANCED = {
+    ...BASE,
+    expectedPurchaseDate: "2026-11-27",
+    paymentMethod: "financed",
+    financingCompanyId: UUID3,
+  };
+
+  it("cash requires choosing card or cash; financed does not ask", () => {
+    const r = createProspectSchema.safeParse({ ...BASE, paymentMethod: "cash" });
+    expect(issuePaths(r)).toContain("paymentInstrument");
+    expect(
+      createProspectSchema.safeParse({ ...BASE, paymentMethod: "cash", paymentInstrument: "card" })
+        .success,
+    ).toBe(true);
+    expect(createProspectSchema.safeParse({ ...FINANCED, creditStatus: "pending" }).success).toBe(
+      true,
+    );
+  });
+
+  it("an approved credit stores the lead as hot whatever temperature was sent", () => {
+    const r = createProspectSchema.safeParse({
+      ...FINANCED,
+      creditStatus: "approved",
+      temperature: "cold",
+    });
+    expect(r.success).toBe(true);
+    if (r.success) expect(r.data.temperature).toBe("hot");
+    const pending = createProspectSchema.safeParse({ ...FINANCED, creditStatus: "pending" });
+    if (pending.success) expect(pending.data.temperature).toBe("cold");
+  });
+
+  it("the forced hot level still needs the warm data", () => {
+    const r = createProspectSchema.safeParse({
+      ...BASE,
+      paymentMethod: "financed",
+      financingCompanyId: UUID3,
+      creditStatus: "approved",
+    });
+    expect(issuePaths(r)).toContain("expectedPurchaseDate");
+  });
+});
+
 describe("updateProspectSchema", () => {
   it("requires id and the same fields as create", () => {
     expect(updateProspectSchema.safeParse(BASE).success).toBe(false);
@@ -165,19 +219,66 @@ describe("assign / transfer / delete schemas", () => {
   });
 });
 
+describe("createProspectSchema — several motos", () => {
+  const TWO = [
+    { productId: UUID2, quantity: 1 },
+    { productId: UUID3, quantity: 1 },
+  ];
+  it("allows several models or units only for cash", () => {
+    expect(
+      createProspectSchema.safeParse({
+        ...BASE,
+        products: TWO,
+        paymentMethod: "cash",
+        paymentInstrument: "card",
+      }).success,
+    ).toBe(true);
+    expect(
+      createProspectSchema.safeParse({
+        ...BASE,
+        products: [{ productId: UUID2, quantity: "4" }],
+        paymentMethod: "cash",
+        paymentInstrument: "cash",
+      }).success,
+    ).toBe(true);
+    const financed = createProspectSchema.safeParse({
+      ...BASE,
+      products: TWO,
+      paymentMethod: "financed",
+    });
+    expect(issuePaths(financed)).toContain("products");
+    const undecided = createProspectSchema.safeParse({
+      ...BASE,
+      products: [{ productId: UUID2, quantity: 2 }],
+    });
+    expect(issuePaths(undecided)).toContain("products");
+  });
+  it("rejects zero or fractional quantities", () => {
+    for (const quantity of [0, 1.5, -1]) {
+      expect(
+        createProspectSchema.safeParse({ ...BASE, products: [{ productId: UUID2, quantity }] })
+          .success,
+      ).toBe(false);
+    }
+  });
+});
+
 describe("prospectFormSchema (client)", () => {
-  const FORM = { ...BASE, temperature: "cold" };
+  const FORM = { ...BASE, products: [{ productId: UUID2, quantity: "1" }], temperature: "cold" };
   it("mirrors the required fields", () => {
     const r = prospectFormSchema.safeParse({ firstName: "Ana", temperature: "cold" });
     expect(r.success).toBe(false);
-    expect(issuePaths(r)).toEqual(expect.arrayContaining(["phone", "sourceId", "productId"]));
+    expect(issuePaths(r)).toEqual(expect.arrayContaining(["phone", "sourceId", "products"]));
   });
-  it("accepts an empty email but rejects a malformed one", () => {
-    expect(prospectFormSchema.safeParse({ ...FORM, email: "" }).success).toBe(true);
+  it("requires a well-formed email", () => {
+    expect(prospectFormSchema.safeParse(FORM).success).toBe(true);
+    expect(prospectFormSchema.safeParse({ ...FORM, email: "" }).success).toBe(false);
     expect(prospectFormSchema.safeParse({ ...FORM, email: "nope" }).success).toBe(false);
   });
   it("mirrors the temperature rules with string selects", () => {
     const r = prospectFormSchema.safeParse({ ...FORM, temperature: "warm", paymentMethod: "" });
-    expect(issuePaths(r)).toEqual(expect.arrayContaining(["email", "paymentMethod"]));
+    expect(issuePaths(r)).toEqual(
+      expect.arrayContaining(["expectedPurchaseDate", "paymentMethod"]),
+    );
   });
 });

@@ -7,7 +7,12 @@ import { buildWhatsAppLink } from "@/lib/integrations/whatsapp/link";
 import { productLabel } from "@/features/products/product-label";
 import { formatDate, formatDateTime, formatRelative } from "@/lib/utils/format";
 
-import { CREDIT_STATUS_LABELS, formatFolio, PAYMENT_METHOD_LABELS } from "../prospect-labels";
+import {
+  CREDIT_STATUS_LABELS,
+  formatFolio,
+  PAYMENT_INSTRUMENT_LABELS,
+  PAYMENT_METHOD_LABELS,
+} from "../prospect-labels";
 import type { ProspectDetail } from "../queries/get-prospect-detail";
 import { TemperatureBadge } from "./temperature-badge";
 
@@ -101,8 +106,21 @@ export function ProspectInfoCards({ prospect }: { prospect: ProspectDetail }) {
                 <span className="text-muted-foreground">Sin asignar</span>
               )}
             </Row>
-            <Row label="Moto de interés">
-              {prospect.product ? productLabel(prospect.product) : "—"}
+            <Row label={prospect.products.length > 1 ? "Motos de interés" : "Moto de interés"}>
+              {prospect.products.length === 0 ? (
+                "—"
+              ) : (
+                <ul className="flex flex-col gap-0.5">
+                  {prospect.products.map((p) => (
+                    <li key={p.id}>
+                      {productLabel(p)}
+                      {p.quantity > 1 ? (
+                        <span className="text-muted-foreground"> × {p.quantity}</span>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </Row>
             <Row label="Fecha de compra">
               {prospect.expectedPurchaseDate
@@ -111,6 +129,12 @@ export function ProspectInfoCards({ prospect }: { prospect: ProspectDetail }) {
             </Row>
             <Row label="Método de pago">
               {prospect.paymentMethod ? PAYMENT_METHOD_LABELS[prospect.paymentMethod] : "—"}
+              {prospect.paymentInstrument ? (
+                <span className="text-muted-foreground">
+                  {" "}
+                  · {PAYMENT_INSTRUMENT_LABELS[prospect.paymentInstrument]}
+                </span>
+              ) : null}
             </Row>
             {prospect.paymentMethod === "financed" ? (
               <>
