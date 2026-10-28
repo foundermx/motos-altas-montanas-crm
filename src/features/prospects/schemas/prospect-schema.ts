@@ -17,6 +17,7 @@ import {
   uuidSchema,
 } from "@/lib/validation/common";
 
+import { MAX_PRODUCT_QUANTITY, productLinesIssues } from "../services/product-lines";
 import { temperatureIssues, type TemperatureProfile } from "../services/temperature";
 
 /** Optional UUID that also accepts `""` from selects (normalized to `null`). */
@@ -74,6 +75,19 @@ const optionalEnum = <T extends readonly [string, ...string[]]>(values: T) =>
     .nullable()
     .optional();
 
+const quantitySchema = z.coerce
+  .number({ error: "Cantidad inválida" })
+  .int("Cantidad inválida")
+  .min(1, "Mínimo 1")
+  .max(MAX_PRODUCT_QUANTITY, `Máximo ${MAX_PRODUCT_QUANTITY}`);
+
+/** Motos of the lead; the first one is the principal (`prospects.product_id`). */
+const productLinesSchema = z
+  .array(z.object({ productId: requiredUuid("Moto de interés"), quantity: quantitySchema }), {
+    error: "Moto de interés es requerida",
+  })
+  .min(1, "Moto de interés es requerida");
+
 /** Contact + commercial fields editable by users (shared by create/update). */
 export const prospectFieldsSchema = z.object({
   firstName: requiredTrimmed(80, "Nombre"),
@@ -82,8 +96,8 @@ export const prospectFieldsSchema = z.object({
   email: optionalEmailSchema,
   contactMethodId: optionalUuid,
   sourceId: requiredUuid("Origen del lead"),
-  /** The one product (moto) of interest. */
-  productId: requiredUuid("Moto de interés"),
+  /** One moto by default; several models / units only for cash (`product-lines.ts`). */
+  products: productLinesSchema,
   temperature: z.enum(leadTemperatureEnum.enumValues).default("cold"),
   expectedPurchaseDate: optionalDateString,
   paymentMethod: optionalEnum(paymentMethodEnum.enumValues),
@@ -95,13 +109,23 @@ export const prospectFieldsSchema = z.object({
   confirmDuplicateName: z.boolean().default(false),
 });
 
-/** Adds one issue per missing field the chosen temperature requires. */
-function refineTemperature(
-  v: TemperatureProfile & { temperature: LeadTemperature },
-  ctx: z.RefinementCtx,
-): void {
-  for (const issue of temperatureIssues(v.temperature, v)) {
-    ctx.addIssue({ code: "custom", message: issue.message, path: [issue.field] });
+type CommercialRefineInput = Omit<TemperatureProfile, "productId"> & {
+  temperature: LeadTemperature;
+  products: { productId: string; quantity: number }[];
+};
+
+/**
+ * Adds one issue per missing field the chosen temperature requires, plus the moto-lines rule.
+ * The temperature's "moto" requirement is reported on `products`.
+ */
+function refineCommercial(v: CommercialRefineInput, ctx: z.RefinementCtx): void {
+  const profile = { ...v, productId: v.products[0]?.productId ?? null };
+  for (const issue of temperatureIssues(v.temperature, profile)) {
+    const path = issue.field === "productId" ? "products" : issue.field;
+    ctx.addIssue({ code: "custom", message: issue.message, path: [path] });
+  }
+  for (const issue of productLinesIssues(v.products, v.paymentMethod)) {
+    ctx.addIssue({ code: "custom", message: issue.message, path: ["products"] });
   }
 }
 
@@ -114,12 +138,12 @@ export const createProspectSchema = prospectFieldsSchema
     /** Defaults to the tenant's default stage. */
     stageId: optionalUuid,
   })
-  .superRefine(refineTemperature);
+  .superRefine(refineCommercial);
 export type CreateProspectInput = z.infer<typeof createProspectSchema>;
 
 export const updateProspectSchema = prospectFieldsSchema
   .extend({ id: uuidSchema })
-  .superRefine(refineTemperature);
+  .superRefine(refineCommercial);
 export type UpdateProspectInput = z.infer<typeof updateProspectSchema>;
 
 /** Immediate duplicate check while the form is being filled (phone blur / name change). */
@@ -167,7 +191,14 @@ export const prospectFormSchema = z
     branchId: z.string().optional().default(""),
     assignedUserId: z.string().optional().default(""),
     stageId: z.string().optional().default(""),
-    productId: z.string().min(1, "Moto de interés es requerida"),
+    products: z
+      .array(
+        z.object({
+          productId: z.string().min(1, "Selecciona la moto"),
+          quantity: z.string().trim().regex(/^\d+$/, "Cantidad inválida"),
+        }),
+      )
+      .min(1, "Moto de interés es requerida"),
     temperature: z.enum(leadTemperatureEnum.enumValues),
     expectedPurchaseDate: z.string().optional().default(""),
     paymentMethod: z.string().optional().default(""),
@@ -177,9 +208,10 @@ export const prospectFormSchema = z
     notes: z.string().trim().max(2000, "Máximo 2000 caracteres").optional().default(""),
   })
   .superRefine((v, ctx) =>
-    refineTemperature(
+    refineCommercial(
       {
         ...v,
+        products: v.products.map((l) => ({ productId: l.productId, quantity: Number(l.quantity) })),
         paymentMethod: (v.paymentMethod || null) as PaymentMethod | null,
         creditStatus: (v.creditStatus || null) as CreditStatus | null,
       },

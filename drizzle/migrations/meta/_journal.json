@@ -29,6 +29,13 @@
       "when": 1792731411446,
       "tag": "0003_client_requirements_part2",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1793148372256,
+      "tag": "0004_multi_product_cash",
+      "breakpoints": true
     }
   ]
 }

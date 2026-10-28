@@ -10,7 +10,7 @@ import {
   getDefaultStage,
   getStageOrThrow,
 } from "@/features/catalogs/queries/get-catalog-options";
-import { assertProductOfTenant } from "@/features/products/queries/get-product-options";
+import { assertProductsOfTenant } from "@/features/products/queries/get-product-options";
 import {
   consumeException,
   getCreationGate,
@@ -29,6 +29,7 @@ import { allocateProspectFolio } from "../services/allocate-folio";
 import { assertNoDuplicateProspect } from "../services/assert-no-duplicates";
 import { CANCELLED_CATEGORY } from "../services/cancel-rules";
 import { commercialColumns } from "../services/prospect-fields";
+import { replaceProductLines } from "../services/save-product-lines";
 
 export async function createProspect(input: unknown) {
   return runAction(
@@ -91,7 +92,10 @@ export async function createProspect(input: unknown) {
         if (input.contactMethodId)
           await assertCatalogItem(ctx, "contact_method", input.contactMethodId);
         await assertCatalogItem(ctx, "lead_source", input.sourceId);
-        await assertProductOfTenant(ctx, input.productId);
+        await assertProductsOfTenant(
+          ctx,
+          input.products.map((l) => l.productId),
+        );
         const commercial = commercialColumns(input);
         if (commercial.financingCompanyId) {
           await assertCatalogItem(ctx, "financing_company", commercial.financingCompanyId);
@@ -134,6 +138,7 @@ export async function createProspect(input: unknown) {
             })
             .returning({ id: prospects.id });
           if (!row) throw new Error("insert returned no row");
+          await replaceProductLines(tx, ctx.tenantId, row.id, input.products);
 
           if (gate.kind === "exception") {
             const consumed = await consumeException(tx, ctx, gate.exceptionId, row.id);
@@ -155,7 +160,8 @@ export async function createProspect(input: unknown) {
               assignedUserId,
               assignedUserName: assignee?.name ?? null,
               folio,
-              productId: input.productId,
+              productId: commercial.productId,
+              products: input.products,
               temperature: commercial.temperature,
               ...(gate.kind === "exception"
                 ? { exceptionId: gate.exceptionId, overdueCount: gate.overdue }

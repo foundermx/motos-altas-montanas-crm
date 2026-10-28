@@ -7,7 +7,6 @@ import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 
 import { FormError } from "@/components/shared/form-error";
-import { OptionCombobox } from "@/components/shared/option-combobox";
 import { OptionSelect, type SelectOption } from "@/components/shared/option-select";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { SubmitButton } from "@/components/shared/submit-button";
@@ -34,7 +33,9 @@ import { createProspect } from "../actions/create-prospect";
 import { updateProspect } from "../actions/update-prospect";
 import { CREDIT_STATUS_LABELS, PAYMENT_METHOD_LABELS, TEMPERATURES } from "../prospect-labels";
 import { prospectFormSchema, type ProspectFormValues } from "../schemas/prospect-schema";
+import { allowsMultipleProducts } from "../services/product-lines";
 import { suggestTemperature } from "../services/temperature";
+import { ProductLinesField } from "./product-lines-field";
 import { useTemperatureLabels } from "./temperature-labels-provider";
 
 const PAYMENT_OPTIONS: SelectOption[] = (Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[]).map(
@@ -72,8 +73,8 @@ export type ProspectFormOptions = {
 
 export type ProspectFormInitial = Partial<ProspectFormValues> & {
   id?: string;
-  /** Current product when it is no longer active (so the select can still show it). */
-  currentProduct?: SelectOption | null;
+  /** Current motos that are no longer active (so the selects can still show them). */
+  currentProducts?: SelectOption[];
 };
 
 type Props = {
@@ -120,7 +121,7 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
       branchId: initialBranch,
       assignedUserId: initial?.assignedUserId ?? (options.assigneeLocked ? currentUserId : ""),
       stageId: initial?.stageId ?? options.defaultStageId,
-      productId: initial?.productId ?? "",
+      products: initial?.products?.length ? initial.products : [{ productId: "", quantity: "1" }],
       temperature: initial?.temperature ?? "cold",
       expectedPurchaseDate: initial?.expectedPurchaseDate ?? "",
       paymentMethod: initial?.paymentMethod ?? "",
@@ -138,18 +139,17 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
   const watched = form.watch();
   const suggested = suggestTemperature({
     email: watched.email,
-    productId: watched.productId,
+    productId: watched.products[0]?.productId,
     expectedPurchaseDate: watched.expectedPurchaseDate,
     paymentMethod: (watched.paymentMethod || null) as PaymentMethod | null,
     financingCompanyId: watched.financingCompanyId,
     creditStatus: (watched.creditStatus || null) as CreditStatus | null,
     hasDownPayment: watched.hasDownPayment,
   });
-  const productOptions =
-    initial?.currentProduct &&
-    !options.products.some((p) => p.value === initial.currentProduct?.value)
-      ? [initial.currentProduct, ...options.products]
-      : options.products;
+  const inactiveCurrent = (initial?.currentProducts ?? []).filter(
+    (c) => !options.products.some((p) => p.value === c.value),
+  );
+  const productOptions = [...inactiveCurrent, ...options.products];
 
   function checkDuplicates() {
     const { phone, firstName, lastName } = form.getValues();
@@ -431,30 +431,12 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
         <FieldLegend>Interés y perfil</FieldLegend>
         <FieldGroup>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Controller
+            <ProductLinesField
               control={form.control}
-              name="productId"
-              render={({ field, fieldState }) => (
-                <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="p-product">Moto de interés</FieldLabel>
-                  {productOptions.length === 0 ? (
-                    <p className="text-muted-foreground text-sm">
-                      No hay motos activas en el catálogo.
-                    </p>
-                  ) : (
-                    <OptionCombobox
-                      id="p-product"
-                      value={field.value ?? ""}
-                      onChange={field.onChange}
-                      options={productOptions}
-                      placeholder="Selecciona la moto"
-                      searchPlaceholder="Buscar marca o modelo…"
-                      invalid={fieldState.invalid}
-                    />
-                  )}
-                  <FieldDescription>Una sola moto por prospecto.</FieldDescription>
-                  {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
-                </Field>
+              errors={form.formState.errors}
+              options={productOptions}
+              allowMultiple={allowsMultipleProducts(
+                (paymentMethod || null) as PaymentMethod | null,
               )}
             />
             <Controller

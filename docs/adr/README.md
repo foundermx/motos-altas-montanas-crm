@@ -14,3 +14,4 @@ Decisiones importantes del proyecto. Formato corto: contexto → decisión → c
 | [008](008-activity-log-retention.md)     | Bitácora: retención por clase de acción, periodo por tenant, purga con Vercel Cron                             |
 | [009](009-client-requirements-part-1.md) | Requerimientos parte 1: folio, duplicados, temperatura, bloqueo por pendientes, retención                      |
 | [010](010-client-requirements-part-2.md) | Requerimientos parte 2: cancelación con motivo, sesión por inactividad, bajas con transferencia, WhatsApp Meta |
+| [011](011-multi-product-cash-leads.md)   | Varias motos por lead (con cantidad) solo de contado; `prospect_products` + moto principal                     |

@@ -14,7 +14,12 @@ const UUID2 = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const UUID3 = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 
 /** Minimum valid "Frío" prospect: name, phone, lead source and product. */
-const BASE = { firstName: "Ana", phone: "55 1234 5678", sourceId: UUID, productId: UUID2 };
+const BASE = {
+  firstName: "Ana",
+  phone: "55 1234 5678",
+  sourceId: UUID,
+  products: [{ productId: UUID2, quantity: 1 }],
+};
 
 function issuePaths(r: { success: boolean; error?: { issues: { path: PropertyKey[] }[] } }) {
   return (r.error?.issues ?? []).map((i) => i.path.join("."));
@@ -35,7 +40,7 @@ describe("createProspectSchema — required fields", () => {
   it("requires phone, lead source and the product of interest", () => {
     const r = createProspectSchema.safeParse({ firstName: "Ana" });
     expect(r.success).toBe(false);
-    expect(issuePaths(r)).toEqual(expect.arrayContaining(["phone", "sourceId", "productId"]));
+    expect(issuePaths(r)).toEqual(expect.arrayContaining(["phone", "sourceId", "products"]));
   });
 
   it("requires a full 10-digit phone", () => {
@@ -73,7 +78,10 @@ describe("createProspectSchema — required fields", () => {
 
   it("rejects invalid ids", () => {
     expect(createProspectSchema.safeParse({ ...BASE, branchId: "x" }).success).toBe(false);
-    expect(createProspectSchema.safeParse({ ...BASE, productId: "nope" }).success).toBe(false);
+    expect(
+      createProspectSchema.safeParse({ ...BASE, products: [{ productId: "nope", quantity: 1 }] })
+        .success,
+    ).toBe(false);
   });
 
   it("requires a first name", () => {
@@ -165,12 +173,50 @@ describe("assign / transfer / delete schemas", () => {
   });
 });
 
+describe("createProspectSchema — several motos", () => {
+  const TWO = [
+    { productId: UUID2, quantity: 1 },
+    { productId: UUID3, quantity: 1 },
+  ];
+  it("allows several models or units only for cash", () => {
+    expect(
+      createProspectSchema.safeParse({ ...BASE, products: TWO, paymentMethod: "cash" }).success,
+    ).toBe(true);
+    expect(
+      createProspectSchema.safeParse({
+        ...BASE,
+        products: [{ productId: UUID2, quantity: "4" }],
+        paymentMethod: "cash",
+      }).success,
+    ).toBe(true);
+    const financed = createProspectSchema.safeParse({
+      ...BASE,
+      products: TWO,
+      paymentMethod: "financed",
+    });
+    expect(issuePaths(financed)).toContain("products");
+    const undecided = createProspectSchema.safeParse({
+      ...BASE,
+      products: [{ productId: UUID2, quantity: 2 }],
+    });
+    expect(issuePaths(undecided)).toContain("products");
+  });
+  it("rejects zero or fractional quantities", () => {
+    for (const quantity of [0, 1.5, -1]) {
+      expect(
+        createProspectSchema.safeParse({ ...BASE, products: [{ productId: UUID2, quantity }] })
+          .success,
+      ).toBe(false);
+    }
+  });
+});
+
 describe("prospectFormSchema (client)", () => {
-  const FORM = { ...BASE, temperature: "cold" };
+  const FORM = { ...BASE, products: [{ productId: UUID2, quantity: "1" }], temperature: "cold" };
   it("mirrors the required fields", () => {
     const r = prospectFormSchema.safeParse({ firstName: "Ana", temperature: "cold" });
     expect(r.success).toBe(false);
-    expect(issuePaths(r)).toEqual(expect.arrayContaining(["phone", "sourceId", "productId"]));
+    expect(issuePaths(r)).toEqual(expect.arrayContaining(["phone", "sourceId", "products"]));
   });
   it("accepts an empty email but rejects a malformed one", () => {
     expect(prospectFormSchema.safeParse({ ...FORM, email: "" }).success).toBe(true);

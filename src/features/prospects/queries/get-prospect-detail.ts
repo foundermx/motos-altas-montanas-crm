@@ -67,7 +67,17 @@ export type ProspectDetail = {
   contactMethod: { id: string; label: string; color: string | null } | null;
   source: { id: string; label: string; color: string | null } | null;
   financingCompany: { id: string; label: string } | null;
-  product: { id: string; name: string; brand: string | null; model: string | null } | null;
+  /** Motos of interest, principal first (several only for cash purchases). */
+  products: ProspectProductLine[];
+};
+
+export type ProspectProductLine = {
+  id: string;
+  name: string;
+  brand: string | null;
+  model: string | null;
+  isActive: boolean;
+  quantity: number;
 };
 
 /**
@@ -123,7 +133,14 @@ export async function getProspectDetail(
       contactMethod: { columns: { id: true, label: true, color: true } },
       source: { columns: { id: true, label: true, color: true } },
       financingCompany: { columns: { id: true, label: true } },
-      product: { columns: { id: true, name: true, brand: true, model: true } },
+      product: { columns: { id: true, name: true, brand: true, model: true, isActive: true } },
+      productLines: {
+        columns: { quantity: true, position: true },
+        orderBy: (l, { asc }) => [asc(l.position)],
+        with: {
+          product: { columns: { id: true, name: true, brand: true, model: true, isActive: true } },
+        },
+      },
     },
   });
   if (!row) throw AppError.notFound("Prospecto");
@@ -174,6 +191,12 @@ export async function getProspectDetail(
     contactMethod: row.contactMethod,
     source: row.source,
     financingCompany: row.financingCompany,
-    product: row.product,
+    // Legacy rows without lines fall back to the principal moto (one unit).
+    products:
+      row.productLines.length > 0
+        ? row.productLines.map((l) => ({ ...l.product, quantity: l.quantity }))
+        : row.product
+          ? [{ ...row.product, quantity: 1 }]
+          : [],
   };
 }

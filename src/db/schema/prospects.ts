@@ -5,6 +5,7 @@ import {
   index,
   integer,
   pgEnum,
+  primaryKey,
   pgTable,
   text,
   timestamp,
@@ -64,7 +65,10 @@ export const prospects = pgTable(
 
     // Commercial information
     sourceId: uuid(),
-    /** The one product of interest (required by the app; nullable only for legacy rows). */
+    /**
+     * Principal product of interest (first line of `prospect_products`; required by the app,
+     * nullable only for legacy rows). Lists, pipeline, filters and CSV read it directly.
+     */
     productId: uuid(),
     temperature: leadTemperatureEnum().notNull().default("cold"),
     expectedPurchaseDate: date({ mode: "string" }),
@@ -139,9 +143,43 @@ export const prospects = pgTable(
   ],
 );
 
+/**
+ * Every moto of a prospect with its quantity. Exactly one line with quantity 1 unless the purchase
+ * is cash (fleet / several models): financed multi-unit leads are treated as fraud
+ * (`features/prospects/services/product-lines.ts`). Position 0 mirrors `prospects.product_id`.
+ */
+export const prospectProducts = pgTable(
+  "prospect_products",
+  {
+    tenantId: uuid()
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    prospectId: uuid().notNull(),
+    productId: uuid().notNull(),
+    quantity: integer().notNull().default(1),
+    position: integer().notNull().default(0),
+    createdAt: timestamp({ withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.prospectId, t.productId] }),
+    foreignKey({
+      columns: [t.tenantId, t.prospectId],
+      foreignColumns: [prospects.tenantId, prospects.id],
+      name: "prospect_products_tenant_prospect_fk",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [t.tenantId, t.productId],
+      foreignColumns: [products.tenantId, products.id],
+      name: "prospect_products_tenant_product_fk",
+    }).onDelete("restrict"),
+    index("prospect_products_tenant_product_idx").on(t.tenantId, t.productId),
+  ],
+);
+
 export type Prospect = typeof prospects.$inferSelect;
 export type NewProspect = typeof prospects.$inferInsert;
 export type LeadTemperature = (typeof leadTemperatureEnum.enumValues)[number];
 export type PaymentMethod = (typeof paymentMethodEnum.enumValues)[number];
 export type CreditStatus = (typeof creditStatusEnum.enumValues)[number];
+export type ProspectProduct = typeof prospectProducts.$inferSelect;
 export type ProspectDeletionReason = (typeof prospectDeletionReasonEnum.enumValues)[number];

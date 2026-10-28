@@ -11,7 +11,7 @@ type ProspectFields = z.output<typeof prospectFieldsSchema>;
 export function commercialColumns(input: ProspectFields) {
   const financed = input.paymentMethod === "financed";
   return {
-    productId: input.productId,
+    productId: input.products[0]!.productId,
     temperature: input.temperature,
     expectedPurchaseDate: input.expectedPurchaseDate ?? null,
     paymentMethod: input.paymentMethod ?? null,

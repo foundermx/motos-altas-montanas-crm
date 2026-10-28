@@ -1,11 +1,13 @@
 import "server-only";
 
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 
 import { db } from "@/db/client";
 import { products } from "@/db/schema/products";
 import { AppError } from "@/lib/errors/app-error";
 import type { TenantContext } from "@/lib/tenant/types";
+
+import { productLabel } from "../product-label";
 
 export type ProductOption = {
   id: string;
@@ -31,22 +33,34 @@ export async function getProductOptions(ctx: TenantContext): Promise<ProductOpti
 }
 
 /**
- * Ensures `id` is a product of the tenant. Inactive products are accepted only when the record
- * already pointed at them (`allowInactive`), so editing an old prospect does not force a change.
+ * Ensures every id is a product of the tenant (the motos of a lead). Inactive products are
+ * accepted only when the lead already carried them (`allowInactiveIds`). Returns the labels of
+ * every product looked up (requested and allowed), for audit messages.
  */
-export async function assertProductOfTenant(
+export async function assertProductsOfTenant(
   ctx: TenantContext,
-  id: string,
-  opts: { allowInactive?: boolean } = {},
-): Promise<void> {
-  const [row] = await db
-    .select({ isActive: products.isActive })
+  ids: readonly string[],
+  opts: { allowInactiveIds?: readonly string[] } = {},
+): Promise<Map<string, string>> {
+  const allowed = new Set(opts.allowInactiveIds ?? []);
+  const rows = await db
+    .select({
+      id: products.id,
+      isActive: products.isActive,
+      name: products.name,
+      brand: products.brand,
+      model: products.model,
+    })
     .from(products)
-    .where(and(eq(products.tenantId, ctx.tenantId), eq(products.id, id)))
-    .limit(1);
-  if (!row || (!row.isActive && !opts.allowInactive)) {
+    .where(and(eq(products.tenantId, ctx.tenantId), inArray(products.id, [...ids, ...allowed])));
+  const ok = ids.every((id) => {
+    const row = rows.find((r) => r.id === id);
+    return row && (row.isActive || allowed.has(id));
+  });
+  if (!ok) {
     throw AppError.validation("Moto inválida", {
-      productId: ["La moto no existe o está inactiva en el catálogo"],
+      products: ["Alguna moto no existe o está inactiva en el catálogo"],
     });
   }
+  return new Map(rows.map((r) => [r.id, productLabel(r)]));
 }

@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/db/client";
 import { prospects } from "@/db/schema/prospects";
 import { assertCatalogItem } from "@/features/catalogs/queries/get-catalog-options";
-import { assertProductOfTenant } from "@/features/products/queries/get-product-options";
+import { assertProductsOfTenant } from "@/features/products/queries/get-product-options";
 import { diffChanges, recordActivity } from "@/lib/audit";
 import { runAction } from "@/lib/actions/run-action";
 import { fullName } from "@/lib/utils/format";
@@ -16,6 +16,11 @@ import { getProspectOrThrow } from "../queries/get-prospect-or-throw";
 import { updateProspectSchema } from "../schemas/prospect-schema";
 import { assertNoDuplicateProspect } from "../services/assert-no-duplicates";
 import { commercialColumns } from "../services/prospect-fields";
+import {
+  getProductLines,
+  productLinesSignature,
+  replaceProductLines,
+} from "../services/save-product-lines";
 
 const AUDITED_FIELDS = [
   "firstName",
@@ -24,7 +29,7 @@ const AUDITED_FIELDS = [
   "email",
   "contactMethodId",
   "sourceId",
-  "productId",
+  "products",
   "temperature",
   "expectedPurchaseDate",
   "paymentMethod",
@@ -35,8 +40,8 @@ const AUDITED_FIELDS = [
 ] as const;
 
 /**
- * Edits contact/commercial fields, including the product of interest (same prospect, same
- * history: only the moto changes) and the temperature, which the seller keeps up to date.
+ * Edits contact/commercial fields, including the motos of interest (same prospect, same
+ * history: only the motos change) and the temperature, which the seller keeps up to date.
  * Branch, assignee and stage have their own audited actions.
  */
 export async function updateProspect(input: unknown) {
@@ -52,9 +57,18 @@ export async function updateProspect(input: unknown) {
         if (input.contactMethodId)
           await assertCatalogItem(ctx, "contact_method", input.contactMethodId);
         await assertCatalogItem(ctx, "lead_source", input.sourceId);
-        await assertProductOfTenant(ctx, input.productId, {
-          allowInactive: input.productId === before.productId,
-        });
+        const beforeLines = await getProductLines(ctx.tenantId, id);
+        const productLabels = await assertProductsOfTenant(
+          ctx,
+          input.products.map((l) => l.productId),
+          // Lines already on the lead (or the legacy principal) may point at a now-inactive moto.
+          {
+            allowInactiveIds: [
+              ...beforeLines.map((l) => l.productId),
+              ...(before.productId ? [before.productId] : []),
+            ],
+          },
+        );
         const commercial = commercialColumns(input);
         if (commercial.financingCompanyId) {
           await assertCatalogItem(ctx, "financing_company", commercial.financingCompanyId);
@@ -95,6 +109,7 @@ export async function updateProspect(input: unknown) {
             .update(prospects)
             .set(fields)
             .where(and(eq(prospects.id, id), eq(prospects.tenantId, ctx.tenantId)));
+          await replaceProductLines(tx, ctx.tenantId, id, input.products);
 
           await recordActivity(tx, {
             tenantId: ctx.tenantId,
@@ -104,7 +119,14 @@ export async function updateProspect(input: unknown) {
             entityId: id,
             entityLabel: label,
             branchId: before.branchId,
-            changes: diffChanges(before as Record<string, unknown>, fields, AUDITED_FIELDS),
+            changes: diffChanges(
+              { ...before, products: productLinesSignature(beforeLines, productLabels) } as Record<
+                string,
+                unknown
+              >,
+              { ...fields, products: productLinesSignature(input.products, productLabels) },
+              AUDITED_FIELDS,
+            ),
           });
         });
 
