@@ -52,10 +52,11 @@ export async function listProducts(
   }
   const where = and(...conditions);
 
+  // A lead counts once for every moto it carries (cash leads may carry several).
   const interested = db
     .select({
       productId: prospectProducts.productId,
-      count: sql<number>`count(*)::int`.as("interested_count"),
+      count: sql<number>`count(distinct ${prospects.id})::int`.as("interested_count"),
     })
     .from(prospectProducts)
     .innerJoin(
@@ -66,15 +67,12 @@ export async function listProducts(
       ),
     )
     .where(
-      and(
-        eq(prospectProducts.tenantId, ctx.tenantId),
-        scopeCondition(ctx, {
-          tenantId: prospects.tenantId,
-          branchId: prospects.branchId,
-          assignedUserId: prospects.assignedUserId,
-          deletedAt: prospects.deletedAt,
-        }),
-      ),
+      scopeCondition(ctx, {
+        tenantId: prospects.tenantId,
+        branchId: prospects.branchId,
+        assignedUserId: prospects.assignedUserId,
+        deletedAt: prospects.deletedAt,
+      }),
     )
     .groupBy(prospectProducts.productId)
     .as("ic");

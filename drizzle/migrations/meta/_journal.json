@@ -8,6 +8,41 @@
       "when": 1789465036068,
       "tag": "0000_initial_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1792721698944,
+      "tag": "0001_client_requirements_part1",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1792721731459,
+      "tag": "0002_drop_prospect_products",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1792731411446,
+      "tag": "0003_client_requirements_part2",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1793148372256,
+      "tag": "0004_multi_product_cash",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1793205787858,
+      "tag": "0005_payment_instrument",
+      "breakpoints": true
     }
   ]
 }

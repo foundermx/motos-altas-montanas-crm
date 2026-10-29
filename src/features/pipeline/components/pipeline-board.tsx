@@ -27,6 +27,8 @@ import { toast } from "sonner";
 
 import { reorderStages } from "@/features/catalogs/actions/stage-actions";
 import { changeProspectStage } from "@/features/prospects/actions/change-prospect-stage";
+import { CancelProspectDialog } from "@/features/prospects/components/cancel-prospect-dialog";
+import { CANCELLED_CATEGORY } from "@/features/prospects/services/cancel-rules";
 
 import { moveCard, moveColumn, type PipelineColumn as ColumnModel } from "../lib/board-state";
 import { PipelineCardBody, type StageTarget } from "./pipeline-card";
@@ -69,11 +71,22 @@ type Props = {
   canReorder: boolean;
   /** Ids of the tenant's inactive stages: the reorder action expects the full list. */
   inactiveStageIds: string[];
+  /** Only the responsible seller may cancel a lead (move it to a cancelled stage). */
+  currentUserId: string;
 };
 
-export function PipelineBoard({ stages, canMove, canReorder, inactiveStageIds }: Props) {
+type PendingCancel = { prospectId: string; toStageId: string; name: string; stageName: string };
+
+export function PipelineBoard({
+  stages,
+  canMove,
+  canReorder,
+  inactiveStageIds,
+  currentUserId,
+}: Props) {
   const router = useRouter();
-  const [, startTransition] = useTransition();
+  const [pending, startTransition] = useTransition();
+  const [cancelling, setCancelling] = useState<PendingCancel | null>(null);
   // Server props are the source of truth; local state only holds optimistic moves until refresh.
   const [synced, setSynced] = useState(stages);
   const [columns, setColumns] = useState(stages);
@@ -95,8 +108,28 @@ export function PipelineBoard({ stages, canMove, canReorder, inactiveStageIds }:
     : null;
   const activeCard = activeColumn?.prospects.find((p) => p.id === activeId) ?? null;
 
-  function move(prospectId: string, toStageId: string) {
+  function move(prospectId: string, toStageId: string, lostReason?: string) {
     if (!canMove) return;
+    const target = columns.find((c) => c.id === toStageId);
+    const card = columns.flatMap((c) => c.prospects).find((p) => p.id === prospectId);
+    const fromColumn = columns.find((c) => c.prospects.some((p) => p.id === prospectId));
+    if (
+      target?.category === CANCELLED_CATEGORY &&
+      fromColumn?.category !== CANCELLED_CATEGORY &&
+      lostReason === undefined
+    ) {
+      if (card?.assignedUserId !== currentUserId) {
+        toast.error("Solo el vendedor responsable puede cancelar el prospecto");
+        return;
+      }
+      setCancelling({
+        prospectId,
+        toStageId,
+        name: card?.fullName ?? "",
+        stageName: target.name,
+      });
+      return;
+    }
     const result = moveCard(columns, prospectId, toStageId, {
       daysInStage: 0,
       stageChangedAt: new Date(),
@@ -106,7 +139,8 @@ export function PipelineBoard({ stages, canMove, canReorder, inactiveStageIds }:
     setColumns(result.columns);
 
     startTransition(async () => {
-      const res = await changeProspectStage({ prospectId, stageId: toStageId });
+      const res = await changeProspectStage({ prospectId, stageId: toStageId, lostReason });
+      setCancelling(null);
       if (res.status === "error") {
         // Revert only this card; other optimistic moves in flight stay untouched.
         setColumns(
@@ -217,6 +251,18 @@ export function PipelineBoard({ stages, canMove, canReorder, inactiveStageIds }:
           </div>
         ) : null}
       </DragOverlay>
+      <CancelProspectDialog
+        open={cancelling !== null}
+        onOpenChange={(open) => {
+          if (!open) setCancelling(null);
+        }}
+        prospectName={cancelling?.name ?? ""}
+        stageName={cancelling?.stageName ?? ""}
+        pending={pending}
+        onConfirm={(reason) => {
+          if (cancelling) move(cancelling.prospectId, cancelling.toStageId, reason);
+        }}
+      />
     </DndContext>
   );
 }

@@ -34,6 +34,11 @@ export const sessions = pgTable(
     userId: text()
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
+    /**
+     * CRM-owned (Better Auth ignores it): last request of this session, for the tenant's
+     * inactivity timeout (`lib/auth/session-idle.ts`).
+     */
+    lastActiveAt: timestamp({ withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (t) => [index("sessions_user_id_idx").on(t.userId)],
 );

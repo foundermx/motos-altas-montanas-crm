@@ -7,6 +7,8 @@ import { products } from "@/db/schema/products";
 import { AppError } from "@/lib/errors/app-error";
 import type { TenantContext } from "@/lib/tenant/types";
 
+import { productLabel } from "../product-label";
+
 export type ProductOption = {
   id: string;
   name: string;
@@ -30,19 +32,35 @@ export async function getProductOptions(ctx: TenantContext): Promise<ProductOpti
     .orderBy(asc(products.name));
 }
 
-/** Ensures every id is a product of the tenant (inactive allowed so existing links survive). */
-export async function assertProductsBelongToTenant(
+/**
+ * Ensures every id is a product of the tenant (the motos of a lead). Inactive products are
+ * accepted only when the lead already carried them (`allowInactiveIds`). Returns the labels of
+ * every product looked up (requested and allowed), for audit messages.
+ */
+export async function assertProductsOfTenant(
   ctx: TenantContext,
-  ids: string[],
-): Promise<void> {
-  if (ids.length === 0) return;
+  ids: readonly string[],
+  opts: { allowInactiveIds?: readonly string[] } = {},
+): Promise<Map<string, string>> {
+  const allowed = new Set(opts.allowInactiveIds ?? []);
   const rows = await db
-    .select({ id: products.id })
+    .select({
+      id: products.id,
+      isActive: products.isActive,
+      name: products.name,
+      brand: products.brand,
+      model: products.model,
+    })
     .from(products)
-    .where(and(eq(products.tenantId, ctx.tenantId), inArray(products.id, ids)));
-  if (rows.length !== new Set(ids).size) {
-    throw AppError.validation("Producto inválido", {
-      productIds: ["Uno o más productos no existen"],
+    .where(and(eq(products.tenantId, ctx.tenantId), inArray(products.id, [...ids, ...allowed])));
+  const ok = ids.every((id) => {
+    const row = rows.find((r) => r.id === id);
+    return row && (row.isActive || allowed.has(id));
+  });
+  if (!ok) {
+    throw AppError.validation("Moto inválida", {
+      products: ["Alguna moto no existe o está inactiva en el catálogo"],
     });
   }
+  return new Map(rows.map((r) => [r.id, productLabel(r)]));
 }

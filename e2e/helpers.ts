@@ -23,3 +23,23 @@ export async function login(page: Page, email: string) {
 export function uniqueSuffix() {
   return `${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`;
 }
+
+/** Random 10-digit phone: duplicates are rejected tenant-wide, so every run needs a fresh one. */
+export function uniquePhone() {
+  return `55${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
+}
+
+/** Fills the required fields of the prospect form (cold prospect). */
+export async function fillProspectForm(
+  page: Page,
+  data: { firstName: string; lastName?: string; phone: string },
+) {
+  await page.getByLabel("Nombre", { exact: true }).fill(data.firstName);
+  await page.getByLabel("Apellido").fill(data.lastName ?? "Prueba");
+  await page.getByLabel("Teléfono").fill(data.phone);
+  await page.getByLabel("Correo").fill(`${data.phone.replace(/\D/g, "")}@e2e.local`);
+  await page.getByLabel("Origen del lead").click();
+  await page.getByRole("option", { name: "Facebook" }).click();
+  await page.getByLabel("Moto de interés").click();
+  await page.getByRole("option", { name: /Urbana 150/ }).click();
+}

@@ -12,8 +12,15 @@ import { SubmitButton } from "@/components/shared/submit-button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import type { ActionError } from "@/lib/actions/action-result";
+import {
+  PROSPECT_AUTO_DELETE_MONTHS_OPTIONS,
+  PROSPECT_DELETE_AFTER_MONTHS_OPTIONS,
+} from "@/features/prospects/services/prospect-retention";
 import { ACTIVITY_RETENTION_MONTHS_OPTIONS } from "@/lib/audit/retention";
+import { SESSION_IDLE_MINUTES_OPTIONS } from "@/lib/auth/session-idle";
 import { applyFieldErrors } from "@/lib/forms/apply-field-errors";
+
+import { useTemperatureLabels } from "@/features/prospects/components/temperature-labels-provider";
 
 import { updateTenantSettings } from "../actions/update-tenant-settings";
 import { tenantSettingsFormSchema, type TenantSettingsFormValues } from "../schemas/tenant-schema";
@@ -52,6 +59,18 @@ const RETENTION_OPTIONS: SelectOption[] = ACTIVITY_RETENTION_MONTHS_OPTIONS.map(
   label: `${months} meses`,
 }));
 
+const monthOptions = (options: readonly number[]): SelectOption[] =>
+  options.map((months) => ({
+    value: String(months),
+    label: months === 1 ? "1 mes" : `${months} meses`,
+  }));
+const DELETE_AFTER_OPTIONS = monthOptions(PROSPECT_DELETE_AFTER_MONTHS_OPTIONS);
+const AUTO_DELETE_OPTIONS = monthOptions(PROSPECT_AUTO_DELETE_MONTHS_OPTIONS);
+const IDLE_OPTIONS: SelectOption[] = SESSION_IDLE_MINUTES_OPTIONS.map((m) => ({
+  value: String(m),
+  label: m === 60 ? "1 hora" : `${m} minutos`,
+}));
+
 type Props = {
   tenant: {
     name: string;
@@ -59,6 +78,9 @@ type Props = {
     timezone: string;
     currency: string;
     activityRetentionMonths: number;
+    prospectDeleteAfterMonths: number;
+    prospectAutoDeleteMonths: number;
+    sessionIdleMinutes: number;
   };
 };
 
@@ -74,6 +96,7 @@ export function TenantSettingsForm({ tenant }: Props) {
     ? CURRENCIES
     : [{ value: tenant.currency, label: tenant.currency }, ...CURRENCIES];
 
+  const temperatureLabels = useTemperatureLabels();
   const form = useForm<TenantSettingsFormValues>({
     resolver: zodResolver(tenantSettingsFormSchema),
     defaultValues: {
@@ -81,6 +104,9 @@ export function TenantSettingsForm({ tenant }: Props) {
       timezone: tenant.timezone,
       currency: tenant.currency,
       activityRetentionMonths: String(tenant.activityRetentionMonths),
+      prospectDeleteAfterMonths: String(tenant.prospectDeleteAfterMonths),
+      prospectAutoDeleteMonths: String(tenant.prospectAutoDeleteMonths),
+      sessionIdleMinutes: String(tenant.sessionIdleMinutes),
     },
   });
 
@@ -177,6 +203,75 @@ export function TenantSettingsForm({ tenant }: Props) {
                 Las interacciones y seguimientos registrados en la bitácora se eliminan después de
                 este tiempo. El historial de cambios de cada prospecto y las acciones
                 administrativas se conservan siempre.
+              </FieldDescription>
+              {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
+            </Field>
+          )}
+        />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Controller
+            control={form.control}
+            name="prospectDeleteAfterMonths"
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
+                <FieldLabel htmlFor="tenant-prospect-delete">
+                  Eliminar prospectos manualmente tras
+                </FieldLabel>
+                <OptionSelect
+                  id="tenant-prospect-delete"
+                  value={field.value}
+                  onChange={field.onChange}
+                  options={DELETE_AFTER_OPTIONS}
+                  invalid={fieldState.invalid}
+                />
+                <FieldDescription>
+                  Sin actividad. Antes de este plazo nadie puede eliminar el prospecto.
+                </FieldDescription>
+                {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
+              </Field>
+            )}
+          />
+          <Controller
+            control={form.control}
+            name="prospectAutoDeleteMonths"
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
+                <FieldLabel htmlFor="tenant-prospect-auto">
+                  Eliminación automática ({temperatureLabels.cold.label}) tras
+                </FieldLabel>
+                <OptionSelect
+                  id="tenant-prospect-auto"
+                  value={field.value}
+                  onChange={field.onChange}
+                  options={AUTO_DELETE_OPTIONS}
+                  invalid={fieldState.invalid}
+                />
+                <FieldDescription>
+                  Sin actividad. Solo se eliminan los {temperatureLabels.cold.label}; de{" "}
+                  {temperatureLabels.warm.label} y {temperatureLabels.hot.label} se avisa al
+                  vendedor y al gerente. Los convertidos (venta) nunca se eliminan.
+                </FieldDescription>
+                {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
+              </Field>
+            )}
+          />
+        </div>
+        <Controller
+          control={form.control}
+          name="sessionIdleMinutes"
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor="tenant-idle">Cerrar sesión por inactividad tras</FieldLabel>
+              <OptionSelect
+                id="tenant-idle"
+                value={field.value}
+                onChange={field.onChange}
+                options={IDLE_OPTIONS}
+                invalid={fieldState.invalid}
+                className="w-full sm:max-w-[calc(50%-0.5rem)]"
+              />
+              <FieldDescription>
+                Protege las computadoras compartidas: sin actividad, la sesión se cierra sola.
               </FieldDescription>
               {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
             </Field>

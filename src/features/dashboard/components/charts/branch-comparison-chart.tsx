@@ -14,6 +14,7 @@ import {
 import type { BranchPoint } from "../../queries/get-charts";
 
 const config = {
+  openCount: { label: "Leads activos", color: "var(--chart-3)" },
   newCount: { label: "Nuevos", color: "var(--chart-2)" },
   convertedCount: { label: "Convertidos", color: "var(--chart-4)" },
   pendingFollowUps: { label: "Seguimientos pendientes", color: "var(--chart-1)" },
@@ -34,6 +35,12 @@ export function BranchComparisonChart({ data }: { data: BranchPoint[] }) {
           <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={40} />
           <ChartTooltip cursor={{ fillOpacity: 0.4 }} content={<ChartTooltipContent />} />
           <ChartLegend content={<ChartLegendContent />} />
+          <Bar
+            dataKey="openCount"
+            fill="var(--color-openCount)"
+            radius={[4, 4, 0, 0]}
+            maxBarSize={24}
+          />
           <Bar
             dataKey="newCount"
             fill="var(--color-newCount)"

@@ -11,6 +11,9 @@ const base = {
   timezone: "America/Mexico_City",
   currency: "mxn",
   activityRetentionMonths: "12",
+  prospectDeleteAfterMonths: "2",
+  prospectAutoDeleteMonths: "6",
+  sessionIdleMinutes: "5",
 };
 
 describe("isValidTimeZone()", () => {
@@ -67,5 +70,40 @@ describe("tenantSettingsFormSchema", () => {
     expect(
       tenantSettingsFormSchema.safeParse({ ...base, activityRetentionMonths: "9" }).success,
     ).toBe(false);
+  });
+
+  describe("prospect retention", () => {
+    it("accepts the offered options and normalizes them to numbers", () => {
+      const r = updateTenantSettingsSchema.safeParse({
+        ...base,
+        prospectDeleteAfterMonths: "3",
+        prospectAutoDeleteMonths: 12,
+      });
+      expect(r.success).toBe(true);
+      if (r.success) {
+        expect(r.data.prospectDeleteAfterMonths).toBe(3);
+        expect(r.data.prospectAutoDeleteMonths).toBe(12);
+      }
+    });
+
+    it("rejects unknown periods and an auto-delete not later than the manual minimum", () => {
+      expect(
+        updateTenantSettingsSchema.safeParse({ ...base, prospectDeleteAfterMonths: "5" }).success,
+      ).toBe(false);
+      expect(
+        updateTenantSettingsSchema.safeParse({
+          ...base,
+          prospectDeleteAfterMonths: "3",
+          prospectAutoDeleteMonths: "3",
+        }).success,
+      ).toBe(false);
+      expect(
+        tenantSettingsFormSchema.safeParse({
+          ...base,
+          prospectDeleteAfterMonths: "3",
+          prospectAutoDeleteMonths: "3",
+        }).success,
+      ).toBe(false);
+    });
   });
 });

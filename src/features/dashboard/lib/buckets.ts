@@ -1,21 +1,36 @@
 import {
   addDays,
+  addMonths,
   addWeeks,
   differenceInCalendarDays,
   format,
   startOfDay,
+  startOfMonth,
   startOfWeek,
 } from "date-fns";
 
 import type { DateRange } from "@/lib/utils/date-range";
 import { inZone } from "@/lib/utils/time-zone";
 
-export type Bucket = "day" | "week";
+export type Bucket = "day" | "week" | "month";
 
-/** Ranges up to 31 days are charted per day; longer ranges per week (Monday start). */
+/** Up to 31 days per day, up to ~4 months per week (Monday start), longer ranges per month. */
 export function chooseBucket(range: DateRange): Bucket {
   const days = differenceInCalendarDays(range.to, range.from) + 1;
-  return days <= 31 ? "day" : "week";
+  if (days <= 31) return "day";
+  return days <= 120 ? "week" : "month";
+}
+
+function bucketStart(date: Date, bucket: Bucket): Date {
+  if (bucket === "day") return startOfDay(date);
+  if (bucket === "week") return startOfWeek(date, { weekStartsOn: 1 });
+  return startOfMonth(date);
+}
+
+function nextBucket(date: Date, bucket: Bucket): Date {
+  if (bucket === "day") return addDays(date, 1);
+  if (bucket === "week") return addWeeks(date, 1);
+  return addMonths(date, 1);
 }
 
 /** Key shared by SQL (`to_char(..., 'YYYY-MM-DD')`) and JS so buckets line up exactly. */
@@ -27,11 +42,11 @@ export function bucketKey(date: Date): string {
 export function enumerateBuckets(range: DateRange, bucket: Bucket, tz?: string): string[] {
   const keys: string[] = [];
   const from = tz ? inZone(range.from, tz) : range.from;
-  let cursor = bucket === "day" ? startOfDay(from) : startOfWeek(from, { weekStartsOn: 1 });
+  let cursor = bucketStart(from, bucket);
   const end = range.to;
   while (cursor <= end) {
     keys.push(bucketKey(cursor));
-    cursor = bucket === "day" ? addDays(cursor, 1) : addWeeks(cursor, 1);
+    cursor = nextBucket(cursor, bucket);
   }
   return keys;
 }

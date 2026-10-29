@@ -7,6 +7,7 @@ import {
   text,
   unique,
   uuid,
+  varchar,
 } from "drizzle-orm/pg-core";
 
 import { timestamps } from "./_helpers";
@@ -16,7 +17,7 @@ import { tenants } from "./tenants";
 
 /**
  * Roles are a property of the user↔tenant relationship, never of the global user.
- * Labels (Director/Admin, Gerente General, Gerente de Sucursal, Vendedor) live in
+ * Labels (Director/Admin, Supervisor, Gerente de Sucursal, Vendedor) live in
  * `src/lib/permissions/roles.ts`.
  */
 export const membershipRoleEnum = pgEnum("membership_role", [
@@ -40,6 +41,8 @@ export const memberships = pgTable(
     /** Required for branch-scoped roles (branch_manager, seller); optional for tenant-wide roles. */
     branchId: uuid(),
     isActive: boolean().notNull().default(true),
+    /** Member's WhatsApp number for the daily digest (per tenant: it is a work contact). */
+    whatsappPhone: varchar({ length: 30 }),
     ...timestamps,
   },
   (t) => [

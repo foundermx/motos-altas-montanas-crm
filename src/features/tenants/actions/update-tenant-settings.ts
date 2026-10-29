@@ -7,6 +7,11 @@ import { tenants } from "@/db/schema/tenants";
 import { diffChanges, recordActivity } from "@/lib/audit";
 import { tenantActivityRetentionMonths } from "@/lib/audit/retention";
 import { runAction } from "@/lib/actions/run-action";
+import { tenantSessionIdleMinutes } from "@/lib/auth/session-idle";
+import {
+  tenantProspectAutoDeleteMonths,
+  tenantProspectDeleteAfterMonths,
+} from "@/features/prospects/services/prospect-retention";
 
 import { updateTenantSettingsSchema } from "../schemas/tenant-schema";
 
@@ -23,6 +28,9 @@ export async function updateTenantSettings(input: unknown) {
             timezone: input.timezone,
             currency: input.currency,
             activityRetentionMonths: input.activityRetentionMonths,
+            prospectDeleteAfterMonths: input.prospectDeleteAfterMonths,
+            prospectAutoDeleteMonths: input.prospectAutoDeleteMonths,
+            sessionIdleMinutes: input.sessionIdleMinutes,
           };
           const [updated] = await tx
             .update(tenants)
@@ -45,14 +53,32 @@ export async function updateTenantSettings(input: unknown) {
                 activityRetentionMonths: before
                   ? tenantActivityRetentionMonths(before.settings)
                   : undefined,
+                prospectDeleteAfterMonths: before
+                  ? tenantProspectDeleteAfterMonths(before.settings)
+                  : undefined,
+                prospectAutoDeleteMonths: before
+                  ? tenantProspectAutoDeleteMonths(before.settings)
+                  : undefined,
+                sessionIdleMinutes: before ? tenantSessionIdleMinutes(before.settings) : undefined,
               },
               {
                 name: input.name,
                 timezone: input.timezone,
                 currency: input.currency,
                 activityRetentionMonths: input.activityRetentionMonths,
+                prospectDeleteAfterMonths: input.prospectDeleteAfterMonths,
+                prospectAutoDeleteMonths: input.prospectAutoDeleteMonths,
+                sessionIdleMinutes: input.sessionIdleMinutes,
               },
-              ["name", "timezone", "currency", "activityRetentionMonths"],
+              [
+                "name",
+                "timezone",
+                "currency",
+                "activityRetentionMonths",
+                "prospectDeleteAfterMonths",
+                "prospectAutoDeleteMonths",
+                "sessionIdleMinutes",
+              ],
             ),
           });
           return { id: updated?.id };

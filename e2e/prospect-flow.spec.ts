@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { USERS, login, uniqueSuffix } from "./helpers";
+import { USERS, fillProspectForm, login, uniquePhone, uniqueSuffix } from "./helpers";
 
 test.describe("flujo comercial del vendedor", () => {
   test("crear prospecto, registrar interacción, programar y completar seguimiento, cambiar etapa", async ({
@@ -13,13 +13,13 @@ test.describe("flujo comercial del vendedor", () => {
 
     // Create
     await page.goto("/prospects/new");
-    await page.getByLabel("Nombre", { exact: true }).fill(firstName);
-    await page.getByLabel("Apellido").fill("Prueba");
-    await page.getByLabel("Teléfono").fill("5512345678");
+    await fillProspectForm(page, { firstName, phone: uniquePhone() });
     await page.getByLabel("Notas").fill("Creado por prueba E2E");
     await page.getByRole("button", { name: "Crear prospecto" }).click();
     await page.waitForURL(/\/prospects\/[0-9a-f-]{36}$/);
-    await expect(page.getByRole("heading", { name: `${firstName} Prueba` })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: new RegExp(`#\\d+ · ${firstName} Prueba`) }),
+    ).toBeVisible();
     const prospectUrl = page.url();
 
     // Interaction
@@ -64,7 +64,9 @@ test.describe("flujo comercial del vendedor", () => {
     await page.context().clearCookies();
     await login(page, USERS.branchManagerCentro);
     await page.goto(prospectUrl);
-    await expect(page.getByRole("heading", { name: `${firstName} Prueba` })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: new RegExp(`#\\d+ · ${firstName} Prueba`) }),
+    ).toBeVisible();
     await expect(page.getByText("Historial de cambios")).toBeVisible();
   });
 });

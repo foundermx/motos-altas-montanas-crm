@@ -80,16 +80,19 @@ export async function updateMembership(input: unknown) {
         if (nameChanged && !isSelf) await assertIdentityOwnedByTenant(ctx, before.userId);
         const roleChanged = next.role !== before.role;
         const branchChanged = next.branchId !== before.branchId;
-        if (!nameChanged && !roleChanged && !branchChanged) return { id: before.id };
+        const whatsappPhone = input.whatsappPhone ?? null;
+        const phoneChanged = whatsappPhone !== before.whatsappPhone;
+        if (!nameChanged && !roleChanged && !branchChanged && !phoneChanged)
+          return { id: before.id };
 
         await db.transaction(async (tx) => {
           if (nameChanged) {
             await tx.update(users).set({ name: input.name }).where(eq(users.id, before.userId));
           }
-          if (roleChanged || branchChanged) {
+          if (roleChanged || branchChanged || phoneChanged) {
             await tx
               .update(memberships)
-              .set({ role: next.role, branchId: next.branchId })
+              .set({ role: next.role, branchId: next.branchId, whatsappPhone })
               .where(and(eq(memberships.id, before.id), eq(memberships.tenantId, ctx.tenantId)));
           }
 
@@ -102,11 +105,15 @@ export async function updateMembership(input: unknown) {
             branchId: next.branchId,
             metadata: { membershipId: before.id },
           };
-          if (nameChanged) {
+          if (nameChanged || phoneChanged) {
             await recordActivity(tx, {
               ...base,
               action: "user.updated",
-              changes: diffChanges({ name: before.name }, { name: input.name }, ["name"]),
+              changes: diffChanges(
+                { name: before.name, whatsappPhone: before.whatsappPhone },
+                { name: input.name, whatsappPhone },
+                ["name", "whatsappPhone"],
+              ),
             });
           }
           if (roleChanged) {

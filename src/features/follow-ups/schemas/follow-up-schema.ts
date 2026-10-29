@@ -71,7 +71,7 @@ export const followUpIdSchema = z.object({ id: uuidSchema });
 export const followUpStatusFilterSchema = z.enum(["pending", "completed", "cancelled", "all"]);
 export type FollowUpStatusFilter = z.infer<typeof followUpStatusFilterSchema>;
 
-export const agendaViewSchema = z.enum(["list", "week"]);
+export const agendaViewSchema = z.enum(["list", "board", "week"]);
 export type AgendaView = z.infer<typeof agendaViewSchema>;
 
 const optionalDateParam = z
