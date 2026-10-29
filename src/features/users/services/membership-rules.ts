@@ -1,6 +1,6 @@
 import { AppError } from "@/lib/errors/app-error";
 import { can } from "@/lib/permissions/can";
-import { ROLE_RANK, type Role } from "@/lib/permissions/roles";
+import { isBranchScopedRole, isTenantWideRole, ROLE_RANK, type Role } from "@/lib/permissions/roles";
 import { requiresBranch } from "@/lib/permissions/scope";
 
 /**
@@ -126,6 +126,15 @@ export function assignableRoles(actor: MembershipActor, all: readonly Role[]): R
   if (can(actor, "users:manage")) return [...all];
   if (can(actor, "users:manage_branch_sellers")) return ["seller"];
   return [];
+}
+
+/**
+ * Roles the actor can ever see in the users list (drives the role filter). Branch-scoped
+ * actors only see members of their branch, so tenant-wide roles never show up for them.
+ */
+export function visibleRoles(actor: { role: Role }, all: readonly Role[]): Role[] {
+  if (isTenantWideRole(actor.role)) return [...all];
+  return all.filter(isBranchScopedRole);
 }
 
 /**

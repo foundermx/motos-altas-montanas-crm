@@ -1,8 +1,9 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { type ComponentProps, useState, useTransition } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 
@@ -65,6 +66,34 @@ export function UserCreateSheet({ open, onOpenChange, assignableRoles, branches 
         ) : null}
       </SheetContent>
     </Sheet>
+  );
+}
+
+/** Trigger that owns its sheet, so the page can place it anywhere. Children replace the default label. */
+export function UserCreateButton({
+  assignableRoles,
+  branches,
+  children,
+  ...buttonProps
+}: Omit<Props, "open" | "onOpenChange"> & ComponentProps<typeof Button>) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button {...buttonProps} onClick={() => setOpen(true)}>
+        {children ?? (
+          <>
+            <Plus />
+            Nuevo usuario
+          </>
+        )}
+      </Button>
+      <UserCreateSheet
+        open={open}
+        onOpenChange={setOpen}
+        assignableRoles={assignableRoles}
+        branches={branches}
+      />
+    </>
   );
 }
 

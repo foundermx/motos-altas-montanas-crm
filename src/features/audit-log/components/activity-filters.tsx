@@ -67,8 +67,8 @@ export function ActivityFilters({ actors, canExport }: Props) {
 
   return (
     <div className="flex flex-wrap items-end gap-2">
-      <div className="flex min-w-0 flex-col gap-1">
-        <Label htmlFor="activity-entity-type" className="text-muted-foreground text-xs">
+      <div className="flex w-full min-w-0 flex-col gap-1 sm:w-auto">
+        <Label htmlFor="activity-entity-type" className="text-xs">
           Entidad
         </Label>
         <Select
@@ -79,7 +79,7 @@ export function ActivityFilters({ actors, canExport }: Props) {
             update({ entityType: v, ...(keepAction ? { action: null } : {}) });
           }}
         >
-          <SelectTrigger id="activity-entity-type" className="w-40" aria-label="Entidad">
+          <SelectTrigger id="activity-entity-type" className="w-full sm:w-44" aria-label="Entidad">
             <SelectValue placeholder="Todas" />
           </SelectTrigger>
           <SelectContent>
@@ -93,12 +93,12 @@ export function ActivityFilters({ actors, canExport }: Props) {
         </Select>
       </div>
 
-      <div className="flex min-w-0 flex-col gap-1">
-        <Label htmlFor="activity-action" className="text-muted-foreground text-xs">
+      <div className="flex w-full min-w-0 flex-col gap-1 sm:w-auto">
+        <Label htmlFor="activity-action" className="text-xs">
           Acción
         </Label>
         <Select value={action || ALL} onValueChange={(v) => update({ action: v })}>
-          <SelectTrigger id="activity-action" className="w-56" aria-label="Acción">
+          <SelectTrigger id="activity-action" className="w-full sm:w-48" aria-label="Acción">
             <SelectValue placeholder="Todas" />
           </SelectTrigger>
           <SelectContent>
@@ -117,12 +117,12 @@ export function ActivityFilters({ actors, canExport }: Props) {
         </Select>
       </div>
 
-      <div className="flex min-w-0 flex-col gap-1">
-        <Label htmlFor="activity-actor" className="text-muted-foreground text-xs">
+      <div className="flex w-full min-w-0 flex-col gap-1 sm:w-auto">
+        <Label htmlFor="activity-actor" className="text-xs">
           Usuario
         </Label>
         <Select value={actorUserId || ALL} onValueChange={(v) => update({ actorUserId: v })}>
-          <SelectTrigger id="activity-actor" className="w-44" aria-label="Usuario">
+          <SelectTrigger id="activity-actor" className="w-full sm:w-44" aria-label="Usuario">
             <SelectValue placeholder="Todos" />
           </SelectTrigger>
           <SelectContent>
@@ -137,8 +137,8 @@ export function ActivityFilters({ actors, canExport }: Props) {
         </Select>
       </div>
 
-      <div className="flex min-w-0 flex-col gap-1">
-        <Label htmlFor="activity-from" className="text-muted-foreground text-xs">
+      <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-none">
+        <Label htmlFor="activity-from" className="text-xs">
           Desde
         </Label>
         <Input
@@ -147,12 +147,12 @@ export function ActivityFilters({ actors, canExport }: Props) {
           value={from}
           max={to || undefined}
           onChange={(e) => update({ from: e.target.value })}
-          className="w-36"
+          className="w-full sm:w-36"
         />
       </div>
 
-      <div className="flex min-w-0 flex-col gap-1">
-        <Label htmlFor="activity-to" className="text-muted-foreground text-xs">
+      <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-none">
+        <Label htmlFor="activity-to" className="text-xs">
           Hasta
         </Label>
         <Input
@@ -161,13 +161,13 @@ export function ActivityFilters({ actors, canExport }: Props) {
           value={to}
           min={from || undefined}
           onChange={(e) => update({ to: e.target.value })}
-          className="w-36"
+          className="w-full sm:w-36"
         />
       </div>
 
-      <div className="flex min-w-0 flex-col gap-1">
-        <span className="text-muted-foreground text-xs">Buscar</span>
-        <SearchInput placeholder="Buscar por entidad…" className="w-full sm:w-56" />
+      <div className="flex w-full min-w-0 flex-col gap-1 sm:w-auto">
+        <span className="text-xs leading-none font-medium">Buscar</span>
+        <SearchInput placeholder="Buscar por entidad…" className="w-full sm:w-48" />
       </div>
 
       {hasFilters ? (
@@ -178,7 +178,7 @@ export function ActivityFilters({ actors, canExport }: Props) {
       ) : null}
 
       {canExport ? (
-        <Button asChild variant="outline" size="sm" className="ms-auto">
+        <Button asChild variant="outline" className="ms-auto">
           <a href={`/api/activity/export?${searchParams.toString()}`}>
             <Download />
             Exportar CSV

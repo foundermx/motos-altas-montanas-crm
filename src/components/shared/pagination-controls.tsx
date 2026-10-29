@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
+import { pageWindow } from "@/lib/utils/pagination";
 
 type Props = {
   page: number;
@@ -11,10 +12,15 @@ type Props = {
   total: number;
   /** Query param name for the page number. */
   param?: string;
+  /**
+   * Singular/plural noun. Opts into the full footer: "Mostrando 1 a 3 de 3 usuarios" plus
+   * numbered page buttons (screens not yet redesigned keep the compact "1–25 de 57 · 1 / 3").
+   */
+  itemLabel?: [one: string, other: string];
 };
 
 /** URL-driven pagination (server-side paging). */
-export function PaginationControls({ page, pageSize, total, param = "page" }: Props) {
+export function PaginationControls({ page, pageSize, total, param = "page", itemLabel }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -33,7 +39,9 @@ export function PaginationControls({ page, pageSize, total, param = "page" }: Pr
   return (
     <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-2 text-sm">
       <span>
-        {from}–{to} de {total}
+        {itemLabel
+          ? `Mostrando ${from} a ${to} de ${total} ${itemLabel[total === 1 ? 0 : 1]}`
+          : `${from}–${to} de ${total}`}
       </span>
       <div className="flex items-center gap-1">
         <Button
@@ -45,9 +53,39 @@ export function PaginationControls({ page, pageSize, total, param = "page" }: Pr
         >
           <ChevronLeft />
         </Button>
-        <span className="px-2 tabular-nums">
-          {page} / {totalPages}
-        </span>
+        {itemLabel ? (
+          pageWindow(page, totalPages).map((p, i) =>
+            p === "…" ? (
+              <span key={`gap-${i}`} className="px-1" aria-hidden>
+                …
+              </span>
+            ) : p === page ? (
+              <span
+                key={p}
+                aria-current="page"
+                className="bg-foreground text-background flex size-7 items-center justify-center rounded-[min(var(--radius-md),12px)] font-medium tabular-nums"
+              >
+                <span className="sr-only">Página </span>
+                {p}
+              </span>
+            ) : (
+              <Button
+                key={p}
+                variant="ghost"
+                size="icon-sm"
+                className="tabular-nums"
+                aria-label={`Página ${p}`}
+                onClick={() => go(p)}
+              >
+                {p}
+              </Button>
+            ),
+          )
+        ) : (
+          <span className="px-2 tabular-nums">
+            {page} / {totalPages}
+          </span>
+        )}
         <Button
           variant="outline"
           size="icon-sm"

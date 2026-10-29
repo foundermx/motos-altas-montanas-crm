@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, count, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, countDistinct, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/db/client";
 import { users } from "@/db/schema/auth";
@@ -10,7 +10,7 @@ import { followUps } from "@/db/schema/follow-ups";
 import { prospects } from "@/db/schema/prospects";
 import { assertCan } from "@/lib/permissions/can";
 import type { Role } from "@/lib/permissions/roles";
-import { getDataScope, resolveBranchFilter } from "@/lib/permissions/scope";
+import { getDataScope, resolveBranchFilter, scopeCondition } from "@/lib/permissions/scope";
 import type { TenantContext } from "@/lib/tenant/types";
 
 import type { UserFilters } from "../schemas/user-schema";
@@ -130,4 +130,26 @@ export async function listUsers(ctx: TenantContext, filters: UserFilters): Promi
     page: filters.page,
     pageSize: filters.pageSize,
   };
+}
+
+export type UserStats = { total: number; active: number; roles: number };
+
+/** Summary counters for the page header: same scope as `listUsers`, list filters ignored. */
+export async function getUserStats(ctx: TenantContext): Promise<UserStats> {
+  assertCan(ctx, "users:view");
+  const [row] = await db
+    .select({
+      total: count(),
+      active: sql<number>`(count(*) filter (where ${memberships.isActive}))::int`,
+      roles: countDistinct(memberships.role),
+    })
+    .from(memberships)
+    .where(
+      scopeCondition(ctx, {
+        tenantId: memberships.tenantId,
+        branchId: memberships.branchId,
+        assignedUserId: memberships.userId,
+      }),
+    );
+  return row ?? { total: 0, active: 0, roles: 0 };
 }
