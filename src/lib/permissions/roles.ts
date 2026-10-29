@@ -12,7 +12,7 @@ export const ROLES = [
 /** Spanish labels shown in the UI. Internal role keys never change. */
 export const ROLE_LABELS: Record<Role, string> = {
   admin: "Director / Admin",
-  general_manager: "Gerente General",
+  general_manager: "Supervisor",
   branch_manager: "Gerente de Sucursal",
   seller: "Vendedor",
 };

@@ -15,7 +15,19 @@ const serverEnvSchema = z.object({
   NEXT_PUBLIC_BRAND_LOGO: z.string().trim().max(300).optional(),
   /** IANA zone used to FORMAT dates (server and browser alike). Business calculations use the tenant zone. */
   NEXT_PUBLIC_DEFAULT_TIMEZONE: z.string().trim().max(64).optional(),
-  WHATSAPP_PROVIDER: z.enum(["none"]).default("none"),
+  WHATSAPP_PROVIDER: z.enum(["none", "meta"]).default("none"),
+  /** Meta WhatsApp Cloud API (direct, no intermediaries). Only read when WHATSAPP_PROVIDER=meta. */
+  META_WHATSAPP_TOKEN: z.preprocess(emptyToUndefined, z.string().optional()),
+  META_WHATSAPP_PHONE_NUMBER_ID: z.preprocess(emptyToUndefined, z.string().optional()),
+  /** Approved template for the daily digest (body {{1}} name, {{2}} today, {{3}} overdue, {{4}} list). */
+  META_WHATSAPP_DIGEST_TEMPLATE: z.preprocess(emptyToUndefined, z.string().optional()),
+  META_WHATSAPP_TEMPLATE_LANG: z.string().default("es_MX"),
+  META_WHATSAPP_API_VERSION: z.string().default("v23.0"),
+  /** Prefixed to 10-digit local numbers (Mexico = 52). */
+  WHATSAPP_DEFAULT_COUNTRY_CODE: z
+    .string()
+    .regex(/^\d{1,3}$/)
+    .default("52"),
   /** Vercel-injected: which environment this deployment runs in (used for preview auth URLs). */
   VERCEL_ENV: z.enum(["production", "preview", "development"]).optional(),
   /** Vercel-injected: this deployment's unique host, e.g. `motos-xxx.vercel.app` (no protocol). */

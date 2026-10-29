@@ -3,22 +3,33 @@
 import { revalidatePath } from "next/cache";
 
 import { db } from "@/db/client";
-import { prospectProducts, prospects } from "@/db/schema/prospects";
+import { prospects } from "@/db/schema/prospects";
 import { getBranchOptions } from "@/features/branches/queries/get-branches";
 import {
   assertCatalogItem,
   getDefaultStage,
   getStageOrThrow,
 } from "@/features/catalogs/queries/get-catalog-options";
-import { assertProductsBelongToTenant } from "@/features/products/queries/get-product-options";
+import { assertProductsOfTenant } from "@/features/products/queries/get-product-options";
+import {
+  consumeException,
+  getCreationGate,
+  overdueMessage,
+} from "@/features/prospect-exceptions/services/creation-gate";
 import { assertAssignable } from "@/features/users/queries/get-assignable-users";
 import { recordActivity } from "@/lib/audit";
 import { runAction } from "@/lib/actions/run-action";
 import { AppError } from "@/lib/errors/app-error";
 import { canAccessBranch, getDataScope } from "@/lib/permissions/scope";
 import { fullName } from "@/lib/utils/format";
+import { normalizePhone } from "@/lib/utils/phone";
 
 import { createProspectSchema } from "../schemas/prospect-schema";
+import { allocateProspectFolio } from "../services/allocate-folio";
+import { assertNoDuplicateProspect } from "../services/assert-no-duplicates";
+import { CANCELLED_CATEGORY } from "../services/cancel-rules";
+import { commercialColumns } from "../services/prospect-fields";
+import { replaceProductLines } from "../services/save-product-lines";
 
 export async function createProspect(input: unknown) {
   return runAction(
@@ -27,6 +38,10 @@ export async function createProspect(input: unknown) {
       permission: "prospects:create",
       handler: async ({ input, ctx }) => {
         const scope = getDataScope(ctx);
+
+        // Sellers with overdue follow-ups are blocked unless an exception was approved.
+        const gate = await getCreationGate(ctx);
+        if (gate.kind === "blocked") throw AppError.businessRule(overdueMessage(gate.overdue));
 
         // Branch: tenant-wide roles choose; branch-scoped roles are pinned to their own branch.
         const branchId = scope.kind === "tenant" ? input.branchId : scope.branchId;
@@ -68,16 +83,38 @@ export async function createProspect(input: unknown) {
           ? await getStageOrThrow(ctx, input.stageId)
           : await getDefaultStage(ctx);
         if (!stage.isActive) throw AppError.businessRule("La etapa seleccionada está inactiva");
+        if (stage.category === CANCELLED_CATEGORY) {
+          throw AppError.validation("Un prospecto nuevo no puede iniciar cancelado", {
+            stageId: ["Elige otra etapa inicial"],
+          });
+        }
 
         if (input.contactMethodId)
           await assertCatalogItem(ctx, "contact_method", input.contactMethodId);
-        if (input.sourceId) await assertCatalogItem(ctx, "lead_source", input.sourceId);
-        await assertProductsBelongToTenant(ctx, input.productIds);
+        await assertCatalogItem(ctx, "lead_source", input.sourceId);
+        await assertProductsOfTenant(
+          ctx,
+          input.products.map((l) => l.productId),
+        );
+        const commercial = commercialColumns(input);
+        if (commercial.financingCompanyId) {
+          await assertCatalogItem(ctx, "financing_company", commercial.financingCompanyId);
+        }
 
         const now = new Date();
         const label = fullName(input.firstName, input.lastName);
+        const phoneNormalized = normalizePhone(input.phone);
 
         const prospect = await db.transaction(async (tx) => {
+          await assertNoDuplicateProspect(tx, ctx, {
+            phone: input.phone,
+            phoneNormalized,
+            firstName: input.firstName,
+            lastName: input.lastName ?? null,
+            confirmDuplicateName: input.confirmDuplicateName,
+          });
+          const folio = await allocateProspectFolio(tx, ctx.tenantId);
+
           const [row] = await tx
             .insert(prospects)
             .values({
@@ -85,12 +122,15 @@ export async function createProspect(input: unknown) {
               branchId,
               assignedUserId,
               stageId: stage.id,
+              folio,
               firstName: input.firstName,
               lastName: input.lastName ?? null,
-              phone: input.phone ?? null,
-              email: input.email ?? null,
+              phone: input.phone,
+              phoneNormalized,
+              email: input.email,
               contactMethodId: input.contactMethodId ?? null,
-              sourceId: input.sourceId ?? null,
+              sourceId: input.sourceId,
+              ...commercial,
               notes: input.notes ?? null,
               stageChangedAt: now,
               convertedAt: stage.category === "converted" ? now : null,
@@ -98,16 +138,11 @@ export async function createProspect(input: unknown) {
             })
             .returning({ id: prospects.id });
           if (!row) throw new Error("insert returned no row");
+          await replaceProductLines(tx, ctx.tenantId, row.id, input.products);
 
-          if (input.productIds.length > 0) {
-            await tx.insert(prospectProducts).values(
-              input.productIds.map((productId, index) => ({
-                tenantId: ctx.tenantId,
-                prospectId: row.id,
-                productId,
-                isPrimary: index === 0,
-              })),
-            );
+          if (gate.kind === "exception") {
+            const consumed = await consumeException(tx, ctx, gate.exceptionId, row.id);
+            if (!consumed) throw AppError.businessRule(overdueMessage(gate.overdue));
           }
 
           await recordActivity(tx, {
@@ -124,7 +159,13 @@ export async function createProspect(input: unknown) {
               stageName: stage.name,
               assignedUserId,
               assignedUserName: assignee?.name ?? null,
-              productIds: input.productIds,
+              folio,
+              productId: commercial.productId,
+              products: input.products,
+              temperature: commercial.temperature,
+              ...(gate.kind === "exception"
+                ? { exceptionId: gate.exceptionId, overdueCount: gate.overdue }
+                : {}),
             },
           });
           return row;

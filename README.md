@@ -33,7 +33,7 @@ Usuarios del seed (contraseña `Password123!`):
 | Rol                 | Correo                                              |
 | ------------------- | --------------------------------------------------- |
 | Director / Admin    | admin@demo.local                                    |
-| Gerente General     | gerente@demo.local                                  |
+| Supervisor          | gerente@demo.local                                  |
 | Gerente de Sucursal | gerente.centro@demo.local, gerente.norte@demo.local |
 | Vendedor            | vendedor1@demo.local … vendedor4@demo.local         |
 

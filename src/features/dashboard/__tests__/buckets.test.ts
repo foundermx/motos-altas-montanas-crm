@@ -13,7 +13,8 @@ describe("chooseBucket()", () => {
   });
   it("uses weeks beyond 31 days", () => {
     expect(chooseBucket(range(new Date(2026, 8, 1), new Date(2026, 9, 2)))).toBe("week");
-    expect(chooseBucket(range(new Date(2026, 0, 1), new Date(2026, 11, 31)))).toBe("week");
+    expect(chooseBucket(range(new Date(2026, 6, 1), new Date(2026, 9, 15)))).toBe("week");
+    expect(chooseBucket(range(new Date(2026, 0, 1), new Date(2026, 11, 31)))).toBe("month");
   });
 });
 

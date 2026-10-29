@@ -8,17 +8,17 @@ import { memberships } from "@/db/schema/memberships";
 import { runAction } from "@/lib/actions/run-action";
 import { recordActivity } from "@/lib/audit";
 import { revokeUserSessions } from "@/lib/auth/revoke-user-sessions";
-import { AppError } from "@/lib/errors/app-error";
 
 import { countActiveAdmins, getMembershipOrThrow } from "../queries/get-membership-or-throw";
 import { setMembershipActiveSchema } from "../schemas/user-schema";
+import { transferUserWork } from "../services/transfer-user-work";
 import {
-  assertCanManageMembership,
-  assertCanManageUsers,
+  assertCanSetMembershipActive,
   assertNotLastActiveAdmin,
 } from "../services/membership-rules";
 
 /**
+ * Only `users:set_active` (admin, supervisor) may do this — never branch managers.
  * Memberships are deactivated, never deleted (prospects/activity reference them).
  * Deactivating revokes every session of the user; their prospects stay assigned and visible
  * to managers so they can be reassigned.
@@ -27,15 +27,13 @@ export async function setMembershipActive(input: unknown) {
   return runAction(
     {
       schema: setMembershipActiveSchema,
-      permission: "users:view",
+      permission: "users:set_active",
       handler: async ({ input, ctx }) => {
-        assertCanManageUsers(ctx);
         const before = await getMembershipOrThrow(ctx, input.id);
-        if (before.userId === ctx.userId) {
-          throw AppError.businessRule("No puedes desactivar tu propia membresía");
+        assertCanSetMembershipActive(ctx, before);
+        if (before.isActive === input.isActive) {
+          return { id: before.id, transferredProspects: 0, transferredFollowUps: 0 };
         }
-        assertCanManageMembership(ctx, before);
-        if (before.isActive === input.isActive) return { id: before.id };
 
         if (!input.isActive) {
           assertNotLastActiveAdmin({
@@ -45,7 +43,11 @@ export async function setMembershipActive(input: unknown) {
           });
         }
 
-        await db.transaction(async (tx) => {
+        const transferred = await db.transaction(async (tx) => {
+          const transfer =
+            !input.isActive && input.transferToUserId
+              ? await transferUserWork(tx, ctx, before.userId, input.transferToUserId)
+              : null;
           await tx
             .update(memberships)
             .set({ isActive: input.isActive })
@@ -58,15 +60,32 @@ export async function setMembershipActive(input: unknown) {
             entityId: before.userId,
             entityLabel: before.name,
             branchId: before.branchId,
-            metadata: { membershipId: before.id, role: before.role },
+            metadata: {
+              membershipId: before.id,
+              role: before.role,
+              ...(transfer
+                ? {
+                    transferredTo: input.transferToUserId,
+                    transferredToName: transfer.targetName,
+                    transferredProspects: transfer.prospects,
+                    transferredFollowUps: transfer.followUps,
+                  }
+                : {}),
+            },
           });
+          return transfer;
         });
 
         if (!input.isActive) await revokeUserSessions(before.userId);
 
         revalidatePath("/users");
         revalidatePath("/branches");
-        return { id: before.id };
+        revalidatePath("/prospects");
+        return {
+          id: before.id,
+          transferredProspects: transferred?.prospects ?? 0,
+          transferredFollowUps: transferred?.followUps ?? 0,
+        };
       },
     },
     input,

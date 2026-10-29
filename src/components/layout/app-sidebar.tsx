@@ -1,4 +1,5 @@
 import { getReminderCounts } from "@/features/follow-ups/queries/get-reminder-counts";
+import { countPendingExceptions } from "@/features/prospect-exceptions/queries/list-exceptions";
 import { can } from "@/lib/permissions/can";
 import type { TenantContext } from "@/lib/tenant/types";
 
@@ -34,6 +35,17 @@ export async function AppSidebar({ ctx }: { ctx: TenantContext }) {
     else if (counts.today > 0) reminderBadge = { count: counts.today, tone: "default" };
   }
 
+  // Pending authorization requests for authorizers.
+  let authorizationsBadge: NavBadge | null = null;
+  if (can(ctx, "prospects:authorize_exception")) {
+    const pending = await countPendingExceptions(ctx);
+    if (pending > 0) authorizationsBadge = { count: pending, tone: "danger" };
+  }
+  const badges: Record<string, NavBadge | null> = {
+    "/follow-ups": reminderBadge,
+    "/authorizations": authorizationsBadge,
+  };
+
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader className="pb-2">
@@ -57,7 +69,7 @@ export async function AppSidebar({ ctx }: { ctx: TenantContext }) {
                     title={item.title}
                     href={item.href}
                     icon={item.icon}
-                    badge={item.href === "/follow-ups" ? reminderBadge : null}
+                    badge={badges[item.href] ?? null}
                   />
                 ))}
               </SidebarMenu>

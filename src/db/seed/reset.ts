@@ -9,7 +9,7 @@ async function main() {
   assertNotProduction("db:reset");
   await db.execute(sql`
     TRUNCATE TABLE
-      activity_logs, follow_ups, interactions, prospect_products, prospects,
+      notifications, prospect_creation_exceptions, activity_logs, follow_ups, interactions, prospect_products, prospects,
       catalog_items, pipeline_stages, products, memberships, branches, tenants,
       verifications, accounts, sessions, users
     RESTART IDENTITY CASCADE

@@ -9,16 +9,18 @@ import { UserCreateButton } from "@/features/users/components/user-create-sheet"
 import { UserFiltersBar } from "@/features/users/components/user-filters";
 import { UserCardGrid, UserStatCards } from "@/features/users/components/user-overview";
 import { UserTable, type UserRow } from "@/features/users/components/user-table";
+import { getAssignableUsers } from "@/features/users/queries/get-assignable-users";
 import { getUserStats, listUsers } from "@/features/users/queries/list-users";
 import { userFiltersSchema } from "@/features/users/schemas/user-schema";
 import {
   assignableRoles,
   canManageMembership,
   canManageUsers,
+  canSetMembershipActive,
   visibleRoles,
 } from "@/features/users/services/membership-rules";
 import { can } from "@/lib/permissions/can";
-import { ROLES } from "@/lib/permissions/roles";
+import { isTenantWideRole, ROLES } from "@/lib/permissions/roles";
 import { requireTenantContextOrRedirect } from "@/lib/tenant/get-tenant-context";
 import { getParam } from "@/lib/utils/search-params";
 
@@ -38,10 +40,11 @@ export default async function UsersPage(props: PageProps<"/users">) {
   });
   const filters = parsed.success ? parsed.data : userFiltersSchema.parse({});
 
-  const [result, stats, branches] = await Promise.all([
+  const [result, stats, branches, assignable] = await Promise.all([
     listUsers(ctx, filters),
     getUserStats(ctx),
     getBranchOptions(ctx),
+    can(ctx, "users:set_active") ? getAssignableUsers(ctx) : Promise.resolve([]),
   ]);
 
   // UI capabilities derived with the same pure rules the actions enforce server-side.
@@ -54,7 +57,7 @@ export default async function UsersPage(props: PageProps<"/users">) {
       ...m,
       isSelf: m.userId === ctx.userId,
       canEdit: manageable,
-      canToggle: manageable,
+      canToggle: canSetMembershipActive(ctx, target),
       canResetPassword,
     };
   });
@@ -106,6 +109,12 @@ export default async function UsersPage(props: PageProps<"/users">) {
               canCreate={canCreate}
               assignableRoles={roles}
               branches={branches}
+              transferCandidates={assignable.map((u) => ({
+                userId: u.id,
+                name: u.name,
+                branchId: u.branchId,
+                tenantWide: isTenantWideRole(u.role),
+              }))}
             />
           </CardContent>
         </Card>

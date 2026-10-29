@@ -6,6 +6,7 @@ import { db } from "@/db/client";
 import { users } from "@/db/schema/auth";
 import { branches } from "@/db/schema/branches";
 import { memberships } from "@/db/schema/memberships";
+import { followUps } from "@/db/schema/follow-ups";
 import { prospects } from "@/db/schema/prospects";
 import { assertCan } from "@/lib/permissions/can";
 import type { Role } from "@/lib/permissions/roles";
@@ -25,8 +26,11 @@ export type UserListItem = {
   branchName: string | null;
   isActive: boolean;
   createdAt: Date;
+  whatsappPhone: string | null;
   /** Prospects currently assigned to this member (shown before deactivating). */
   assignedProspectCount: number;
+  /** Pending follow-ups assigned to this member (shown before deactivating). */
+  pendingFollowUpCount: number;
 };
 
 export type UserListResult = {
@@ -75,6 +79,16 @@ export async function listUsers(ctx: TenantContext, filters: UserFilters): Promi
     .groupBy(prospects.assignedUserId)
     .as("ac");
 
+  const pendingCounts = db
+    .select({
+      userId: followUps.assignedUserId,
+      count: sql<number>`count(*)::int`.as("pending_count"),
+    })
+    .from(followUps)
+    .where(and(eq(followUps.tenantId, ctx.tenantId), eq(followUps.status, "pending")))
+    .groupBy(followUps.assignedUserId)
+    .as("pc");
+
   const offset = (filters.page - 1) * filters.pageSize;
 
   const [rows, [totalRow]] = await Promise.all([
@@ -89,13 +103,16 @@ export async function listUsers(ctx: TenantContext, filters: UserFilters): Promi
         branchId: memberships.branchId,
         branchName: branches.name,
         isActive: memberships.isActive,
+        whatsappPhone: memberships.whatsappPhone,
         createdAt: memberships.createdAt,
         assignedProspectCount: sql<number>`coalesce(${assignedCounts.count}, 0)`,
+        pendingFollowUpCount: sql<number>`coalesce(${pendingCounts.count}, 0)`,
       })
       .from(memberships)
       .innerJoin(users, eq(users.id, memberships.userId))
       .leftJoin(branches, eq(branches.id, memberships.branchId))
       .leftJoin(assignedCounts, eq(assignedCounts.userId, memberships.userId))
+      .leftJoin(pendingCounts, eq(pendingCounts.userId, memberships.userId))
       .where(where)
       .orderBy(desc(memberships.isActive), asc(users.name))
       .limit(filters.pageSize)

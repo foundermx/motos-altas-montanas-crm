@@ -14,6 +14,8 @@ function card(id: string, over: Partial<PipelineCard> = {}): PipelineCard {
   return {
     id,
     fullName: `Prospecto ${id}`,
+    folio: 1,
+    temperature: "cold",
     phone: null,
     branchName: "Centro",
     assignedUserId: null,

@@ -18,7 +18,7 @@ en el tiempo ese log sin perder el historial interno.
   - `operational` = `interaction.*`, `follow_up.*` → se borran pasado el periodo del tenant.
   - `permanent` = `prospect.*` (historial de cambios), `user.*`, `branch.*`, `catalog.*`, `stage.*`,
     `product.*`, `tenant.*` → nunca se borran.
-- **Periodo por tenant** en `tenants.settings.activityRetentionMonths` (3/6/12/24; 12 por defecto), editable en
+- **Periodo por tenant** en `tenants.settings.activityRetentionMonths` (2/3/6/12/24; 3 por defecto desde el ADR 012, antes 12), editable en
   Configuración. Nada del cliente hardcodeado.
 - **Purga diaria con Vercel Cron** (`vercel.json` → `GET /api/cron/purge-activity`, `CRON_SECRET`), en lotes
   de 5 000 filas, idempotente. Cada purga con resultados deja una fila permanente `tenant.activity_purged`

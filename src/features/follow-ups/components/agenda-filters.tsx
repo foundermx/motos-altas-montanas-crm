@@ -2,7 +2,7 @@
 
 import { addWeeks, format } from "date-fns";
 import { es } from "date-fns/locale";
-import { ChevronLeft, ChevronRight, LayoutList, CalendarDays } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, KanbanSquare, LayoutList } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { OptionSelect, type SelectOption } from "@/components/shared/option-select";
@@ -18,7 +18,7 @@ const STATUS_OPTIONS: SelectOption[] = [
 ];
 
 type Props = {
-  view: "list" | "week";
+  view: "list" | "board" | "week";
   status: string;
   assignedUserId: string | null;
   /** Empty for sellers (filter hidden). */
@@ -65,6 +65,10 @@ export function AgendaFilters({
         <ToggleGroupItem value="list" aria-label="Lista">
           <LayoutList />
           <span className="hidden sm:inline">Lista</span>
+        </ToggleGroupItem>
+        <ToggleGroupItem value="board" aria-label="Tablero">
+          <KanbanSquare />
+          <span className="hidden sm:inline">Tablero</span>
         </ToggleGroupItem>
         <ToggleGroupItem value="week" aria-label="Semana">
           <CalendarDays />

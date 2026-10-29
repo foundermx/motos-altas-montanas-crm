@@ -8,3 +8,5 @@ export * from "./prospects";
 export * from "./interactions";
 export * from "./follow-ups";
 export * from "./activity-logs";
+export * from "./notifications";
+export * from "./prospect-creation-exceptions";

@@ -33,6 +33,7 @@ export const tenantsRelations = relations(tenants, ({ many }) => ({
   pipelineStages: many(pipelineStages),
   catalogItems: many(catalogItems),
   prospects: many(prospects),
+  prospectLines: many(prospectProducts),
 }));
 
 export const membershipsRelations = relations(memberships, ({ one }) => ({
@@ -49,7 +50,7 @@ export const branchesRelations = relations(branches, ({ one, many }) => ({
 
 export const productsRelations = relations(products, ({ one, many }) => ({
   tenant: one(tenants, { fields: [products.tenantId], references: [tenants.id] }),
-  prospectProducts: many(prospectProducts),
+  prospects: many(prospects),
 }));
 
 export const pipelineStagesRelations = relations(pipelineStages, ({ one, many }) => ({
@@ -85,13 +86,22 @@ export const prospectsRelations = relations(prospects, ({ one, many }) => ({
     references: [catalogItems.id],
     relationName: "source",
   }),
-  products: many(prospectProducts),
+  product: one(products, { fields: [prospects.productId], references: [products.id] }),
+  financingCompany: one(catalogItems, {
+    fields: [prospects.financingCompanyId],
+    references: [catalogItems.id],
+    relationName: "financingCompany",
+  }),
+  productLines: many(prospectProducts),
   interactions: many(interactions),
   followUps: many(followUps),
 }));
 
 export const prospectProductsRelations = relations(prospectProducts, ({ one }) => ({
-  prospect: one(prospects, { fields: [prospectProducts.prospectId], references: [prospects.id] }),
+  prospect: one(prospects, {
+    fields: [prospectProducts.prospectId],
+    references: [prospects.id],
+  }),
   product: one(products, { fields: [prospectProducts.productId], references: [products.id] }),
 }));
 

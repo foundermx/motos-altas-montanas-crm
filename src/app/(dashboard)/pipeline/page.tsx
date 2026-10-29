@@ -71,6 +71,7 @@ export default async function PipelinePage(props: PageProps<"/pipeline">) {
               canMove={canMove}
               canReorder={canManageCatalogs}
               inactiveStageIds={inactiveStageIds}
+              currentUserId={ctx.userId}
             />
           </>
         )}

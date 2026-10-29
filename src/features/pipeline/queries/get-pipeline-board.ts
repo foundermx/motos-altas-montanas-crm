@@ -7,8 +7,9 @@ import { users } from "@/db/schema/auth";
 import { branches } from "@/db/schema/branches";
 import { followUps } from "@/db/schema/follow-ups";
 import { products } from "@/db/schema/products";
-import { prospectProducts, prospects } from "@/db/schema/prospects";
+import { prospects } from "@/db/schema/prospects";
 import { getActiveStages } from "@/features/catalogs/queries/get-catalog-options";
+import { productSummarySql } from "@/features/prospects/queries/product-summary";
 import { getDataScope, resolveBranchFilter, scopeCondition } from "@/lib/permissions/scope";
 import type { TenantContext } from "@/lib/tenant/types";
 import { fullName } from "@/lib/utils/format";
@@ -48,6 +49,7 @@ function buildWhere(ctx: TenantContext, filters: PipelineFilters): SQL {
         ilike(prospects.lastName, pattern),
         ilike(sql`${prospects.firstName} || ' ' || coalesce(${prospects.lastName}, '')`, pattern),
         ilike(prospects.phone, pattern),
+        /^\d{1,9}$/.test(filters.q) ? eq(prospects.folio, Number(filters.q)) : undefined,
       ),
     );
   }
@@ -87,6 +89,9 @@ export async function getPipelineBoard(
       firstName: prospects.firstName,
       lastName: prospects.lastName,
       phone: prospects.phone,
+      folio: prospects.folio,
+      temperature: prospects.temperature,
+      productId: prospects.productId,
       stageChangedAt: prospects.stageChangedAt,
       rn: sql<number>`row_number() over (partition by ${prospects.stageId} order by ${prospects.stageChangedAt} desc, ${prospects.id})`.as(
         "rn",
@@ -95,24 +100,6 @@ export async function getPipelineBoard(
     .from(prospects)
     .where(where)
     .as("ranked");
-
-  // Primary product per prospect (min() guards against duplicate primaries).
-  const primaryProduct = db
-    .select({
-      prospectId: prospectProducts.prospectId,
-      name: sql<string>`min(${products.name})`.as("primary_product_name"),
-    })
-    .from(prospectProducts)
-    .innerJoin(
-      products,
-      and(
-        eq(products.id, prospectProducts.productId),
-        eq(products.tenantId, prospectProducts.tenantId),
-      ),
-    )
-    .where(and(eq(prospectProducts.tenantId, ctx.tenantId), eq(prospectProducts.isPrimary, true)))
-    .groupBy(prospectProducts.prospectId)
-    .as("pp");
 
   // Pending follow-ups aggregated per prospect: next due date + overdue flag.
   const pendingFollowUps = db
@@ -144,7 +131,9 @@ export async function getPipelineBoard(
         stageChangedAt: ranked.stageChangedAt,
         branchName: branches.name,
         assignedUserName: users.name,
-        primaryProductName: primaryProduct.name,
+        folio: ranked.folio,
+        temperature: ranked.temperature,
+        primaryProductName: productSummarySql(products.name, ranked.id),
         nextFollowUpAt: pendingFollowUps.nextDueAt,
         hasOverdueFollowUp: pendingFollowUps.hasOverdue,
       })
@@ -154,7 +143,10 @@ export async function getPipelineBoard(
         and(eq(branches.id, ranked.branchId), eq(branches.tenantId, ctx.tenantId)),
       )
       .leftJoin(users, eq(users.id, ranked.assignedUserId))
-      .leftJoin(primaryProduct, eq(primaryProduct.prospectId, ranked.id))
+      .leftJoin(
+        products,
+        and(eq(products.id, ranked.productId), eq(products.tenantId, ctx.tenantId)),
+      )
       .leftJoin(pendingFollowUps, eq(pendingFollowUps.prospectId, ranked.id))
       .where(lte(ranked.rn, PIPELINE_COLUMN_LIMIT))
       .orderBy(desc(ranked.stageChangedAt), ranked.id),
@@ -167,6 +159,8 @@ export async function getPipelineBoard(
     const card: PipelineCard = {
       id: r.id,
       fullName: fullName(r.firstName, r.lastName),
+      folio: r.folio,
+      temperature: r.temperature,
       phone: r.phone,
       branchName: r.branchName,
       assignedUserId: r.assignedUserId,

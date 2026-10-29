@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { leadTemperatureEnum } from "@/db/schema/prospects";
 import { getParam, type SearchParams } from "@/lib/utils/search-params";
 import { paginationSchema, periodPresetSchema, uuidSchema } from "@/lib/validation/common";
 
@@ -46,6 +47,10 @@ export const prospectFiltersSchema = z.object({
   ),
   stageId: z.preprocess(emptyToUndefined, optionalUuid),
   productId: z.preprocess(emptyToUndefined, optionalUuid),
+  temperature: z.preprocess(
+    emptyToUndefined,
+    z.enum(leadTemperatureEnum.enumValues).optional().catch(undefined),
+  ),
   period: z.preprocess(emptyToUndefined, periodPresetSchema.optional().catch(undefined)),
   from: z.preprocess(emptyToUndefined, dateOnlySchema.optional().catch(undefined)),
   to: z.preprocess(emptyToUndefined, dateOnlySchema.optional().catch(undefined)),
@@ -63,6 +68,7 @@ export const DEFAULT_PROSPECT_FILTERS: ProspectFilters = {
   assignedUserId: undefined,
   stageId: undefined,
   productId: undefined,
+  temperature: undefined,
   period: undefined,
   from: undefined,
   to: undefined,
@@ -79,6 +85,7 @@ export const PROSPECT_FILTER_KEYS = [
   "assignedUserId",
   "stageId",
   "productId",
+  "temperature",
   "period",
   "from",
   "to",
@@ -104,6 +111,7 @@ export function hasActiveProspectFilters(filters: ProspectFilters): boolean {
     filters.assignedUserId ||
     filters.stageId ||
     filters.productId ||
+    filters.temperature ||
     filters.period ||
     filters.from ||
     filters.to,

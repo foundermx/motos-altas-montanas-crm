@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   ListChecks,
   Settings,
+  ShieldCheck,
   Users,
   UsersRound,
 } from "lucide-react";
@@ -24,6 +25,7 @@ export const NAV_ICONS = {
   catalogs: ListChecks,
   activity: Activity,
   settings: Settings,
+  authorizations: ShieldCheck,
 } satisfies Record<string, LucideIcon>;
 
 export type NavIconKey = keyof typeof NAV_ICONS;

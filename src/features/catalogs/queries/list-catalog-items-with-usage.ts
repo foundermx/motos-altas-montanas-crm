@@ -23,7 +23,7 @@ export type CatalogItemWithUsage = {
 
 /**
  * Correlated count subqueries per type (summed in the outer select):
- *  - contact_method / lead_source → non-deleted prospects
+ *  - contact_method / lead_source / financing_company → non-deleted prospects
  *  - interaction_type             → interactions + follow-ups
  *  - interaction_outcome          → interactions
  */
@@ -38,6 +38,10 @@ function usageCounts(tenantId: string, type: CatalogType): SQL[] {
     case "lead_source":
       return [
         sql`(select count(*) from ${prospects} where ${liveProspects} and ${prospects.sourceId} = ${catalogItems.id})`,
+      ];
+    case "financing_company":
+      return [
+        sql`(select count(*) from ${prospects} where ${liveProspects} and ${prospects.financingCompanyId} = ${catalogItems.id})`,
       ];
     case "interaction_type":
       return [

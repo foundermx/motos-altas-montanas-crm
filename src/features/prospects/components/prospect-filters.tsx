@@ -4,6 +4,9 @@ import { X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { OptionSelect, type SelectOption } from "@/components/shared/option-select";
+
+import { TEMPERATURES } from "../prospect-labels";
+import { useTemperatureLabels } from "./temperature-labels-provider";
 import { SearchInput } from "@/components/shared/search-input";
 import { ExportCsvButton } from "@/components/shared/export-csv-button";
 import { Button } from "@/components/ui/button";
@@ -44,6 +47,12 @@ export function ProspectFilters({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const temperatureLabels = useTemperatureLabels();
+  const temperatureOptions: SelectOption[] = TEMPERATURES.map((t) => ({
+    value: t,
+    label: temperatureLabels[t].label,
+    color: temperatureLabels[t].color,
+  }));
 
   const get = (key: string) => searchParams.get(key) ?? "";
   const period = get("period");
@@ -71,6 +80,7 @@ export function ProspectFilters({
     "assignedUserId",
     "stageId",
     "productId",
+    "temperature",
     "period",
     "from",
     "to",
@@ -79,7 +89,7 @@ export function ProspectFilters({
   return (
     <div className="flex flex-col gap-2">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-        <SearchInput placeholder="Buscar nombre, teléfono o correo" className="col-span-2" />
+        <SearchInput placeholder="Buscar folio, nombre, teléfono o correo" className="col-span-2" />
         {branches ? (
           <OptionSelect
             ariaLabel="Sucursal"
@@ -113,12 +123,20 @@ export function ProspectFilters({
           placeholder="Etapa"
         />
         <OptionSelect
-          ariaLabel="Producto"
+          ariaLabel="Moto"
           value={get("productId")}
           onChange={(v) => setParams({ productId: v })}
           options={products}
-          emptyLabel="Todos los productos"
-          placeholder="Producto"
+          emptyLabel="Todas las motos"
+          placeholder="Moto"
+        />
+        <OptionSelect
+          ariaLabel="Temperatura"
+          value={get("temperature")}
+          onChange={(v) => setParams({ temperature: v })}
+          options={temperatureOptions}
+          emptyLabel="Todas las temperaturas"
+          placeholder="Temperatura"
         />
         <OptionSelect
           ariaLabel="Periodo de creación"

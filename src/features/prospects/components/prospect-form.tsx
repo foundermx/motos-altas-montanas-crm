@@ -8,6 +8,7 @@ import { toast } from "sonner";
 
 import { FormError } from "@/components/shared/form-error";
 import { OptionSelect, type SelectOption } from "@/components/shared/option-select";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { SubmitButton } from "@/components/shared/submit-button";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -25,9 +26,37 @@ import { Textarea } from "@/components/ui/textarea";
 import type { ActionError } from "@/lib/actions/action-result";
 import { applyFieldErrors } from "@/lib/forms/apply-field-errors";
 
+import type {
+  CreditStatus,
+  LeadTemperature,
+  PaymentInstrument,
+  PaymentMethod,
+} from "@/db/schema/prospects";
+
+import { checkProspectDuplicates } from "../actions/check-prospect-duplicates";
 import { createProspect } from "../actions/create-prospect";
 import { updateProspect } from "../actions/update-prospect";
+import {
+  CREDIT_STATUS_LABELS,
+  PAYMENT_INSTRUMENT_LABELS,
+  PAYMENT_METHOD_LABELS,
+  TEMPERATURES,
+} from "../prospect-labels";
 import { prospectFormSchema, type ProspectFormValues } from "../schemas/prospect-schema";
+import { allowsMultipleProducts } from "../services/product-lines";
+import { forcedTemperature, suggestTemperature } from "../services/temperature";
+import { ProductLinesField } from "./product-lines-field";
+import { useTemperatureLabels } from "./temperature-labels-provider";
+
+const PAYMENT_OPTIONS: SelectOption[] = (Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[]).map(
+  (v) => ({ value: v, label: PAYMENT_METHOD_LABELS[v] }),
+);
+const INSTRUMENT_OPTIONS: SelectOption[] = (
+  Object.keys(PAYMENT_INSTRUMENT_LABELS) as PaymentInstrument[]
+).map((v) => ({ value: v, label: PAYMENT_INSTRUMENT_LABELS[v] }));
+const CREDIT_OPTIONS: SelectOption[] = (Object.keys(CREDIT_STATUS_LABELS) as CreditStatus[]).map(
+  (v) => ({ value: v, label: CREDIT_STATUS_LABELS[v] }),
+);
 
 export type AssigneeOption = {
   id: string;
@@ -39,7 +68,10 @@ export type AssigneeOption = {
 export type ProspectFormOptions = {
   contactMethods: SelectOption[];
   sources: SelectOption[];
+  financingCompanies: SelectOption[];
   stages: SelectOption[];
+  /** Stages that cancel the lead (need a reason; never an initial stage). */
+  cancelStageIds: string[];
   products: SelectOption[];
   /** Branch options for tenant-wide roles; `null` when the branch is pinned. */
   branches: SelectOption[] | null;
@@ -52,7 +84,11 @@ export type ProspectFormOptions = {
   defaultStageId: string;
 };
 
-export type ProspectFormInitial = Partial<ProspectFormValues> & { id?: string };
+export type ProspectFormInitial = Partial<ProspectFormValues> & {
+  id?: string;
+  /** Current motos that are no longer active (so the selects can still show them). */
+  currentProducts?: SelectOption[];
+};
 
 type Props = {
   mode: "create" | "edit";
@@ -77,6 +113,12 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [serverError, setServerError] = useState<ActionError | null>(null);
+  const temperatureLabels = useTemperatureLabels();
+  /** Phone already registered (immediate check on blur; the server re-checks on save). */
+  const [phoneDuplicate, setPhoneDuplicate] = useState<string | null>(null);
+  /** Prospects with the same name: a warning the user may override. */
+  const [nameMatches, setNameMatches] = useState<string[]>([]);
+  const [nameConfirmed, setNameConfirmed] = useState(false);
 
   const initialBranch =
     initial?.branchId || options.pinnedBranch?.id || options.branches?.[0]?.value || "";
@@ -92,22 +134,81 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
       branchId: initialBranch,
       assignedUserId: initial?.assignedUserId ?? (options.assigneeLocked ? currentUserId : ""),
       stageId: initial?.stageId ?? options.defaultStageId,
-      productIds: initial?.productIds ?? [],
+      products: initial?.products?.length ? initial.products : [{ productId: "", quantity: "1" }],
+      temperature: initial?.temperature ?? "cold",
+      expectedPurchaseDate: initial?.expectedPurchaseDate ?? "",
+      paymentMethod: initial?.paymentMethod ?? "",
+      paymentInstrument: initial?.paymentInstrument ?? "",
+      financingCompanyId: initial?.financingCompanyId ?? "",
+      creditStatus: initial?.creditStatus ?? "",
+      hasDownPayment: initial?.hasDownPayment ?? false,
       notes: initial?.notes ?? "",
     },
   });
 
   const branchId = form.watch("branchId");
   const assigneeOptions = assigneeOptionsForBranch(options.assignees, branchId ?? "");
+  const paymentMethod = form.watch("paymentMethod");
+  const temperature = form.watch("temperature");
+  const watched = form.watch();
+  const suggested = suggestTemperature({
+    email: watched.email,
+    productId: watched.products[0]?.productId,
+    expectedPurchaseDate: watched.expectedPurchaseDate,
+    paymentMethod: (watched.paymentMethod || null) as PaymentMethod | null,
+    financingCompanyId: watched.financingCompanyId,
+    creditStatus: (watched.creditStatus || null) as CreditStatus | null,
+    hasDownPayment: watched.hasDownPayment,
+  });
+  /** Approved credit ⇒ Caliente, whatever the seller picks (the server applies it too). */
+  const forced = forcedTemperature({
+    paymentMethod: (paymentMethod || null) as PaymentMethod | null,
+    creditStatus: (watched.creditStatus || null) as CreditStatus | null,
+  });
+  const inactiveCurrent = (initial?.currentProducts ?? []).filter(
+    (c) => !options.products.some((p) => p.value === c.value),
+  );
+  const productOptions = [...inactiveCurrent, ...options.products];
+
+  function checkDuplicates() {
+    const { phone, firstName, lastName } = form.getValues();
+    if (!phone && !firstName) return;
+    startTransition(async () => {
+      const result = await checkProspectDuplicates({
+        phone,
+        firstName,
+        lastName,
+        excludeId: initial?.id,
+      });
+      if (result.status !== "success") return;
+      setPhoneDuplicate(result.data.phone);
+      // In edit mode the current name is not a "new" duplicate unless it was renamed.
+      const renamed =
+        mode === "create" ||
+        `${firstName} ${lastName}`.trim().toLowerCase() !==
+          `${initial?.firstName ?? ""} ${initial?.lastName ?? ""}`.trim().toLowerCase();
+      const next = renamed ? result.data.name : [];
+      setNameMatches((prev) => {
+        if (prev.join("|") !== next.join("|")) setNameConfirmed(false);
+        return next;
+      });
+    });
+  }
 
   function onSubmit(values: ProspectFormValues) {
     setServerError(null);
     startTransition(async () => {
+      const payload = { ...values, confirmDuplicateName: nameConfirmed };
       const result =
         mode === "edit" && initial?.id
-          ? await updateProspect({ ...values, id: initial.id })
-          : await createProspect(values);
+          ? await updateProspect({ ...payload, id: initial.id })
+          : await createProspect(payload);
       if (result.status === "error") {
+        if (result.error.code === "CONFLICT" && result.error.fieldErrors?.firstName) {
+          // Same-name warning: show the matches and let the user confirm.
+          setNameMatches(result.error.fieldErrors.firstName);
+          return;
+        }
         applyFieldErrors(form.setError, result.error);
         if (!result.error.fieldErrors || Object.keys(result.error.fieldErrors).length === 0) {
           setServerError(result.error);
@@ -136,7 +237,16 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
                   <FieldLabel htmlFor="p-first">Nombre</FieldLabel>
-                  <Input id="p-first" {...field} autoFocus aria-invalid={fieldState.invalid} />
+                  <Input
+                    id="p-first"
+                    {...field}
+                    autoFocus
+                    aria-invalid={fieldState.invalid}
+                    onBlur={() => {
+                      field.onBlur();
+                      checkDuplicates();
+                    }}
+                  />
                   {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
                 </Field>
               )}
@@ -147,7 +257,15 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
                   <FieldLabel htmlFor="p-last">Apellido</FieldLabel>
-                  <Input id="p-last" {...field} aria-invalid={fieldState.invalid} />
+                  <Input
+                    id="p-last"
+                    {...field}
+                    aria-invalid={fieldState.invalid}
+                    onBlur={() => {
+                      field.onBlur();
+                      checkDuplicates();
+                    }}
+                  />
                   {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
                 </Field>
               )}
@@ -162,9 +280,17 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
                     id="p-phone"
                     {...field}
                     inputMode="tel"
-                    aria-invalid={fieldState.invalid}
+                    aria-invalid={fieldState.invalid || Boolean(phoneDuplicate)}
+                    onBlur={() => {
+                      field.onBlur();
+                      checkDuplicates();
+                    }}
                   />
-                  {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
+                  {fieldState.error ? (
+                    <FieldError>{fieldState.error.message}</FieldError>
+                  ) : phoneDuplicate ? (
+                    <FieldError>Este teléfono ya está registrado: {phoneDuplicate}</FieldError>
+                  ) : null}
                 </Field>
               )}
             />
@@ -202,13 +328,13 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
               name="sourceId"
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="p-source">Fuente</FieldLabel>
+                  <FieldLabel htmlFor="p-source">Origen del lead</FieldLabel>
                   <OptionSelect
                     id="p-source"
                     value={field.value ?? ""}
                     onChange={field.onChange}
                     options={options.sources}
-                    emptyLabel="Sin especificar"
+                    placeholder="Piso, Facebook, prospección…"
                     invalid={fieldState.invalid}
                   />
                   {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
@@ -218,6 +344,29 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
           </div>
         </FieldGroup>
       </FieldSet>
+
+      {nameMatches.length > 0 && !nameConfirmed ? (
+        <Alert>
+          <AlertTitle>Ya hay prospectos con el mismo nombre</AlertTitle>
+          <AlertDescription>
+            <ul className="list-disc pl-4">
+              {nameMatches.map((m) => (
+                <li key={m}>{m.replace(/^Mismo nombre: /, "")}</li>
+              ))}
+            </ul>
+            <p>Si es otra persona (homónimo), puedes continuar.</p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mt-1"
+              onClick={() => setNameConfirmed(true)}
+            >
+              Es otra persona, continuar
+            </Button>
+          </AlertDescription>
+        </Alert>
+      ) : null}
 
       {mode === "create" ? (
         <FieldSet>
@@ -282,7 +431,9 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
                       id="p-stage"
                       value={field.value ?? ""}
                       onChange={field.onChange}
-                      options={options.stages}
+                      options={options.stages.filter(
+                        (s) => !options.cancelStageIds.includes(s.value),
+                      )}
                       invalid={fieldState.invalid}
                     />
                     {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
@@ -295,55 +446,207 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
       ) : null}
 
       <FieldSet>
-        <FieldLegend>Interés comercial</FieldLegend>
+        <FieldLegend>Interés y perfil</FieldLegend>
         <FieldGroup>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <ProductLinesField
+              control={form.control}
+              errors={form.formState.errors}
+              options={productOptions}
+              allowMultiple={allowsMultipleProducts(
+                (paymentMethod || null) as PaymentMethod | null,
+              )}
+            />
+            <Controller
+              control={form.control}
+              name="expectedPurchaseDate"
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
+                  <FieldLabel htmlFor="p-purchase">Fecha estimada de compra</FieldLabel>
+                  <Input
+                    id="p-purchase"
+                    type="date"
+                    {...field}
+                    value={field.value ?? ""}
+                    aria-invalid={fieldState.invalid}
+                  />
+                  {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
+                </Field>
+              )}
+            />
+            <Controller
+              control={form.control}
+              name="paymentMethod"
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
+                  <FieldLabel htmlFor="p-payment">Método de pago</FieldLabel>
+                  <OptionSelect
+                    id="p-payment"
+                    value={field.value ?? ""}
+                    onChange={field.onChange}
+                    options={PAYMENT_OPTIONS}
+                    emptyLabel="Sin definir"
+                    invalid={fieldState.invalid}
+                  />
+                  {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
+                </Field>
+              )}
+            />
+            {paymentMethod === "financed" ? (
+              <Field>
+                <FieldLabel htmlFor="p-instrument">Forma de pago</FieldLabel>
+                <Input id="p-instrument" value={PAYMENT_INSTRUMENT_LABELS.card} readOnly disabled />
+                <FieldDescription>El financiamiento se paga solo con tarjeta.</FieldDescription>
+              </Field>
+            ) : paymentMethod === "cash" ? (
+              <Controller
+                control={form.control}
+                name="paymentInstrument"
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel htmlFor="p-instrument">Forma de pago</FieldLabel>
+                    <OptionSelect
+                      id="p-instrument"
+                      value={field.value ?? ""}
+                      onChange={field.onChange}
+                      options={INSTRUMENT_OPTIONS}
+                      emptyLabel="Sin definir"
+                      invalid={fieldState.invalid}
+                    />
+                    {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
+                  </Field>
+                )}
+              />
+            ) : null}
+            <Controller
+              control={form.control}
+              name="hasDownPayment"
+              render={({ field }) => (
+                <Field orientation="horizontal" className="self-end pb-2">
+                  <Checkbox
+                    id="p-down"
+                    checked={Boolean(field.value)}
+                    onCheckedChange={(v) => field.onChange(v === true)}
+                  />
+                  <FieldLabel htmlFor="p-down">Enganche / apartado realizado</FieldLabel>
+                </Field>
+              )}
+            />
+            {paymentMethod === "financed" ? (
+              <>
+                <Controller
+                  control={form.control}
+                  name="financingCompanyId"
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel htmlFor="p-financing">Financiera</FieldLabel>
+                      <OptionSelect
+                        id="p-financing"
+                        value={field.value ?? ""}
+                        onChange={field.onChange}
+                        options={options.financingCompanies}
+                        emptyLabel="Sin definir"
+                        invalid={fieldState.invalid}
+                      />
+                      {options.financingCompanies.length === 0 ? (
+                        <FieldDescription>Aún no hay financieras en Catálogos.</FieldDescription>
+                      ) : null}
+                      {fieldState.error ? (
+                        <FieldError>{fieldState.error.message}</FieldError>
+                      ) : null}
+                    </Field>
+                  )}
+                />
+                <Controller
+                  control={form.control}
+                  name="creditStatus"
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel htmlFor="p-credit">Estatus del crédito</FieldLabel>
+                      <OptionSelect
+                        id="p-credit"
+                        value={field.value ?? ""}
+                        onChange={(value) => {
+                          field.onChange(value);
+                          if (value === "approved" && temperature !== "hot") {
+                            form.setValue("temperature", "hot", { shouldValidate: true });
+                            toast.info(
+                              `Crédito aprobado: el lead cambió automáticamente a ${temperatureLabels.hot.label}`,
+                            );
+                          }
+                        }}
+                        options={CREDIT_OPTIONS}
+                        emptyLabel="Sin definir"
+                        invalid={fieldState.invalid}
+                      />
+                      {fieldState.error ? (
+                        <FieldError>{fieldState.error.message}</FieldError>
+                      ) : null}
+                    </Field>
+                  )}
+                />
+              </>
+            ) : null}
+          </div>
+
           <Controller
             control={form.control}
-            name="productIds"
+            name="temperature"
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
-                <FieldLabel>Productos de interés</FieldLabel>
+                <FieldLabel>Temperatura</FieldLabel>
+                <div className="flex flex-wrap items-center gap-2" role="radiogroup">
+                  {TEMPERATURES.map((t: LeadTemperature) => {
+                    const selected = (forced ?? field.value) === t;
+                    return (
+                      <Button
+                        key={t}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        variant={selected ? "default" : "outline"}
+                        size="sm"
+                        disabled={forced !== null && !selected}
+                        onClick={() => field.onChange(t)}
+                        style={
+                          selected
+                            ? { backgroundColor: temperatureLabels[t].color, color: "white" }
+                            : undefined
+                        }
+                      >
+                        {temperatureLabels[t].label}
+                      </Button>
+                    );
+                  })}
+                  {!forced && suggested !== temperature ? (
+                    <Button
+                      type="button"
+                      variant="link"
+                      size="sm"
+                      onClick={() =>
+                        form.setValue("temperature", suggested, { shouldValidate: true })
+                      }
+                    >
+                      Sugerido por los datos: {temperatureLabels[suggested].label}
+                    </Button>
+                  ) : null}
+                </div>
+                {forced ? (
+                  <FieldDescription className="text-foreground font-medium">
+                    Con el crédito aprobado el lead pasa automáticamente a{" "}
+                    {temperatureLabels[forced].label}.
+                  </FieldDescription>
+                ) : null}
                 <FieldDescription>
-                  El primero seleccionado se marca como principal.
+                  {temperatureLabels.cold.label}: solo datos básicos. {temperatureLabels.warm.label}
+                  : fecha de compra, correo y método de pago. {temperatureLabels.hot.label}: crédito
+                  aprobado o enganche, listo para cerrar.
                 </FieldDescription>
-                {options.products.length === 0 ? (
-                  <p className="text-muted-foreground text-sm">
-                    No hay productos activos en el catálogo.
-                  </p>
-                ) : (
-                  <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                    {options.products.map((p) => {
-                      const selected = field.value ?? [];
-                      const checked = selected.includes(p.value);
-                      const isPrimary = selected[0] === p.value;
-                      return (
-                        <label
-                          key={p.value}
-                          className="hover:bg-muted/50 flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm"
-                        >
-                          <Checkbox
-                            checked={checked}
-                            onCheckedChange={(next) => {
-                              field.onChange(
-                                next
-                                  ? [...selected, p.value]
-                                  : selected.filter((id) => id !== p.value),
-                              );
-                            }}
-                          />
-                          <span className="truncate">{p.label}</span>
-                          {isPrimary ? (
-                            <span className="text-muted-foreground ml-auto text-xs">principal</span>
-                          ) : null}
-                        </label>
-                      );
-                    })}
-                  </div>
-                )}
                 {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
               </Field>
             )}
           />
+
           <Controller
             control={form.control}
             name="notes"
@@ -366,7 +669,7 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
             Cancelar
           </Button>
         ) : null}
-        <SubmitButton pending={pending}>
+        <SubmitButton pending={pending} disabled={nameMatches.length > 0 && !nameConfirmed}>
           {mode === "edit" ? "Guardar cambios" : "Crear prospecto"}
         </SubmitButton>
       </div>
