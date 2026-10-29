@@ -205,7 +205,12 @@ function MembershipEditForm({
                   <Select
                     value={field.value ?? ""}
                     onValueChange={field.onChange}
-                    disabled={lockRoleAndBranch || branchOptions.length <= 1}
+                    // Only lock when the single option is already chosen: an empty value (e.g. admin →
+                    // seller) must stay selectable or the required branch can never be set.
+                    disabled={
+                      lockRoleAndBranch ||
+                      (branchOptions.length === 1 && field.value === branchOptions[0]?.id)
+                    }
                   >
                     <SelectTrigger
                       id="membership-branch"
