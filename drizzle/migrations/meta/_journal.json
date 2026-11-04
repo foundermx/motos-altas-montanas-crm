@@ -43,6 +43,13 @@
       "when": 1793205787858,
       "tag": "0005_payment_instrument",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1793777532794,
+      "tag": "0006_deletion_note",
+      "breakpoints": true
     }
   ]
 }

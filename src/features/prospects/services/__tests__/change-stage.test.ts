@@ -60,6 +60,7 @@ function prospect(overrides: Partial<Prospect> = {}): Prospect {
     createdByUserId: null,
     deletedAt: null,
     deletionReason: null,
+    deletionNote: null,
     deletedByUserId: null,
     createdAt: new Date("2026-09-01T00:00:00Z"),
     updatedAt: new Date("2026-09-01T00:00:00Z"),

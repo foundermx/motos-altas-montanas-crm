@@ -98,6 +98,7 @@ export default async function ProspectDetailPage(props: PageProps<"/prospects/[i
                   fullName: name,
                   deleteAvailableAt: prospect.deleteAvailableAt.toISOString(),
                   deletableNow: prospect.deletableNow,
+                  isConverted: prospect.isConverted,
                 }}
                 initial={{
                   id: prospect.id,

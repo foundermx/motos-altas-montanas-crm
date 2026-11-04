@@ -95,6 +95,8 @@ export const prospects = pgTable(
     /** Soft delete. Every query must filter `deletedAt IS NULL` unless explicitly auditing. */
     deletedAt: tz(),
     deletionReason: prospectDeletionReasonEnum(),
+    /** Written by whoever deleted it manually; null for the inactivity job. */
+    deletionNote: text(),
     deletedByUserId: text().references(() => users.id, { onDelete: "set null" }),
     ...timestamps,
   },

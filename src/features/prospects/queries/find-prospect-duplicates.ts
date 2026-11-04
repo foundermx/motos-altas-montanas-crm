@@ -19,6 +19,7 @@ export type DuplicateMatch = {
   id: string;
   folio: number;
   fullName: string;
+  branchId: string;
   branchName: string;
   assignedUserName: string | null;
 };
@@ -32,7 +33,8 @@ const normalizedNameSql = sql<string>`trim(regexp_replace(lower(translate(concat
  *
  * Deliberately NOT narrowed by `scopeCondition`: duplicates must be detected across every
  * branch and seller (a seller of another branch cannot register the same person). Only the
- * minimum to explain the block is returned (folio, branch, seller) — never contact data.
+ * minimum to explain the block is returned (folio, branch, seller) — never contact data — and
+ * `describeMatch` hides even that from whoever cannot see the other branch.
  * Soft-deleted prospects are free to be registered again.
  */
 export async function findProspectDuplicates(
@@ -43,6 +45,9 @@ export async function findProspectDuplicates(
   const executor = opts.executor ?? db;
   const phone = normalizePhone(input.phone);
   const name = input.firstName ? normalizePersonName(input.firstName, input.lastName) : "";
+  // Same person captured the other way around ("Núñez" + "María" vs "María" + "Núñez").
+  const reversedName =
+    input.firstName && input.lastName ? normalizePersonName(input.lastName, input.firstName) : name;
 
   const base: (SQL | undefined)[] = [
     eq(prospects.tenantId, ctx.tenantId),
@@ -56,6 +61,7 @@ export async function findProspectDuplicates(
         id: prospects.id,
         folio: prospects.folio,
         fullName: sql<string>`concat_ws(' ', ${prospects.firstName}, ${prospects.lastName})`,
+        branchId: prospects.branchId,
         branchName: branches.name,
         assignedUserName: users.name,
       })
@@ -72,7 +78,7 @@ export async function findProspectDuplicates(
       : Promise.resolve([]),
     name
       ? select()
-          .where(and(...base, sql`${normalizedNameSql} = ${name}`))
+          .where(and(...base, sql`${normalizedNameSql} in (${name}, ${reversedName})`))
           .orderBy(prospects.folio)
           .limit(3)
       : Promise.resolve([]),

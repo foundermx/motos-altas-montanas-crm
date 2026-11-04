@@ -38,6 +38,7 @@ import { cancelFollowUp } from "../actions/cancel-follow-up";
 import { completeFollowUp } from "../actions/complete-follow-up";
 import { deleteFollowUp } from "../actions/delete-follow-up";
 import { updateFollowUp } from "../actions/update-follow-up";
+import { MIN_OVERDUE_NOTE_LENGTH } from "../services/follow-up-limits";
 import { FollowUpFormDialog, type FollowUpFormContext } from "./follow-up-form-dialog";
 
 export type FollowUpItemData = {
@@ -56,6 +57,9 @@ export type FollowUpItemData = {
   isOverdue: boolean;
   canManage: boolean;
   canDelete: boolean;
+  /** Seller + overdue: complete with a note, or reschedule with a reason up to `rescheduleMaxDays`. */
+  overdueLocked: boolean;
+  rescheduleMaxDays: number;
   /** Present in agenda views (links to the prospect). */
   prospect?: { id: string; name: string; phone: string | null } | null;
 };
@@ -183,19 +187,21 @@ export function FollowUpItem({ item, formContext, compact = false }: Props) {
                     <CalendarClock />
                     Reprogramar
                   </DropdownMenuItem>
-                  {formContext ? (
+                  {formContext && !item.overdueLocked ? (
                     <DropdownMenuItem onSelect={() => setEditOpen(true)}>
                       <Pencil />
                       Editar
                     </DropdownMenuItem>
                   ) : null}
-                  <DropdownMenuItem onSelect={() => setCancelOpen(true)}>
-                    <X />
-                    Cancelar
-                  </DropdownMenuItem>
+                  {!item.overdueLocked ? (
+                    <DropdownMenuItem onSelect={() => setCancelOpen(true)}>
+                      <X />
+                      Cancelar
+                    </DropdownMenuItem>
+                  ) : null}
                 </>
               ) : null}
-              {item.canDelete ? (
+              {item.canDelete && !item.overdueLocked ? (
                 <>
                   {isPending ? <DropdownMenuSeparator /> : null}
                   <DropdownMenuItem variant="destructive" onSelect={() => setDeleteOpen(true)}>
@@ -230,6 +236,7 @@ export function FollowUpItem({ item, formContext, compact = false }: Props) {
           open={completeOpen}
           onOpenChange={setCompleteOpen}
           pending={pending}
+          noteRequired={item.overdueLocked}
           onConfirm={(notes) =>
             run(
               () => completeFollowUp({ id: item.id, notes }),
@@ -246,9 +253,10 @@ export function FollowUpItem({ item, formContext, compact = false }: Props) {
           onOpenChange={setRescheduleOpen}
           pending={pending}
           current={item.dueAt}
-          onConfirm={(dueAt) =>
+          lockedMaxDays={item.overdueLocked ? item.rescheduleMaxDays : null}
+          onConfirm={(dueAt, rescheduleReason) =>
             run(
-              () => updateFollowUp({ id: item.id, dueAt }),
+              () => updateFollowUp({ id: item.id, dueAt, rescheduleReason }),
               "Seguimiento reprogramado",
               () => setRescheduleOpen(false),
             )
@@ -297,23 +305,30 @@ function CompleteDialog({
   open,
   onOpenChange,
   pending,
+  noteRequired,
   onConfirm,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   pending: boolean;
+  noteRequired: boolean;
   onConfirm: (notes: string) => void;
 }) {
   const [notes, setNotes] = useState("");
+  const noteOk = !noteRequired || notes.trim().length >= MIN_OVERDUE_NOTE_LENGTH;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Completar seguimiento</DialogTitle>
-          <DialogDescription>Opcionalmente registra cómo fue.</DialogDescription>
+          <DialogDescription>
+            {noteRequired
+              ? "Seguimiento vencido: escribe qué pasó. Queda registrado."
+              : "Opcionalmente registra cómo fue."}
+          </DialogDescription>
         </DialogHeader>
         <Field>
-          <FieldLabel htmlFor="complete-notes">Notas</FieldLabel>
+          <FieldLabel htmlFor="complete-notes">{noteRequired ? "Qué pasó" : "Notas"}</FieldLabel>
           <Textarea
             id="complete-notes"
             rows={3}
@@ -325,7 +340,12 @@ function CompleteDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>
             Cancelar
           </Button>
-          <SubmitButton type="button" pending={pending} onClick={() => onConfirm(notes)}>
+          <SubmitButton
+            type="button"
+            pending={pending}
+            disabled={!noteOk}
+            onClick={() => onConfirm(notes)}
+          >
             Completar
           </SubmitButton>
         </DialogFooter>
@@ -339,22 +359,32 @@ function RescheduleDialog({
   onOpenChange,
   pending,
   current,
+  lockedMaxDays,
   onConfirm,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   pending: boolean;
   current: Date;
-  onConfirm: (dueAtIso: string) => void;
+  /** Set when the follow-up is locked: asks for a reason and states the limit. */
+  lockedMaxDays: number | null;
+  onConfirm: (dueAtIso: string, reason?: string) => void;
 }) {
   const [value, setValue] = useState(toDateTimeLocalValue(current));
+  const [reason, setReason] = useState("");
   const iso = dateTimeLocalToIso(value);
+  const locked = lockedMaxDays !== null;
+  const reasonOk = !locked || reason.trim().length >= MIN_OVERDUE_NOTE_LENGTH;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>Reprogramar</DialogTitle>
-          <DialogDescription>Elige la nueva fecha y hora.</DialogDescription>
+          <DialogDescription>
+            {locked
+              ? `Seguimiento vencido: puedes moverlo hasta ${lockedMaxDays === 1 ? "1 día" : `${lockedMaxDays} días`} y con motivo. Queda registrado.`
+              : "Elige la nueva fecha y hora."}
+          </DialogDescription>
         </DialogHeader>
         <Field>
           <FieldLabel htmlFor="reschedule-due">Fecha y hora</FieldLabel>
@@ -365,6 +395,19 @@ function RescheduleDialog({
             onChange={(e) => setValue(e.target.value)}
           />
         </Field>
+        {locked ? (
+          <Field>
+            <FieldLabel htmlFor="reschedule-reason">Motivo</FieldLabel>
+            <Textarea
+              id="reschedule-reason"
+              rows={3}
+              maxLength={500}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="Ej. el cliente pidió que le llame la próxima semana"
+            />
+          </Field>
+        ) : null}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>
             Cancelar
@@ -372,8 +415,8 @@ function RescheduleDialog({
           <SubmitButton
             type="button"
             pending={pending}
-            disabled={!iso}
-            onClick={() => onConfirm(iso)}
+            disabled={!iso || !reasonOk}
+            onClick={() => onConfirm(iso, locked ? reason.trim() : undefined)}
           >
             Guardar
           </SubmitButton>

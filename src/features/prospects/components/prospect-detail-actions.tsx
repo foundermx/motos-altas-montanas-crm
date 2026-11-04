@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
-import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { OptionSelect, type SelectOption } from "@/components/shared/option-select";
 import { SubmitButton } from "@/components/shared/submit-button";
 import { Button } from "@/components/ui/button";
@@ -36,6 +35,7 @@ import { formatDate } from "@/lib/utils/format";
 
 import { assignProspect } from "../actions/assign-prospect";
 import { changeProspectStage } from "../actions/change-prospect-stage";
+import { DeleteProspectDialog } from "./delete-prospect-dialog";
 import { deleteProspect } from "../actions/delete-prospect";
 import { transferProspectBranch } from "../actions/transfer-prospect-branch";
 import { CancelProspectDialog } from "./cancel-prospect-dialog";
@@ -51,6 +51,7 @@ type Props = {
     /** ISO date from which a manager may delete it (inactivity minimum). */
     deleteAvailableAt: string;
     deletableNow: boolean;
+    isConverted: boolean;
   };
   initial: ProspectFormInitial;
   options: ProspectFormOptions;
@@ -162,18 +163,22 @@ export function ProspectDetailActions({
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   variant="destructive"
-                  disabled={!prospect.deletableNow}
+                  disabled={!prospect.deletableNow || prospect.isConverted}
                   onSelect={() => setDeleteOpen(true)}
                   title={
-                    prospect.deletableNow
-                      ? undefined
-                      : `Solo tras el periodo mínimo sin actividad (desde ${formatDate(prospect.deleteAvailableAt)})`
+                    prospect.isConverted
+                      ? "Una venta cerrada no se puede eliminar"
+                      : prospect.deletableNow
+                        ? undefined
+                        : `Solo tras el periodo mínimo sin actividad (desde ${formatDate(prospect.deleteAvailableAt)})`
                   }
                 >
                   <Trash2 />
-                  {prospect.deletableNow
-                    ? "Eliminar"
-                    : `Eliminar (desde ${formatDate(prospect.deleteAvailableAt)})`}
+                  {prospect.isConverted
+                    ? "Eliminar (venta cerrada)"
+                    : prospect.deletableNow
+                      ? "Eliminar"
+                      : `Eliminar (desde ${formatDate(prospect.deleteAvailableAt)})`}
                 </DropdownMenuItem>
               </>
             ) : null}
@@ -273,17 +278,14 @@ export function ProspectDetailActions({
         }
       />
 
-      <ConfirmDialog
+      <DeleteProspectDialog
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
-        title="Eliminar prospecto"
-        description={`${prospect.fullName} dejará de aparecer en listados, pipeline y métricas y su teléfono quedará libre para registrarse de nuevo. Su historial se conserva para auditoría y cuenta en el reporte de eliminados.`}
-        confirmLabel="Eliminar"
-        destructive
+        prospectName={prospect.fullName}
         pending={pending}
-        onConfirm={() =>
+        onConfirm={(note) =>
           run(
-            () => deleteProspect({ id: prospect.id }),
+            () => deleteProspect({ id: prospect.id, note }),
             "Prospecto eliminado",
             () => {
               router.push("/prospects");

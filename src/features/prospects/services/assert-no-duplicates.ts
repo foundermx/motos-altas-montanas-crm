@@ -2,6 +2,7 @@ import "server-only";
 
 import type { DbExecutor } from "@/db/client";
 import { AppError } from "@/lib/errors/app-error";
+import { canAccessBranch, type ScopeActor } from "@/lib/permissions/scope";
 import type { TenantContext } from "@/lib/tenant/types";
 
 import { formatFolio } from "../prospect-labels";
@@ -11,7 +12,9 @@ import {
   type DuplicateMatch,
 } from "../queries/find-prospect-duplicates";
 
-export function describeMatch(m: DuplicateMatch): string {
+/** Details only for matches the actor can see; another branch's lead is not their business. */
+export function describeMatch(actor: ScopeActor, m: DuplicateMatch): string {
+  if (!canAccessBranch(actor, m.branchId)) return "en otra sucursal";
   return `${formatFolio(m.folio)} ${m.fullName} · ${m.branchName}${m.assignedUserName ? ` · ${m.assignedUserName}` : ""}`;
 }
 
@@ -46,12 +49,12 @@ export async function assertNoDuplicateProspect(
   );
   if (dup.phone) {
     throw AppError.validation("Este teléfono ya está registrado", {
-      phone: [`Ya registrado: ${describeMatch(dup.phone)}`],
+      phone: [`Ya registrado: ${describeMatch(ctx, dup.phone)}`],
     });
   }
   if (dup.name.length > 0 && !input.confirmDuplicateName) {
     throw new AppError("CONFLICT", "Ya existe un prospecto con el mismo nombre", {
-      fieldErrors: { firstName: dup.name.map((m) => `Mismo nombre: ${describeMatch(m)}`) },
+      fieldErrors: { firstName: dup.name.map((m) => `Mismo nombre: ${describeMatch(ctx, m)}`) },
     });
   }
 }

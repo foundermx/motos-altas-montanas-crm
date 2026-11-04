@@ -16,3 +16,4 @@ Decisiones importantes del proyecto. Formato corto: contexto → decisión → c
 | [010](010-client-requirements-part-2.md) | Requerimientos parte 2: cancelación con motivo, sesión por inactividad, bajas con transferencia, WhatsApp Meta |
 | [011](011-multi-product-cash-leads.md)   | Varias motos por lead (con cantidad) solo de contado; `prospect_products` + moto principal                     |
 | [012](012-client-requirements-part-3.md) | Parte 3: correo obligatorio, inactividad por temperatura (Frío se borra, Tibio/Caliente avisa), leads activos  |
+| [013](013-client-review-hardening.md)    | Revisión: bloqueo por vencidos sin atajos, teléfono de 10 dígitos, ventas no se eliminan, topes y motivos      |

@@ -9,7 +9,16 @@ import { toast } from "sonner";
 import { FormError } from "@/components/shared/form-error";
 import { OptionSelect, type SelectOption } from "@/components/shared/option-select";
 import { SubmitButton } from "@/components/shared/submit-button";
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+} from "@/components/ui/field";
+import { FOLLOW_UP_RESCHEDULE_DAYS_OPTIONS } from "@/features/follow-ups/services/follow-up-limits";
 import { Input } from "@/components/ui/input";
 import type { ActionError } from "@/lib/actions/action-result";
 import {
@@ -71,6 +80,11 @@ const IDLE_OPTIONS: SelectOption[] = SESSION_IDLE_MINUTES_OPTIONS.map((m) => ({
   label: m === 60 ? "1 hora" : `${m} minutos`,
 }));
 
+const RESCHEDULE_DAYS_OPTIONS: SelectOption[] = FOLLOW_UP_RESCHEDULE_DAYS_OPTIONS.map((d) => ({
+  value: String(d),
+  label: d === 1 ? "1 día" : `${d} días`,
+}));
+
 type Props = {
   tenant: {
     name: string;
@@ -81,6 +95,7 @@ type Props = {
     prospectDeleteAfterMonths: number;
     prospectAutoDeleteMonths: number;
     sessionIdleMinutes: number;
+    followUpRescheduleDays: number;
   };
 };
 
@@ -107,6 +122,7 @@ export function TenantSettingsForm({ tenant }: Props) {
       prospectDeleteAfterMonths: String(tenant.prospectDeleteAfterMonths),
       prospectAutoDeleteMonths: String(tenant.prospectAutoDeleteMonths),
       sessionIdleMinutes: String(tenant.sessionIdleMinutes),
+      followUpRescheduleDays: String(tenant.followUpRescheduleDays),
     },
   });
 
@@ -277,6 +293,34 @@ export function TenantSettingsForm({ tenant }: Props) {
             </Field>
           )}
         />
+        <FieldSet>
+          <FieldLegend>Configuración avanzada</FieldLegend>
+          <Controller
+            control={form.control}
+            name="followUpRescheduleDays"
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
+                <FieldLabel htmlFor="tenant-reschedule-days">
+                  Reprogramar seguimientos vencidos hasta
+                </FieldLabel>
+                <OptionSelect
+                  id="tenant-reschedule-days"
+                  value={field.value}
+                  onChange={field.onChange}
+                  options={RESCHEDULE_DAYS_OPTIONS}
+                  invalid={fieldState.invalid}
+                  className="w-full sm:max-w-[calc(50%-0.5rem)]"
+                />
+                <FieldDescription>
+                  Un vendedor con un seguimiento vencido solo puede completarlo escribiendo qué
+                  pasó, o moverlo este máximo de días y con motivo. Cancelarlo o eliminarlo le toca
+                  a un gerente.
+                </FieldDescription>
+                {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
+              </Field>
+            )}
+          />
+        </FieldSet>
       </FieldGroup>
       <FormError error={serverError} />
       <div>

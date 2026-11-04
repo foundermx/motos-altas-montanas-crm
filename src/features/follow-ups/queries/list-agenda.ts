@@ -36,6 +36,8 @@ export type AgendaItem = {
 
 export type AgendaResult = {
   items: AgendaItem[];
+  /** More rows matched than `AGENDA_MAX_ITEMS`: the UI must say the list is partial. */
+  truncated: boolean;
   /** Effective filters after scope narrowing (what the UI should display as selected). */
   effective: { assignedUserId: string | null; status: AgendaFilters["status"] };
   /** Members selectable in the "responsable" filter (empty for sellers). */
@@ -76,7 +78,7 @@ function resolveAssigneeFilter(
 }
 
 /** Safety cap for the agenda (a week or a pending list never legitimately exceeds this). */
-const AGENDA_MAX_ITEMS = 500;
+export const AGENDA_MAX_ITEMS = 500;
 
 export async function listAgenda(
   ctx: TenantContext,
@@ -122,7 +124,7 @@ export async function listAgenda(
       .leftJoin(catalogItems, eq(catalogItems.id, followUps.typeId))
       .where(and(...conditions))
       .orderBy(asc(followUps.dueAt), asc(followUps.createdAt))
-      .limit(AGENDA_MAX_ITEMS),
+      .limit(AGENDA_MAX_ITEMS + 1),
     db
       .select({ dueAt: followUps.dueAt })
       .from(followUps)
@@ -133,13 +135,17 @@ export async function listAgenda(
       .where(and(...base, eq(followUps.status, "pending"))),
   ]);
 
-  const items: AgendaItem[] = rows.map(({ prospectFirstName, prospectLastName, ...r }) => ({
-    ...r,
-    prospectName: fullName(prospectFirstName, prospectLastName),
-  }));
+  const truncated = rows.length > AGENDA_MAX_ITEMS;
+  const items: AgendaItem[] = rows
+    .slice(0, AGENDA_MAX_ITEMS)
+    .map(({ prospectFirstName, prospectLastName, ...r }) => ({
+      ...r,
+      prospectName: fullName(prospectFirstName, prospectLastName),
+    }));
 
   return {
     items,
+    truncated,
     effective: { assignedUserId, status: filters.status },
     userOptions,
     summary: bucketCounts(bucketFollowUps(pendingRows, new Date(), tenantTimeZone(ctx))),
