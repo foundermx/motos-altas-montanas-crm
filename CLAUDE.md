@@ -252,7 +252,9 @@ API listo sin envío (`WHATSAPP_PROVIDER=meta` + `META_*`), cron diario a las 8:
 con cantidad, solo de contado (ADR 011). Parte 3 (ADR 012): correo obligatorio; la auto-eliminación por
 inactividad solo aplica a Fríos y de Tibios/Calientes se notifica a vendedor y gerente (`stale-lead-alerts.ts`);
 leads activos por vendedor/sucursal en el dashboard; crédito aprobado ⇒ Caliente automático; forma de pago
-tarjeta/efectivo; actividad de usuarios 3 meses por defecto. Pendiente de negocio: plantilla/cuenta de WhatsApp Business, importación masiva.
+tarjeta/efectivo; actividad de usuarios 3 meses por defecto. Revisión (ADR 013): vencidos del vendedor solo se completan con nota o se reprograman con motivo y hasta N días
+(`followUpRescheduleDays`, en Configuración avanzada); teléfono de 10 dígitos con o sin prefijo de México; ventas no se eliminan;
+seguimientos a máximo 12 meses; eliminar pide motivo; datos de otra sucursal ocultos en avisos de duplicado. Pendiente de negocio: plantilla/cuenta de WhatsApp Business, importación masiva.
 
 ## Decisiones registradas (ver docs/adr/)
 

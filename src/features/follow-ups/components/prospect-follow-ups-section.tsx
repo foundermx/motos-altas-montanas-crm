@@ -10,9 +10,11 @@ import { getAssignableUsers } from "@/features/users/queries/get-assignable-user
 import { getDataScope } from "@/lib/permissions/scope";
 import { requireTenantContext } from "@/lib/tenant/get-tenant-context";
 
+import { overdueCutoff } from "../queries/count-overdue-follow-ups";
 import { listProspectFollowUps } from "../queries/list-prospect-follow-ups";
 import { canDeleteFollowUp } from "../services/can-delete-follow-up";
 import { isOverdue } from "../services/bucket-follow-ups";
+import { isOverdueLocked, tenantFollowUpRescheduleDays } from "../services/follow-up-limits";
 import { NewFollowUpButton, type FollowUpFormContext } from "./follow-up-form-dialog";
 import { FollowUpItem, type FollowUpItemData } from "./follow-up-item";
 
@@ -49,6 +51,8 @@ export async function ProspectFollowUpsSection({
       }
     : null;
 
+  const cutoff = overdueCutoff(ctx, now);
+  const rescheduleMaxDays = tenantFollowUpRescheduleDays(ctx.tenant.settings);
   const items: FollowUpItemData[] = rows.map((r) => ({
     id: r.id,
     title: r.title,
@@ -64,6 +68,8 @@ export async function ProspectFollowUpsSection({
     isOverdue: r.status === "pending" && isOverdue(r.dueAt, now),
     canManage: canEdit,
     canDelete: canEdit && canDeleteFollowUp(ctx, r),
+    overdueLocked: isOverdueLocked(ctx, r, cutoff),
+    rescheduleMaxDays,
   }));
   const pendingItems = items.filter((i) => i.status === "pending");
   const doneItems = items.filter((i) => i.status !== "pending");

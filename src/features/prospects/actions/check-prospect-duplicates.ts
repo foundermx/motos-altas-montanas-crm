@@ -15,8 +15,8 @@ export async function checkProspectDuplicates(input: unknown) {
       handler: async ({ input, ctx }) => {
         const dup = await findProspectDuplicates(ctx, input, { excludeId: input.excludeId });
         return {
-          phone: dup.phone ? describeMatch(dup.phone) : null,
-          name: dup.name.map(describeMatch),
+          phone: dup.phone ? describeMatch(ctx, dup.phone) : null,
+          name: dup.name.map((m) => describeMatch(ctx, m)),
         };
       },
     },

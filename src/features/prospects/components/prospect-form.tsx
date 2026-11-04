@@ -521,15 +521,19 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
             <Controller
               control={form.control}
               name="hasDownPayment"
-              render={({ field }) => (
-                <Field orientation="horizontal" className="self-end pb-2">
-                  <Checkbox
-                    id="p-down"
-                    checked={Boolean(field.value)}
-                    onCheckedChange={(v) => field.onChange(v === true)}
-                  />
-                  <FieldLabel htmlFor="p-down">Enganche / apartado realizado</FieldLabel>
-                </Field>
+              render={({ field, fieldState }) => (
+                <div className="flex flex-col gap-2 self-end pb-2">
+                  <Field orientation="horizontal" data-invalid={fieldState.invalid}>
+                    <Checkbox
+                      id="p-down"
+                      checked={Boolean(field.value)}
+                      onCheckedChange={(v) => field.onChange(v === true)}
+                      aria-invalid={fieldState.invalid}
+                    />
+                    <FieldLabel htmlFor="p-down">Enganche / apartado realizado</FieldLabel>
+                  </Field>
+                  {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
+                </div>
               )}
             />
             {paymentMethod === "financed" ? (

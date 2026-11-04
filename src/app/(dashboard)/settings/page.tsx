@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+
+import { tenantFollowUpRescheduleDays } from "@/features/follow-ups/services/follow-up-limits";
 import { forbidden } from "next/navigation";
 
 import { AppHeader } from "@/components/layout/app-header";
@@ -44,6 +46,7 @@ export default async function SettingsPage() {
                 prospectDeleteAfterMonths: tenantProspectDeleteAfterMonths(ctx.tenant.settings),
                 prospectAutoDeleteMonths: tenantProspectAutoDeleteMonths(ctx.tenant.settings),
                 sessionIdleMinutes: tenantSessionIdleMinutes(ctx.tenant.settings),
+                followUpRescheduleDays: tenantFollowUpRescheduleDays(ctx.tenant.settings),
               }}
             />
           </CardContent>
