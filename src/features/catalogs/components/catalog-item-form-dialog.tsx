@@ -41,7 +41,7 @@ export function CatalogItemFormDialog({ type, open, onOpenChange, item }: Props)
   const noun = CATALOG_TYPE_SINGULAR[type];
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-sm">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{item ? `Editar ${noun}` : `Nuevo ${noun}`}</DialogTitle>
           <DialogDescription>

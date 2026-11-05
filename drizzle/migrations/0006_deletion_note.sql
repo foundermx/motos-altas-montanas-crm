@@ -1,0 +1,1 @@
+ALTER TABLE "prospects" ADD COLUMN "deletion_note" text;

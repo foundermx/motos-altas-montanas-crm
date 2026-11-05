@@ -23,12 +23,12 @@ export function ChartCard({
   children,
 }: Props) {
   return (
-    <Card size="sm" className={cn("min-w-0", className)}>
+    <Card className={cn("min-w-0", className)}>
       <CardHeader>
         <CardTitle>{title}</CardTitle>
         {description ? <CardDescription>{description}</CardDescription> : null}
       </CardHeader>
-      <CardContent>
+      <CardContent className="flex-1">
         {empty ? (
           <div className="text-muted-foreground flex h-48 flex-col items-center justify-center gap-2 rounded-lg border border-dashed text-sm">
             <BarChart3 className="size-5" aria-hidden />

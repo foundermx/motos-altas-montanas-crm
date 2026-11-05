@@ -7,9 +7,11 @@ import { getProspectOrThrow } from "@/features/prospects/queries/get-prospect-or
 import { assertAssignable } from "@/features/users/queries/get-assignable-users";
 import { recordActivity } from "@/lib/audit";
 import { runAction } from "@/lib/actions/run-action";
+import { AppError } from "@/lib/errors/app-error";
 import { fullName } from "@/lib/utils/format";
 
 import { createFollowUpSchema } from "../schemas/follow-up-schema";
+import { exceedsFollowUpHorizon, MAX_FOLLOW_UP_MONTHS_AHEAD } from "../services/follow-up-limits";
 import { revalidateFollowUpPaths } from "../services/revalidate";
 
 /** Schedules a follow-up for a prospect. Default assignee: the prospect's seller, else the actor. */
@@ -19,6 +21,11 @@ export async function createFollowUp(input: unknown) {
       schema: createFollowUpSchema,
       permission: "follow_ups:manage",
       handler: async ({ input, ctx }) => {
+        if (exceedsFollowUpHorizon(input.dueAt, new Date())) {
+          throw AppError.validation(`Máximo ${MAX_FOLLOW_UP_MONTHS_AHEAD} meses a futuro`, {
+            dueAt: [`Máximo ${MAX_FOLLOW_UP_MONTHS_AHEAD} meses a futuro`],
+          });
+        }
         const prospect = await getProspectOrThrow(ctx, input.prospectId);
         const assignedUserId = input.assignedUserId ?? prospect.assignedUserId ?? ctx.userId;
         const assignee = await assertAssignable(ctx, assignedUserId, prospect.branchId);

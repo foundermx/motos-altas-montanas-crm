@@ -72,7 +72,7 @@ export function CreationBlocked({ overdue, pendingRequestAt }: Props) {
           </AlertDescription>
         </Alert>
       ) : (
-        <div className="flex flex-col gap-3 rounded-lg border p-4">
+        <div className="bg-card ring-foreground/5 flex flex-col gap-3 rounded-2xl p-6 shadow-(--card-shadow) ring-1">
           <Field>
             <FieldLabel htmlFor="exception-reason">Motivo (opcional)</FieldLabel>
             <Textarea

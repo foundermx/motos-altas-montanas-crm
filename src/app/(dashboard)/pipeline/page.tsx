@@ -39,12 +39,9 @@ export default async function PipelinePage(props: PageProps<"/pipeline">) {
 
   return (
     <>
-      <AppHeader />
+      <AppHeader title="Pipeline" />
       <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">
-        <PageHeader
-          title="Pipeline"
-          description="Arrastra los prospectos entre etapas o usa el menú de cada tarjeta."
-        />
+        <PageHeader description="Arrastra los prospectos entre etapas o usa el menú de cada tarjeta." />
         {board.stages.length === 0 ? (
           <EmptyState
             title="No hay etapas configuradas"

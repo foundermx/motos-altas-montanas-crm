@@ -7,24 +7,17 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
-import { DataTableShell } from "@/components/shared/data-table-shell";
 import { EmptyState } from "@/components/shared/empty-state";
+import { PageHeader } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { Building2 } from "lucide-react";
 
 import { setBranchActive } from "../actions/set-branch-active";
@@ -77,14 +70,17 @@ export function BranchTable({ branches, canCreate, canUpdate }: Props) {
 
   return (
     <>
-      <div className="flex items-center justify-end">
-        {canCreate ? (
-          <Button onClick={openCreate}>
-            <Plus />
-            Nueva sucursal
-          </Button>
-        ) : null}
-      </div>
+      <PageHeader
+        description="Administra las sucursales de la organización."
+        actions={
+          canCreate ? (
+            <Button onClick={openCreate}>
+              <Plus />
+              Nueva sucursal
+            </Button>
+          ) : undefined
+        }
+      />
 
       {branches.length === 0 ? (
         <EmptyState
@@ -94,43 +90,38 @@ export function BranchTable({ branches, canCreate, canUpdate }: Props) {
           action={canCreate ? <Button onClick={openCreate}>Nueva sucursal</Button> : undefined}
         />
       ) : (
-        <DataTableShell>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Nombre</TableHead>
-                <TableHead>Código</TableHead>
-                <TableHead>Ciudad</TableHead>
-                <TableHead>Teléfono</TableHead>
-                <TableHead className="text-right">Usuarios</TableHead>
-                <TableHead className="text-right">Prospectos</TableHead>
-                <TableHead>Estado</TableHead>
-                {canUpdate ? <TableHead className="w-10" /> : null}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {branches.map((b) => (
-                <TableRow key={b.id} className={b.isActive ? undefined : "opacity-60"}>
-                  <TableCell className="font-medium">
-                    <Link href={`/branches/${b.id}`} className="hover:underline">
-                      {b.name}
-                    </Link>
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">{b.code ?? "—"}</TableCell>
-                  <TableCell>{b.city ?? "—"}</TableCell>
-                  <TableCell>{b.phone ?? "—"}</TableCell>
-                  <TableCell className="text-right tabular-nums">{b.memberCount}</TableCell>
-                  <TableCell className="text-right tabular-nums">{b.prospectCount}</TableCell>
-                  <TableCell>
+        <ul className="grid gap-4 xl:grid-cols-2">
+          {branches.map((b) => (
+            <li key={b.id} className={b.isActive ? undefined : "opacity-60"}>
+              <Card className="h-full">
+                <CardContent className="flex h-full flex-col gap-5">
+                  <div className="flex items-start gap-3">
+                    <span className="bg-card text-primary flex size-12 shrink-0 items-center justify-center rounded-full border">
+                      <Building2 className="size-6" aria-hidden />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <Link
+                        href={`/branches/${b.id}`}
+                        className="text-xl font-medium hover:underline"
+                      >
+                        {b.name}
+                      </Link>
+                      <p className="text-muted-foreground text-sm">
+                        {[b.code, b.city, b.phone].filter(Boolean).join(" · ") || "—"}
+                      </p>
+                    </div>
                     <Badge variant={b.isActive ? "secondary" : "outline"}>
                       {b.isActive ? "Activa" : "Inactiva"}
                     </Badge>
-                  </TableCell>
-                  {canUpdate ? (
-                    <TableCell>
+                    {canUpdate ? (
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon-sm" aria-label="Acciones">
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            className="-mt-1.5 -mr-1.5"
+                            aria-label="Acciones"
+                          >
                             <MoreHorizontal />
                           </Button>
                         </DropdownMenuTrigger>
@@ -150,13 +141,27 @@ export function BranchTable({ branches, canCreate, canUpdate }: Props) {
                           ) : null}
                         </DropdownMenuContent>
                       </DropdownMenu>
-                    </TableCell>
-                  ) : null}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </DataTableShell>
+                    ) : null}
+                  </div>
+                  <dl className="mt-auto grid grid-cols-2 gap-3">
+                    <div className="rounded-2xl border px-4 py-3">
+                      <dt className="text-muted-foreground text-sm">Usuarios</dt>
+                      <dd className="text-3xl font-bold tracking-tight tabular-nums">
+                        {b.memberCount}
+                      </dd>
+                    </div>
+                    <div className="rounded-2xl border px-4 py-3">
+                      <dt className="text-muted-foreground text-sm">Prospectos</dt>
+                      <dd className="text-3xl font-bold tracking-tight tabular-nums">
+                        {b.prospectCount}
+                      </dd>
+                    </div>
+                  </dl>
+                </CardContent>
+              </Card>
+            </li>
+          ))}
+        </ul>
       )}
 
       <BranchFormSheet open={sheetOpen} onOpenChange={setSheetOpen} branch={editing} />

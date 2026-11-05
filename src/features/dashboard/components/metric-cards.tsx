@@ -2,7 +2,6 @@ import type { LucideIcon } from "lucide-react";
 import {
   AlarmClock,
   CalendarClock,
-  Percent,
   Sparkles,
   ThumbsDown,
   Trophy,
@@ -10,12 +9,13 @@ import {
   Users,
 } from "lucide-react";
 
-import { Card, CardContent } from "@/components/ui/card";
-import { formatNumber, formatPercent } from "@/lib/utils/format";
-import { cn } from "@/lib/utils";
+import { StatCard, type StatTone } from "@/components/shared/stat-card";
+import { formatNumber } from "@/lib/utils/format";
 
-import { CONVERSION_RATE_LABEL } from "../lib/metrics";
 import type { DashboardMetrics } from "../queries/get-metrics";
+
+/** Shared with the skeleton so streaming causes no layout shift. */
+export const METRICS_GRID = "grid grid-cols-2 gap-4 lg:grid-cols-4";
 
 type Kpi = {
   key: keyof DashboardMetrics;
@@ -23,7 +23,8 @@ type Kpi = {
   hint: string;
   icon: LucideIcon;
   value: string;
-  tone?: "default" | "warning";
+  tone: StatTone;
+  className?: string;
 };
 
 export function MetricCards({
@@ -40,6 +41,7 @@ export function MetricCards({
       hint: "Total en tu alcance",
       icon: Users,
       value: formatNumber(metrics.totalProspects),
+      tone: "orange",
     },
     {
       key: "newInPeriod",
@@ -47,6 +49,7 @@ export function MetricCards({
       hint: periodLabel,
       icon: Sparkles,
       value: formatNumber(metrics.newInPeriod),
+      tone: "blue",
     },
     {
       key: "interested",
@@ -54,6 +57,7 @@ export function MetricCards({
       hint: "Etapa actual",
       icon: UserRound,
       value: formatNumber(metrics.interested),
+      tone: "violet",
     },
     {
       key: "inFollowUp",
@@ -61,6 +65,7 @@ export function MetricCards({
       hint: "Etapa actual",
       icon: CalendarClock,
       value: formatNumber(metrics.inFollowUp),
+      tone: "lilac",
     },
     {
       key: "notInterested",
@@ -68,6 +73,7 @@ export function MetricCards({
       hint: "Etapa actual",
       icon: ThumbsDown,
       value: formatNumber(metrics.notInterested),
+      tone: "gray",
     },
     {
       key: "converted",
@@ -75,13 +81,7 @@ export function MetricCards({
       hint: periodLabel,
       icon: Trophy,
       value: formatNumber(metrics.converted),
-    },
-    {
-      key: "conversionRate",
-      label: "Tasa de conversión",
-      hint: CONVERSION_RATE_LABEL,
-      icon: Percent,
-      value: formatPercent(metrics.conversionRate),
+      tone: "green",
     },
     {
       key: "pendingFollowUps",
@@ -92,47 +92,23 @@ export function MetricCards({
           : "Sin vencidos",
       icon: AlarmClock,
       value: formatNumber(metrics.pendingFollowUps),
-      tone: metrics.overdueFollowUps > 0 ? "warning" : "default",
+      tone: metrics.overdueFollowUps > 0 ? "red" : "orange",
+      className: "col-span-2",
     },
   ];
 
   return (
-    <div
-      className="grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-8"
-      data-testid="metric-cards"
-    >
+    <div className={METRICS_GRID} data-testid="metric-cards">
       {kpis.map((k) => (
-        <Card key={k.key} size="sm" className="gap-0 overflow-hidden">
-          <CardContent className="flex flex-col gap-2">
-            <div className="flex items-start justify-between gap-2">
-              <span className="text-muted-foreground min-w-0 truncate text-xs font-medium">
-                {k.label}
-              </span>
-              <span
-                className={cn(
-                  "flex size-7 shrink-0 items-center justify-center rounded-full",
-                  k.tone === "warning"
-                    ? "bg-destructive/10 text-destructive"
-                    : "bg-primary/10 text-primary",
-                )}
-                aria-hidden
-              >
-                <k.icon className="size-3.5" />
-              </span>
-            </div>
-            <div className="text-2xl leading-none font-semibold tracking-tight tabular-nums">
-              {k.value}
-            </div>
-            <div
-              className={cn(
-                "truncate text-xs",
-                k.tone === "warning" ? "text-destructive" : "text-muted-foreground",
-              )}
-            >
-              {k.hint}
-            </div>
-          </CardContent>
-        </Card>
+        <StatCard
+          key={k.key}
+          label={k.label}
+          value={k.value}
+          hint={k.hint}
+          icon={<k.icon />}
+          tone={k.tone}
+          className={k.className}
+        />
       ))}
     </div>
   );

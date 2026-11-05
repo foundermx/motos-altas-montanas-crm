@@ -61,12 +61,15 @@ export function TemperatureLabelsForm({ labels }: { labels: TemperatureLabels })
       className="flex max-w-2xl flex-col gap-6"
       noValidate
     >
-      <p className="text-muted-foreground text-sm">
+      <p className="text-muted-foreground">
         Siempre hay tres niveles con reglas fijas (las métricas dependen de ellas). Aquí puedes
         cambiar cómo se llaman y su color en todo el sistema.
       </p>
       {TEMPERATURES.map((t) => (
-        <div key={t} className="grid gap-3 rounded-lg border p-4 sm:grid-cols-[1fr_220px]">
+        <div
+          key={t}
+          className="bg-card ring-foreground/5 grid gap-4 rounded-2xl p-6 shadow-(--card-shadow) ring-1 sm:grid-cols-[1fr_240px]"
+        >
           <Controller
             control={form.control}
             name={`${t}.label`}
@@ -92,11 +95,7 @@ export function TemperatureLabelsForm({ labels }: { labels: TemperatureLabels })
                   invalid={fieldState.invalid}
                 />
                 <div>
-                  <StatusBadge
-                    label={watched[t]?.label || "—"}
-                    color={field.value}
-                    size="sm"
-                  />
+                  <StatusBadge label={watched[t]?.label || "—"} color={field.value} size="sm" />
                 </div>
                 {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
               </Field>

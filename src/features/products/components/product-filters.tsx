@@ -32,11 +32,11 @@ export function ProductFilters({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <SearchInput placeholder="Buscar por nombre, marca o modelo…" className="w-full sm:w-72" />
-      <div className="flex items-center gap-2">
+    <div className="filter-rail flex flex-wrap items-center">
+      <SearchInput placeholder="Buscar por nombre, marca o modelo…" className="w-full sm:w-96" />
+      <div className="flex items-center gap-2 px-3">
         <Switch id={switchId} checked={includeInactive} onCheckedChange={toggleInactive} />
-        <Label htmlFor={switchId} className="text-muted-foreground font-normal">
+        <Label htmlFor={switchId} className="font-normal">
           Mostrar inactivos
         </Label>
       </div>

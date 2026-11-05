@@ -9,6 +9,7 @@ import {
   PROSPECT_AUTO_DELETE_MONTHS_OPTIONS,
   PROSPECT_DELETE_AFTER_MONTHS_OPTIONS,
 } from "@/features/prospects/services/prospect-retention";
+import { FOLLOW_UP_RESCHEDULE_DAYS_OPTIONS } from "@/features/follow-ups/services/follow-up-limits";
 import { SESSION_IDLE_MINUTES_OPTIONS } from "@/lib/auth/session-idle";
 import { requiredTrimmed } from "@/lib/validation/common";
 
@@ -79,6 +80,7 @@ export const updateTenantSettingsSchema = z
       "Plazo inválido",
     ),
     sessionIdleMinutes: monthsOptionSchema(SESSION_IDLE_MINUTES_OPTIONS, "Tiempo inválido"),
+    followUpRescheduleDays: monthsOptionSchema(FOLLOW_UP_RESCHEDULE_DAYS_OPTIONS, "Plazo inválido"),
   })
   .refine(
     (v) => v.prospectAutoDeleteMonths > v.prospectDeleteAfterMonths,
@@ -107,6 +109,10 @@ export const tenantSettingsFormSchema = z
     sessionIdleMinutes: z.enum(
       SESSION_IDLE_MINUTES_OPTIONS.map(String) as [string, ...string[]],
       "Tiempo inválido",
+    ),
+    followUpRescheduleDays: z.enum(
+      FOLLOW_UP_RESCHEDULE_DAYS_OPTIONS.map(String) as [string, ...string[]],
+      "Plazo inválido",
     ),
   })
   .refine(

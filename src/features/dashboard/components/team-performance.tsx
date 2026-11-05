@@ -32,7 +32,7 @@ export function SellerPerformanceTable({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Desempeño por vendedor</CardTitle>
+        <CardTitle>Desempeño por vendedor</CardTitle>
         <CardDescription>
           {periodLabel} · activos = leads abiertos hoy · vencidos = seguimientos pendientes
           atrasados hoy

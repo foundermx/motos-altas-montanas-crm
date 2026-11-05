@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { buildWhatsAppLink } from "@/lib/integrations/whatsapp/link";
 import { productLabel } from "@/features/products/product-label";
+import { cn } from "@/lib/utils";
 import { formatDate, formatDateTime, formatRelative } from "@/lib/utils/format";
 
 import {
@@ -16,11 +17,22 @@ import {
 import type { ProspectDetail } from "../queries/get-prospect-detail";
 import { TemperatureBadge } from "./temperature-badge";
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
+const FIELDS = "grid gap-x-6 gap-y-4 sm:grid-cols-2";
+
+function Row({
+  label,
+  wide,
+  children,
+}: {
+  label: string;
+  /** Long text takes the whole row. */
+  wide?: boolean;
+  children: React.ReactNode;
+}) {
   return (
-    <div className="grid grid-cols-[120px_1fr] items-start gap-2 py-1.5 text-sm">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 break-words">{children}</dd>
+    <div className={cn("min-w-0", wide && "sm:col-span-2")}>
+      <dt className="text-muted-foreground text-sm">{label}</dt>
+      <dd className="break-words">{children}</dd>
     </div>
   );
 }
@@ -30,13 +42,13 @@ export function ProspectInfoCards({ prospect }: { prospect: ProspectDetail }) {
   const wa = prospect.phone ? buildWhatsAppLink(prospect.phone) : null;
 
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
-      <Card>
+    <div className="grid gap-4 lg:grid-cols-2">
+      <Card className="lg:col-start-2 lg:row-start-1">
         <CardHeader>
-          <CardTitle className="text-base">Contacto</CardTitle>
+          <CardTitle>Contacto</CardTitle>
         </CardHeader>
         <CardContent>
-          <dl>
+          <dl className={FIELDS}>
             <Row label="Teléfono">
               {prospect.phone ? (
                 <div className="flex flex-wrap items-center gap-2">
@@ -44,7 +56,7 @@ export function ProspectInfoCards({ prospect }: { prospect: ProspectDetail }) {
                     href={`tel:${prospect.phone}`}
                     className="inline-flex items-center gap-1 hover:underline"
                   >
-                    <Phone className="size-3.5" />
+                    <Phone className="size-4" />
                     {prospect.phone}
                   </a>
                   {wa ? (
@@ -72,7 +84,7 @@ export function ProspectInfoCards({ prospect }: { prospect: ProspectDetail }) {
                   href={`mailto:${prospect.email}`}
                   className="inline-flex items-center gap-1 hover:underline"
                 >
-                  <Mail className="size-3.5" />
+                  <Mail className="size-4" />
                   {prospect.email}
                 </a>
               ) : (
@@ -85,15 +97,13 @@ export function ProspectInfoCards({ prospect }: { prospect: ProspectDetail }) {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="lg:col-start-1 lg:row-span-2 lg:row-start-1">
         <CardHeader>
-          <CardTitle className="text-base">Información comercial</CardTitle>
+          <CardTitle>Información comercial</CardTitle>
         </CardHeader>
         <CardContent>
-          <dl>
-            <Row label="Folio">
-              <span className="font-mono">{formatFolio(prospect.folio)}</span>
-            </Row>
+          <dl className={FIELDS}>
+            <Row label="Folio">{formatFolio(prospect.folio)}</Row>
             <Row label="Temperatura">
               <TemperatureBadge temperature={prospect.temperature} size="sm" />
             </Row>
@@ -146,32 +156,32 @@ export function ProspectInfoCards({ prospect }: { prospect: ProspectDetail }) {
             ) : null}
             <Row label="Enganche">{prospect.hasDownPayment ? "Apartado" : "No"}</Row>
             {prospect.lostReason ? (
-              <Row label="Motivo de cancelación">
+              <Row label="Motivo de cancelación" wide>
                 <p className="text-destructive whitespace-pre-wrap">{prospect.lostReason}</p>
                 {prospect.lostAt ? (
-                  <span className="text-muted-foreground text-xs">
+                  <span className="text-muted-foreground text-sm">
                     {formatDateTime(prospect.lostAt)}
                   </span>
                 ) : null}
               </Row>
             ) : null}
-            <Row label="Notas">
+            <Row label="Notas" wide>
               {prospect.notes ? <p className="whitespace-pre-wrap">{prospect.notes}</p> : "—"}
             </Row>
           </dl>
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="lg:col-start-2 lg:row-start-2">
         <CardHeader>
-          <CardTitle className="text-base">Fechas</CardTitle>
+          <CardTitle>Fechas</CardTitle>
         </CardHeader>
         <CardContent>
-          <dl>
+          <dl className={FIELDS}>
             <Row label="Creado">
               {formatDateTime(prospect.createdAt)}
               {prospect.createdBy ? (
-                <span className="text-muted-foreground block text-xs">
+                <span className="text-muted-foreground block text-sm">
                   por {prospect.createdBy.name}
                 </span>
               ) : null}

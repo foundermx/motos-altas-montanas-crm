@@ -16,6 +16,7 @@ import {
   getCreationGate,
   overdueMessage,
 } from "@/features/prospect-exceptions/services/creation-gate";
+import { blockedAssigneeAudit } from "@/features/prospect-exceptions/services/blocked-assignee";
 import { assertAssignable } from "@/features/users/queries/get-assignable-users";
 import { recordActivity } from "@/lib/audit";
 import { runAction } from "@/lib/actions/run-action";
@@ -23,12 +24,14 @@ import { AppError } from "@/lib/errors/app-error";
 import { canAccessBranch, getDataScope } from "@/lib/permissions/scope";
 import { fullName } from "@/lib/utils/format";
 import { normalizePhone } from "@/lib/utils/phone";
+import { tenantTimeZone } from "@/lib/utils/time-zone";
 
 import { createProspectSchema } from "../schemas/prospect-schema";
 import { allocateProspectFolio } from "../services/allocate-folio";
 import { assertNoDuplicateProspect } from "../services/assert-no-duplicates";
 import { CANCELLED_CATEGORY } from "../services/cancel-rules";
 import { commercialColumns } from "../services/prospect-fields";
+import { assertPurchaseDateNotPast } from "../services/purchase-date";
 import { replaceProductLines } from "../services/save-product-lines";
 
 export async function createProspect(input: unknown) {
@@ -77,6 +80,9 @@ export async function createProspect(input: unknown) {
         const assignee = assignedUserId
           ? await assertAssignable(ctx, assignedUserId, branchId)
           : null;
+
+        const blockedAssignee = await blockedAssigneeAudit(ctx, assignee);
+        assertPurchaseDateNotPast(input.expectedPurchaseDate, null, tenantTimeZone(ctx));
 
         // Stage: explicit active stage or the tenant default.
         const stage = input.stageId
@@ -153,7 +159,9 @@ export async function createProspect(input: unknown) {
             entityId: row.id,
             entityLabel: label,
             branchId,
+            ...(blockedAssignee ? { changes: blockedAssignee.changes } : {}),
             metadata: {
+              ...blockedAssignee?.metadata,
               branchName: branch.name,
               stageId: stage.id,
               stageName: stage.name,

@@ -2,43 +2,58 @@ import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { formatNumber } from "@/lib/utils/format";
 
-/** Decorative icon tints (categorical, not status). */
+/** Decorative tile color for the icon and the glow (categorical, not status; `red` is the alert). */
 const TONES = {
-  orange: "bg-primary/10 text-primary",
-  green: "bg-success/15 text-success",
-  blue: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
-  violet: "bg-violet-500/10 text-violet-600 dark:text-violet-400",
-  gray: "bg-muted text-muted-foreground",
+  orange: "[--tone:var(--primary)]",
+  green: "[--tone:var(--success)]",
+  blue: "[--tone:var(--color-sky-500)]",
+  violet: "[--tone:var(--color-indigo-600)]",
+  lilac: "[--tone:var(--chart-3)]",
+  gray: "[--tone:var(--muted-foreground)]",
+  red: "[--tone:var(--destructive)]",
 } as const;
+
+export type StatTone = keyof typeof TONES;
 
 type Props = {
   label: string;
-  value: number;
+  /** Numbers are formatted here; pass a string when it needs its own format (percent, "—"). */
+  value: number | string;
   hint?: string;
-  /** Decorative, rendered inside the tinted circle. */
+  /** Decorative, rendered next to the label. */
   icon: React.ReactNode;
-  tone?: keyof typeof TONES;
+  tone?: StatTone;
+  className?: string;
 };
 
-/** Summary card: tinted icon + label, big number and a short hint. */
-export function StatCard({ label, value, hint, icon, tone = "orange" }: Props) {
+/** Summary tile: big number on top, icon + label under it, then a short hint. */
+export function StatCard({ label, value, hint, icon, tone = "orange", className }: Props) {
   return (
-    <Card>
-      <CardContent className="flex items-center gap-4">
-        <span
-          className={cn(
-            "flex size-12 shrink-0 items-center justify-center rounded-full [&_svg]:size-5",
-            TONES[tone],
-          )}
-          aria-hidden
-        >
-          {icon}
-        </span>
-        <div className="min-w-0">
-          <p className="truncate font-medium">{label}</p>
-          <p className="text-2xl leading-tight font-semibold tabular-nums">{formatNumber(value)}</p>
-          {hint ? <p className="text-muted-foreground truncate text-xs">{hint}</p> : null}
-        </div>
+    <Card
+      size="sm"
+      className={cn("stat-glow min-w-0 inset-shadow-(--stat-rim)", TONES[tone], className)}
+    >
+      <CardContent className="flex flex-col">
+        {/* Label stays first in the DOM so it is read before the number. */}
+        <p className="flex min-w-0 items-center gap-2 text-sm sm:text-base lg:text-lg">
+          <span className="flex shrink-0 text-(--tone) [&_svg]:size-5" aria-hidden>
+            {icon}
+          </span>
+          <span className="truncate">{label}</span>
+        </p>
+        <p className="order-first mb-3 text-4xl leading-none font-bold tracking-tight md:text-5xl">
+          {typeof value === "number" ? formatNumber(value) : value}
+        </p>
+        {hint ? (
+          <p
+            className={cn(
+              "mt-1 truncate text-sm",
+              tone === "red" ? "text-destructive" : "text-muted-foreground",
+            )}
+          >
+            {hint}
+          </p>
+        ) : null}
       </CardContent>
     </Card>
   );

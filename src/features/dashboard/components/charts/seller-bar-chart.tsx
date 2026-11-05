@@ -20,7 +20,7 @@ type Props = {
 };
 
 /** Horizontal ranking per seller. Height grows with the number of sellers so labels never collide. */
-export function SellerBarChart({ data, label, color = "var(--chart-3)" }: Props) {
+export function SellerBarChart({ data, label, color = "var(--chart-1)" }: Props) {
   const config = { count: { label, color } } satisfies ChartConfig;
   const height = Math.max(120, Math.min(360, data.length * 30 + 16));
 

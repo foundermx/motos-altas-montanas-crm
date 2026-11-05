@@ -32,18 +32,18 @@ export async function EntityActivityList({ entityType, entityId, limit = 20, cla
 
   return (
     <section className={className} aria-label="Historial de actividad">
-      <h3 className="mb-2 flex items-center gap-1.5 text-sm font-medium">
-        <History className="text-muted-foreground size-4" />
+      <h3 className="mb-2 flex items-center gap-1.5 font-medium">
+        <History className="text-muted-foreground size-5" />
         Historial
       </h3>
       {items.length === 0 ? (
-        <p className="text-muted-foreground text-sm">Sin actividad registrada.</p>
+        <p className="text-muted-foreground">Sin actividad registrada.</p>
       ) : (
         <ol className="border-border/70 ml-3 flex flex-col gap-3 border-l pl-4">
           {items.map((item) => (
-            <li key={item.id} className="relative text-sm">
+            <li key={item.id} className="relative">
               <span
-                className="bg-border absolute top-1.5 -left-[21.5px] size-2 rounded-full"
+                className="bg-border absolute top-2 -left-[21.5px] size-2 rounded-full"
                 aria-hidden
               />
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -52,7 +52,7 @@ export async function EntityActivityList({ entityType, entityId, limit = 20, cla
                     <UserAvatar
                       name={item.actor.name}
                       image={item.actor.image}
-                      className="size-5"
+                      className="size-6"
                     />
                     <span className="font-medium">{item.actor.name}</span>
                   </span>
@@ -63,7 +63,7 @@ export async function EntityActivityList({ entityType, entityId, limit = 20, cla
                 <time
                   dateTime={item.createdAt.toISOString()}
                   title={formatDateTime(item.createdAt)}
-                  className="text-muted-foreground text-xs"
+                  className="text-muted-foreground text-sm"
                 >
                   {formatRelative(item.createdAt)}
                 </time>

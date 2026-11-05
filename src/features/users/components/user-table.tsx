@@ -159,7 +159,7 @@ export function UserTable({
                   <TableHead>Rol</TableHead>
                   <TableHead>Sucursal</TableHead>
                   <TableHead>Estado</TableHead>
-                  <TableHead className="hidden lg:table-cell">Alta</TableHead>
+                  <TableHead className="hidden min-[1400px]:table-cell">Alta</TableHead>
                   {showActions ? <TableHead className="text-right">Acciones</TableHead> : null}
                 </TableRow>
               </TableHeader>
@@ -167,11 +167,11 @@ export function UserTable({
                 {rows.map((r) => (
                   <TableRow key={r.membershipId} className={r.isActive ? undefined : "opacity-60"}>
                     <TableCell>
-                      <div className="flex min-w-0 items-center gap-2">
+                      <div className="flex min-w-0 items-center gap-3">
                         <UserAvatar
                           name={r.name}
                           image={r.image}
-                          className="size-9 *:data-[slot=avatar-fallback]:text-xs"
+                          className="size-10 *:data-[slot=avatar-fallback]:text-sm"
                         />
                         <div className="min-w-0">
                           <div className="truncate font-medium">
@@ -179,10 +179,10 @@ export function UserTable({
                               {r.name}
                             </Link>
                             {r.isSelf ? (
-                              <span className="text-muted-foreground ml-1 text-xs">(tú)</span>
+                              <span className="text-muted-foreground ml-1 text-sm">(tú)</span>
                             ) : null}
                           </div>
-                          <div className="text-muted-foreground truncate text-xs md:hidden">
+                          <div className="text-muted-foreground truncate text-sm md:hidden">
                             {r.email}
                           </div>
                         </div>
@@ -197,7 +197,7 @@ export function UserTable({
                       <Badge variant="outline" className="gap-1.5">
                         <span
                           className={cn(
-                            "size-1.5 rounded-full",
+                            "size-2 rounded-full",
                             r.isActive ? "bg-success" : "bg-muted-foreground",
                           )}
                           aria-hidden
@@ -205,7 +205,7 @@ export function UserTable({
                         {r.isActive ? "Activa" : "Inactiva"}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-muted-foreground hidden whitespace-nowrap lg:table-cell">
+                    <TableCell className="text-muted-foreground hidden whitespace-nowrap min-[1400px]:table-cell">
                       {formatDate(r.createdAt)}
                     </TableCell>
                     {showActions ? (
