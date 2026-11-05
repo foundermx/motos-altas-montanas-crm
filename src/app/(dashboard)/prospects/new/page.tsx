@@ -1,13 +1,12 @@
 import { ChevronLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { forbidden } from "next/navigation";
+import { forbidden, redirect } from "next/navigation";
 
 import { AppHeader } from "@/components/layout/app-header";
 import { PageHeader } from "@/components/shared/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { CreationBlocked } from "@/features/prospect-exceptions/components/creation-blocked";
 import { getCreationGate } from "@/features/prospect-exceptions/services/creation-gate";
 import { ProspectForm } from "@/features/prospects/components/prospect-form";
 import { getProspectFormOptions } from "@/features/prospects/queries/get-prospect-form-options";
@@ -22,7 +21,9 @@ export default async function NewProspectPage() {
   if (!can(ctx, "prospects:create")) forbidden();
 
   const gate = await getCreationGate(ctx);
-  const options = gate.kind === "blocked" ? null : await getProspectFormOptions(ctx);
+  // Blocked sellers get the reason in a window over the list, never a dead-end page.
+  if (gate.kind === "blocked") redirect("/prospects?blocked=1");
+  const options = await getProspectFormOptions(ctx);
 
   return (
     <>
@@ -39,27 +40,16 @@ export default async function NewProspectPage() {
           title="Nuevo prospecto"
           description="Captura los datos de contacto e interés comercial."
         />
-        {gate.kind === "blocked" ? (
-          <CreationBlocked
-            overdue={gate.overdue}
-            pendingRequestAt={gate.pendingRequest?.createdAt.toISOString() ?? null}
-          />
-        ) : (
-          <>
-            {gate.kind === "exception" ? (
-              <Alert>
-                <AlertTitle>Alta autorizada</AlertTitle>
-                <AlertDescription>
-                  Tienes seguimientos vencidos, pero te autorizaron registrar 1 prospecto (válido
-                  hasta las {formatTime(gate.expiresAt)}).
-                </AlertDescription>
-              </Alert>
-            ) : null}
-            {options ? (
-              <ProspectForm mode="create" options={options} currentUserId={ctx.userId} />
-            ) : null}
-          </>
-        )}
+        {gate.kind === "exception" ? (
+          <Alert>
+            <AlertTitle>Alta autorizada</AlertTitle>
+            <AlertDescription>
+              Tienes seguimientos vencidos, pero te autorizaron registrar 1 prospecto (válido hasta
+              las {formatTime(gate.expiresAt)}).
+            </AlertDescription>
+          </Alert>
+        ) : null}
+        <ProspectForm mode="create" options={options} currentUserId={ctx.userId} />
       </div>
     </>
   );

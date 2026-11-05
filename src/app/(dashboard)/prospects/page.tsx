@@ -1,15 +1,14 @@
-import { Plus } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { forbidden } from "next/navigation";
 
 import { AppHeader } from "@/components/layout/app-header";
 import { ExportCsvButton } from "@/components/shared/export-csv-button";
 import { PageHeader } from "@/components/shared/page-header";
-import { Button } from "@/components/ui/button";
 import { getBranchOptions } from "@/features/branches/queries/get-branches";
 import { getActiveStages } from "@/features/catalogs/queries/get-catalog-options";
 import { getProductOptions } from "@/features/products/queries/get-product-options";
+import { NewProspectButton } from "@/features/prospect-exceptions/components/new-prospect-button";
+import { getCreationGate } from "@/features/prospect-exceptions/services/creation-gate";
 import { ProspectFilters } from "@/features/prospects/components/prospect-filters";
 import { ProspectTable } from "@/features/prospects/components/prospect-table";
 import { listProspects } from "@/features/prospects/queries/list-prospects";
@@ -21,6 +20,7 @@ import { getUserOptions } from "@/features/users/queries/get-assignable-users";
 import { can } from "@/lib/permissions/can";
 import { getDataScope } from "@/lib/permissions/scope";
 import { requireTenantContextOrRedirect } from "@/lib/tenant/get-tenant-context";
+import { getParam } from "@/lib/utils/search-params";
 
 export const metadata: Metadata = { title: "Prospectos" };
 
@@ -28,18 +28,27 @@ export default async function ProspectsPage(props: PageProps<"/prospects">) {
   const ctx = await requireTenantContextOrRedirect();
   if (!can(ctx, "prospects:view")) forbidden();
 
-  const filters = parseProspectFilters(await props.searchParams);
+  const searchParams = await props.searchParams;
+  const filters = parseProspectFilters(searchParams);
   const scope = getDataScope(ctx);
+  const canCreate = can(ctx, "prospects:create");
 
-  const [result, branches, sellers, stages, products] = await Promise.all([
+  const [result, branches, sellers, stages, products, gate] = await Promise.all([
     listProspects(ctx, filters),
     getBranchOptions(ctx),
     scope.kind === "own" ? Promise.resolve([]) : getUserOptions(ctx),
     getActiveStages(ctx),
     getProductOptions(ctx),
+    canCreate ? getCreationGate(ctx) : null,
   ]);
 
-  const canCreate = can(ctx, "prospects:create");
+  const blocked =
+    gate?.kind === "blocked"
+      ? {
+          overdue: gate.overdue,
+          pendingRequestAt: gate.pendingRequest?.createdAt.toISOString() ?? null,
+        }
+      : null;
 
   return (
     <>
@@ -53,12 +62,10 @@ export default async function ProspectsPage(props: PageProps<"/prospects">) {
                 <ExportCsvButton path="/api/prospects/export" className="ms-0" />
               ) : null}
               {canCreate ? (
-                <Button asChild>
-                  <Link href="/prospects/new">
-                    <Plus />
-                    Nuevo prospecto
-                  </Link>
-                </Button>
+                <NewProspectButton
+                  blocked={blocked}
+                  defaultOpen={getParam(searchParams, "blocked") === "1"}
+                />
               ) : null}
             </>
           }
@@ -77,7 +84,7 @@ export default async function ProspectsPage(props: PageProps<"/prospects">) {
         <ProspectTable
           result={result}
           hasFilters={hasActiveProspectFilters(filters)}
-          canCreate={canCreate}
+          createAction={canCreate ? <NewProspectButton blocked={blocked} /> : undefined}
         />
       </div>
     </>

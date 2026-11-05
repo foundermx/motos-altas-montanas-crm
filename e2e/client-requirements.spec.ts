@@ -36,7 +36,20 @@ test.describe("requerimientos del cliente (parte 1)", () => {
     // vendedor2 always has overdue follow-ups in the seed.
     await login(page, USERS.sellerCentro2);
     await page.goto("/prospects/new");
-    await expect(page.getByText(/seguimientos? vencidos?/).first()).toBeVisible();
+    // Not a dead end: the reason opens as a window over the list, which stays usable. A re-run on
+    // the same day may find the seller already authorized.
+    const blockedWindow = page.getByRole("dialog");
+    await expect(blockedWindow.or(page.getByText("Alta autorizada"))).toBeVisible();
+    if (await blockedWindow.isVisible()) {
+      await expect(page).toHaveURL(/\/prospects\?blocked=1$/);
+      await expect(blockedWindow.getByText(/seguimientos? vencidos?/).first()).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(blockedWindow).toBeHidden();
+      await expect(page.getByRole("heading", { name: "Prospectos" })).toBeVisible();
+      await page.getByRole("button", { name: "Nuevo prospecto" }).first().click();
+      await expect(blockedWindow).toBeVisible();
+    }
+
     const requestButton = page.getByRole("button", { name: "Solicitar autorización" });
     if (await requestButton.isVisible()) {
       await page.getByLabel("Motivo (opcional)").fill("Cliente en piso (E2E)");
@@ -44,9 +57,16 @@ test.describe("requerimientos del cliente (parte 1)", () => {
       await expect(page.getByText("Solicitud enviada", { exact: true })).toBeVisible();
     }
 
-    // A supervisor approves the request.
+    // A manager of another branch doesn't even see the request…
     await page.context().clearCookies();
-    await login(page, USERS.generalManager);
+    await login(page, USERS.branchManagerNorte);
+    await page.goto("/authorizations");
+    await expect(page.getByRole("heading", { name: "Autorizaciones" })).toBeVisible();
+    await expect(page.getByRole("row", { name: /Valeria Ventas/ })).toHaveCount(0);
+
+    // …the seller's branch manager approves it.
+    await page.context().clearCookies();
+    await login(page, USERS.branchManagerCentro);
     await page.goto("/authorizations");
     const row = page.getByRole("row", { name: /Valeria Ventas/ }).filter({
       has: page.getByRole("button", { name: "Autorizar" }),

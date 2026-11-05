@@ -13,7 +13,8 @@ usuarios solo por admin/supervisor, catálogo de motos editable por admin/superv
 - **Supervisor = rol `general_manager`** (solo cambia la etiqueta en `ROLE_LABELS`; la clave interna no se
   toca). Gana `products:manage`, `users:set_active` (baja/reactivación de roles inferiores) y
   `prospects:authorize_exception`. El gerente de sucursal sigue dando de alta vendedores pero pierde la baja
-  (evita "dar de baja y volver a dar de alta" para limpiar restricciones).
+  (evita "dar de baja y volver a dar de alta" para limpiar restricciones). _Actualización 2026-11:_ el gerente de
+  sucursal también tiene `prospects:authorize_exception`, limitado a las solicitudes de su sucursal.
 - **Folio**: `prospects.folio` consecutivo por tenant, asignado desde `tenants.last_prospect_folio` con un
   `UPDATE … RETURNING` dentro de la transacción de alta (bloquea la fila del tenant; sin huecos).
 - **Duplicados tenant-wide** (a propósito fuera de `scopeCondition`): el teléfono se normaliza a sus últimos 10
@@ -32,7 +33,7 @@ usuarios solo por admin/supervisor, catálogo de motos editable por admin/superv
   catálogo editable `financing_company` (sin valores por defecto).
 - **Bloqueo por pendientes**: solo seguimientos **vencidos** (antes de hoy, zona del tenant) bloquean, y solo a
   quien no tiene `prospects:bypass_overdue_block` (vendedores). El vendedor solicita autorización
-  (`prospect_creation_exceptions`); admin/supervisor la aprueban en `/authorizations`; vale para **1 alta** y
+  (`prospect_creation_exceptions`); admin/supervisor o el gerente de su sucursal la aprueban en `/authorizations`; vale para **1 alta** y
   vence al final del día. Se audita (`prospect_exception.*`, permanente).
 - **Notificaciones in-app** (`notifications`, campana en el header). Las generan las solicitudes/decisiones y
   un cron diario (`/api/cron/daily-prospect-jobs`, 13:00 UTC ≈ 7:00 CDMX): "hoy tienes N", "tienes N

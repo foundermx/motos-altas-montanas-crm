@@ -81,6 +81,18 @@ export function canAccessBranch(actor: ScopeActor, branchId: string): boolean {
   return scope.branchId === branchId;
 }
 
+/**
+ * Whether a member's reach includes `branchId`: tenant-wide roles always, branch-scoped roles only
+ * their own. Takes any membership (not just the actor) and never throws, so jobs can loop over them.
+ */
+export function memberCoversBranch(
+  member: { role: Role; branchId: string | null },
+  branchId: string | null,
+): boolean {
+  if (!isBranchScopedRole(member.role)) return true;
+  return member.branchId !== null && member.branchId === branchId;
+}
+
 /** Row-level check for a record that has branch + assignment (e.g. a loaded prospect). */
 export function canAccessRecord(
   actor: ScopeActor,

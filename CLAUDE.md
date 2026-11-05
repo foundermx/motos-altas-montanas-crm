@@ -96,7 +96,7 @@ cantidad en `prospect_products` — varias solo de contado, reglas en `services/
 cold|warm|hot con reglas en `features/prospects/services/temperature.ts` (crédito aprobado ⇒ hot automático);
 `payment_instrument` card|cash (financiado ⇒ tarjeta); `phone_normalized` para duplicados
 tenant-wide; soft delete `deleted_at` + `deletion_reason` manual|inactivity), `interactions`, `follow_ups` (pending|completed|cancelled),
-`prospect_creation_exceptions` (vendedor con vencidos pide 1 alta; admin/supervisor autoriza), `notifications` (in-app, campana),
+`prospect_creation_exceptions` (vendedor con vencidos pide 1 alta; admin/supervisor o el gerente de su sucursal autoriza), `notifications` (in-app, campana),
 `activity_logs` (retención: `interaction.*`/`follow_up.*` se purgan tras `tenants.settings.activityRetentionMonths`
 — 3 por defecto — vía cron diario; `prospect.*` y lo administrativo son permanentes; ver ADR 008).
 
