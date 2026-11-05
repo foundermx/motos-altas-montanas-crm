@@ -226,8 +226,12 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
   }
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-6" noValidate>
-      <FieldSet>
+    <form
+      onSubmit={form.handleSubmit(onSubmit)}
+      className={mode === "create" ? "form-cards" : "flex flex-col gap-6"}
+      noValidate
+    >
+      <FieldSet data-pair={mode === "create" ? "" : undefined}>
         <FieldLegend>Contacto</FieldLegend>
         <FieldGroup>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -334,7 +338,7 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
                     value={field.value ?? ""}
                     onChange={field.onChange}
                     options={options.sources}
-                    placeholder="Piso, Facebook, prospección…"
+                    placeholder="Piso, Facebook…"
                     invalid={fieldState.invalid}
                   />
                   {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
@@ -345,34 +349,11 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
         </FieldGroup>
       </FieldSet>
 
-      {nameMatches.length > 0 && !nameConfirmed ? (
-        <Alert>
-          <AlertTitle>Ya hay prospectos con el mismo nombre</AlertTitle>
-          <AlertDescription>
-            <ul className="list-disc pl-4">
-              {nameMatches.map((m) => (
-                <li key={m}>{m.replace(/^Mismo nombre: /, "")}</li>
-              ))}
-            </ul>
-            <p>Si es otra persona (homónimo), puedes continuar.</p>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="mt-1"
-              onClick={() => setNameConfirmed(true)}
-            >
-              Es otra persona, continuar
-            </Button>
-          </AlertDescription>
-        </Alert>
-      ) : null}
-
       {mode === "create" ? (
-        <FieldSet>
+        <FieldSet data-pair="">
           <FieldLegend>Asignación</FieldLegend>
           <FieldGroup>
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-4 @xl/field-group:grid-cols-3">
               <Controller
                 control={form.control}
                 name="branchId"
@@ -443,6 +424,29 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
             </div>
           </FieldGroup>
         </FieldSet>
+      ) : null}
+
+      {nameMatches.length > 0 && !nameConfirmed ? (
+        <Alert>
+          <AlertTitle>Ya hay prospectos con el mismo nombre</AlertTitle>
+          <AlertDescription>
+            <ul className="list-disc pl-4">
+              {nameMatches.map((m) => (
+                <li key={m}>{m.replace(/^Mismo nombre: /, "")}</li>
+              ))}
+            </ul>
+            <p>Si es otra persona (homónimo), puedes continuar.</p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mt-1"
+              onClick={() => setNameConfirmed(true)}
+            >
+              Es otra persona, continuar
+            </Button>
+          </AlertDescription>
+        </Alert>
       ) : null}
 
       <FieldSet>

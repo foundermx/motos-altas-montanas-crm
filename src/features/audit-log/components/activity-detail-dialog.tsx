@@ -81,11 +81,11 @@ function DetailBody({ row }: { row: ActivityRow }) {
         <dd>{row.branchName ?? <span className="text-muted-foreground">—</span>}</dd>
         <dt className="text-muted-foreground">Acción</dt>
         <dd>
-          <code className="bg-muted rounded px-1 py-0.5 text-xs">{row.action}</code>
+          <code className="bg-muted rounded px-1 py-0.5 text-sm">{row.action}</code>
         </dd>
         <dt className="text-muted-foreground">ID</dt>
         <dd>
-          <code className="bg-muted rounded px-1 py-0.5 text-xs break-all">{row.entityId}</code>
+          <code className="bg-muted rounded px-1 py-0.5 text-sm break-all">{row.entityId}</code>
         </dd>
       </dl>
 
@@ -124,7 +124,7 @@ function DetailBody({ row }: { row: ActivityRow }) {
       {metadataJson ? (
         <section className="flex flex-col gap-2">
           <h3 className="text-sm font-medium">Metadatos</h3>
-          <pre className="bg-muted max-h-64 overflow-auto rounded-md p-3 text-xs leading-relaxed break-words whitespace-pre-wrap">
+          <pre className="bg-muted max-h-64 overflow-auto rounded-md p-3 text-sm leading-relaxed break-words whitespace-pre-wrap">
             {metadataJson}
           </pre>
         </section>

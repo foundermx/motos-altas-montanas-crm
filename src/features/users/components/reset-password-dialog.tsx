@@ -36,7 +36,7 @@ type Props = {
 export function ResetPasswordDialog({ open, onOpenChange, target }: Props) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-sm">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Restablecer contraseña</DialogTitle>
           <DialogDescription>{target ? `${target.name} · ${target.email}` : ""}</DialogDescription>

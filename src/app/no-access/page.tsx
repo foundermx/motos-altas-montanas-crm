@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Sin acceso" };
 
 export default function NoAccessPage() {
   return (
-    <div className="bg-muted/40 flex min-h-svh items-center justify-center px-4">
+    <div className="flex min-h-svh items-center justify-center bg-(image:--shell) px-4">
       <Card className="w-full max-w-sm">
         <CardHeader>
           <CardTitle>Sin acceso</CardTitle>

@@ -18,12 +18,9 @@ export default async function AuthorizationsPage() {
 
   return (
     <>
-      <AppHeader />
+      <AppHeader title="Autorizaciones" />
       <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">
-        <PageHeader
-          title="Autorizaciones"
-          description="Vendedores con seguimientos vencidos que piden registrar un prospecto. Una autorización vale para 1 alta y vence al final del día."
-        />
+        <PageHeader description="Vendedores con seguimientos vencidos que piden registrar un prospecto. Una autorización vale para 1 alta y vence al final del día." />
         <ExceptionsTable
           rows={rows.map((r) => ({
             id: r.id,

@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { DataTableShell } from "@/components/shared/data-table-shell";
 import { EmptyState } from "@/components/shared/empty-state";
 import { StatusBadge } from "@/components/shared/status-badge";
+import { UserAvatar } from "@/components/shared/user-avatar";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -84,9 +85,17 @@ export function ExceptionsTable({ rows }: { rows: ExceptionRow[] }) {
         <TableBody>
           {rows.map((r) => (
             <TableRow key={r.id}>
-              <TableCell className="font-medium">{r.sellerName}</TableCell>
+              <TableCell>
+                <div className="flex items-center gap-3">
+                  <UserAvatar
+                    name={r.sellerName}
+                    className="size-10 [&_[data-slot=avatar-fallback]]:text-sm"
+                  />
+                  <span className="font-medium">{r.sellerName}</span>
+                </div>
+              </TableCell>
               <TableCell className="hidden md:table-cell">{r.branchName ?? "—"}</TableCell>
-              <TableCell className="tabular-nums">{r.overdueCount}</TableCell>
+              <TableCell className="text-lg font-bold tabular-nums">{r.overdueCount}</TableCell>
               <TableCell className="text-muted-foreground hidden max-w-xs truncate lg:table-cell">
                 {r.reason ?? "—"}
               </TableCell>
@@ -100,7 +109,7 @@ export function ExceptionsTable({ rows }: { rows: ExceptionRow[] }) {
                   size="sm"
                 />
                 {r.decidedByName ? (
-                  <div className="text-muted-foreground mt-0.5 text-xs">por {r.decidedByName}</div>
+                  <div className="text-muted-foreground mt-0.5 text-sm">por {r.decidedByName}</div>
                 ) : null}
               </TableCell>
               <TableCell className="text-right">

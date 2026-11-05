@@ -33,13 +33,14 @@ export function SidebarNavItem({
         isActive={active}
         tooltip={title}
         className={cn(
-          "text-sidebar-foreground/75 h-10 gap-3 rounded-lg px-3",
+          "text-sidebar-foreground h-10 gap-3 rounded-full px-3 text-[0.9375rem]",
           "hover:text-sidebar-accent-foreground transition-colors",
-          // Active item reads as a filled brand pill (see the reference layout), not just tinted text.
-          "data-[active=true]:bg-sidebar-primary/12 data-[active=true]:text-sidebar-primary data-[active=true]:font-medium",
-          "data-[active=true]:[&>svg]:text-sidebar-primary",
+          // Active item reads as the reference's glass pill, in the AA-safe brand orange.
+          "data-[active=true]:bg-(image:--sidebar-active) data-[active=true]:font-medium data-[active=true]:text-(--primary-text)",
+          "data-[active=true]:shadow-(--sidebar-active-glow) data-[active=true]:ring-1 data-[active=true]:ring-(--sidebar-active-ring)",
+          "data-[active=true]:[&>svg]:text-(--primary-text)",
           "group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0",
-          "[&_svg]:size-[18px]",
+          "[&_svg]:size-5",
         )}
       >
         <Link href={href}>

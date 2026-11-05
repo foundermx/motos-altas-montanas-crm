@@ -7,7 +7,6 @@ import { AppHeader } from "@/components/layout/app-header";
 import { PageHeader } from "@/components/shared/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { CreationBlocked } from "@/features/prospect-exceptions/components/creation-blocked";
 import { getCreationGate } from "@/features/prospect-exceptions/services/creation-gate";
 import { ProspectForm } from "@/features/prospects/components/prospect-form";
@@ -48,7 +47,7 @@ export default async function NewProspectPage() {
         ) : (
           <>
             {gate.kind === "exception" ? (
-              <Alert className="max-w-4xl">
+              <Alert>
                 <AlertTitle>Alta autorizada</AlertTitle>
                 <AlertDescription>
                   Tienes seguimientos vencidos, pero te autorizaron registrar 1 prospecto (válido
@@ -57,11 +56,7 @@ export default async function NewProspectPage() {
               </Alert>
             ) : null}
             {options ? (
-              <Card className="max-w-4xl">
-                <CardContent className="pt-6">
-                  <ProspectForm mode="create" options={options} currentUserId={ctx.userId} />
-                </CardContent>
-              </Card>
+              <ProspectForm mode="create" options={options} currentUserId={ctx.userId} />
             ) : null}
           </>
         )}

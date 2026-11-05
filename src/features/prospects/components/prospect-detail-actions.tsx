@@ -192,7 +192,7 @@ export function ProspectDetailActions({
             <SheetTitle>Editar prospecto</SheetTitle>
             <SheetDescription>{prospect.fullName}</SheetDescription>
           </SheetHeader>
-          <div className="px-4 pb-4">
+          <div className="px-6 pb-6">
             {editOpen ? (
               <ProspectForm
                 mode="edit"

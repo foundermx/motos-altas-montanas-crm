@@ -5,6 +5,7 @@ import { forbidden, notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { AppHeader } from "@/components/layout/app-header";
+import { DataTableShell } from "@/components/shared/data-table-shell";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { UserAvatar } from "@/components/shared/user-avatar";
@@ -63,6 +64,11 @@ export default async function BranchDetailPage(props: PageProps<"/branches/[id]"
       </AppHeader>
       <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">
         <PageHeader
+          leading={
+            <span className="bg-card text-primary flex size-14 shrink-0 items-center justify-center rounded-full">
+              <Building2 className="size-7" aria-hidden />
+            </span>
+          }
           title={branch.name}
           description={[branch.code, branch.city].filter(Boolean).join(" · ") || undefined}
           actions={
@@ -74,23 +80,23 @@ export default async function BranchDetailPage(props: PageProps<"/branches/[id]"
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Datos</CardTitle>
+            <CardTitle>Datos</CardTitle>
           </CardHeader>
-          <CardContent className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+          <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div>
-              <p className="text-muted-foreground">Código</p>
+              <p className="text-muted-foreground text-sm">Código</p>
               <p>{branch.code ?? "—"}</p>
             </div>
             <div>
-              <p className="text-muted-foreground">Ciudad</p>
+              <p className="text-muted-foreground text-sm">Ciudad</p>
               <p>{branch.city ?? "—"}</p>
             </div>
             <div>
-              <p className="text-muted-foreground">Teléfono</p>
+              <p className="text-muted-foreground text-sm">Teléfono</p>
               <p>{branch.phone ?? "—"}</p>
             </div>
             <div>
-              <p className="text-muted-foreground">Dirección</p>
+              <p className="text-muted-foreground text-sm">Dirección</p>
               <p>{branch.address ?? "—"}</p>
             </div>
           </CardContent>
@@ -98,7 +104,7 @@ export default async function BranchDetailPage(props: PageProps<"/branches/[id]"
 
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
+            <CardTitle className="flex items-center gap-2">
               Usuarios asignados
               <Badge variant="secondary" className="tabular-nums">
                 {members.length}
@@ -113,44 +119,50 @@ export default async function BranchDetailPage(props: PageProps<"/branches/[id]"
                 description="Todavía no hay integrantes asignados a esta sucursal."
               />
             ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Nombre</TableHead>
-                    <TableHead>Rol</TableHead>
-                    <TableHead className="text-right">Prospectos</TableHead>
-                    <TableHead>Estado</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {members.map((m) => (
-                    <TableRow key={m.userId} className={m.isActive ? undefined : "opacity-60"}>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <UserAvatar name={m.name} image={m.image} className="size-7" />
-                          <div className="min-w-0">
-                            <p className="font-medium">{m.name}</p>
-                            <p className="text-muted-foreground truncate text-xs">{m.email}</p>
-                          </div>
-                        </div>
-                      </TableCell>
-                      <TableCell>{ROLE_LABELS[m.role]}</TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {m.assignedProspectCount}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant={m.isActive ? "secondary" : "outline"}>
-                          {m.isActive ? "Activo" : "Inactivo"}
-                        </Badge>
-                      </TableCell>
+              <DataTableShell>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Nombre</TableHead>
+                      <TableHead>Rol</TableHead>
+                      <TableHead className="text-right">Prospectos</TableHead>
+                      <TableHead>Estado</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {members.map((m) => (
+                      <TableRow key={m.userId} className={m.isActive ? undefined : "opacity-60"}>
+                        <TableCell>
+                          <div className="flex items-center gap-3">
+                            <UserAvatar
+                              name={m.name}
+                              image={m.image}
+                              className="size-10 [&_[data-slot=avatar-fallback]]:text-sm"
+                            />
+                            <div className="min-w-0">
+                              <p className="font-medium">{m.name}</p>
+                              <p className="text-muted-foreground truncate text-sm">{m.email}</p>
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell>{ROLE_LABELS[m.role]}</TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {m.assignedProspectCount}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={m.isActive ? "secondary" : "outline"}>
+                            {m.isActive ? "Activo" : "Inactivo"}
+                          </Badge>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </DataTableShell>
             )}
             {canViewUsers ? (
               <div className="mt-4">
-                <Button asChild variant="outline" size="sm">
+                <Button asChild variant="outline">
                   <Link href={`/users?branchId=${branch.id}`}>Administrar usuarios</Link>
                 </Button>
               </div>
@@ -161,7 +173,7 @@ export default async function BranchDetailPage(props: PageProps<"/branches/[id]"
         {can(ctx, "activity_log:view") ? (
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Historial de cambios</CardTitle>
+              <CardTitle>Historial de cambios</CardTitle>
             </CardHeader>
             <CardContent>
               <Suspense fallback={<Skeleton className="h-24 w-full" />}>

@@ -9,16 +9,9 @@ import { toast } from "sonner";
 import { FormError } from "@/components/shared/form-error";
 import { OptionSelect, type SelectOption } from "@/components/shared/option-select";
 import { SubmitButton } from "@/components/shared/submit-button";
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-  FieldLegend,
-  FieldSet,
-} from "@/components/ui/field";
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { FOLLOW_UP_RESCHEDULE_DAYS_OPTIONS } from "@/features/follow-ups/services/follow-up-limits";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import type { ActionError } from "@/lib/actions/action-result";
 import {
@@ -143,158 +136,188 @@ export function TenantSettingsForm({ tenant }: Props) {
   }
 
   return (
-    <form
-      onSubmit={form.handleSubmit(onSubmit)}
-      className="flex max-w-xl flex-col gap-6"
-      noValidate
-    >
-      <FieldGroup>
-        <Controller
-          control={form.control}
-          name="name"
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="tenant-name">Nombre de la organización</FieldLabel>
-              <Input id="tenant-name" {...field} aria-invalid={fieldState.invalid} />
-              {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
-            </Field>
-          )}
-        />
-        <Field>
-          <FieldLabel htmlFor="tenant-slug">Identificador</FieldLabel>
-          <Input id="tenant-slug" value={tenant.slug} readOnly disabled className="font-mono" />
-          <FieldDescription>Se usa internamente; no se puede cambiar desde aquí.</FieldDescription>
-        </Field>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Controller
-            control={form.control}
-            name="timezone"
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="tenant-tz">Zona horaria</FieldLabel>
-                <OptionSelect
-                  id="tenant-tz"
-                  value={field.value}
-                  onChange={field.onChange}
-                  options={timezones}
-                  invalid={fieldState.invalid}
-                />
-                {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
-              </Field>
-            )}
-          />
-          <Controller
-            control={form.control}
-            name="currency"
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="tenant-currency">Moneda</FieldLabel>
-                <OptionSelect
-                  id="tenant-currency"
-                  value={field.value}
-                  onChange={field.onChange}
-                  options={currencies}
-                  invalid={fieldState.invalid}
-                />
-                {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
-              </Field>
-            )}
-          />
-        </div>
-        <Controller
-          control={form.control}
-          name="activityRetentionMonths"
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="tenant-retention">Retención de la bitácora</FieldLabel>
-              <OptionSelect
-                id="tenant-retention"
-                value={field.value}
-                onChange={field.onChange}
-                options={RETENTION_OPTIONS}
-                invalid={fieldState.invalid}
-                className="w-full sm:max-w-[calc(50%-0.5rem)]"
-              />
+    <form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-4 xl:grid-cols-2" noValidate>
+      <Card>
+        <CardHeader>
+          <CardTitle>Organización</CardTitle>
+          <CardDescription>
+            Nombre, zona horaria y moneda usados en toda la aplicación.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <FieldGroup>
+            <Controller
+              control={form.control}
+              name="name"
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
+                  <FieldLabel htmlFor="tenant-name">Nombre de la organización</FieldLabel>
+                  <Input id="tenant-name" {...field} aria-invalid={fieldState.invalid} />
+                  {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
+                </Field>
+              )}
+            />
+            <Field>
+              <FieldLabel htmlFor="tenant-slug">Identificador</FieldLabel>
+              <Input id="tenant-slug" value={tenant.slug} readOnly disabled className="font-mono" />
               <FieldDescription>
-                Las interacciones y seguimientos registrados en la bitácora se eliminan después de
-                este tiempo. El historial de cambios de cada prospecto y las acciones
-                administrativas se conservan siempre.
+                Se usa internamente; no se puede cambiar desde aquí.
               </FieldDescription>
-              {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
             </Field>
-          )}
-        />
-        <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Controller
+                control={form.control}
+                name="timezone"
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel htmlFor="tenant-tz">Zona horaria</FieldLabel>
+                    <OptionSelect
+                      id="tenant-tz"
+                      value={field.value}
+                      onChange={field.onChange}
+                      options={timezones}
+                      invalid={fieldState.invalid}
+                    />
+                    {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
+                  </Field>
+                )}
+              />
+              <Controller
+                control={form.control}
+                name="currency"
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel htmlFor="tenant-currency">Moneda</FieldLabel>
+                    <OptionSelect
+                      id="tenant-currency"
+                      value={field.value}
+                      onChange={field.onChange}
+                      options={currencies}
+                      invalid={fieldState.invalid}
+                    />
+                    {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
+                  </Field>
+                )}
+              />
+            </div>
+          </FieldGroup>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Retención de datos</CardTitle>
+          <CardDescription>
+            Cuánto tiempo se conserva la actividad operativa en la bitácora y cuándo se eliminan los
+            prospectos inactivos.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <FieldGroup>
+            <Controller
+              control={form.control}
+              name="activityRetentionMonths"
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
+                  <FieldLabel htmlFor="tenant-retention">Retención de la bitácora</FieldLabel>
+                  <OptionSelect
+                    id="tenant-retention"
+                    value={field.value}
+                    onChange={field.onChange}
+                    options={RETENTION_OPTIONS}
+                    invalid={fieldState.invalid}
+                  />
+                  <FieldDescription>
+                    Las interacciones y seguimientos registrados en la bitácora se eliminan después
+                    de este tiempo. El historial de cambios de cada prospecto y las acciones
+                    administrativas se conservan siempre.
+                  </FieldDescription>
+                  {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
+                </Field>
+              )}
+            />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Controller
+                control={form.control}
+                name="prospectDeleteAfterMonths"
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel htmlFor="tenant-prospect-delete">
+                      Eliminar prospectos manualmente tras
+                    </FieldLabel>
+                    <OptionSelect
+                      id="tenant-prospect-delete"
+                      value={field.value}
+                      onChange={field.onChange}
+                      options={DELETE_AFTER_OPTIONS}
+                      invalid={fieldState.invalid}
+                    />
+                    <FieldDescription>
+                      Sin actividad. Antes de este plazo nadie puede eliminar el prospecto.
+                    </FieldDescription>
+                    {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
+                  </Field>
+                )}
+              />
+              <Controller
+                control={form.control}
+                name="prospectAutoDeleteMonths"
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel htmlFor="tenant-prospect-auto">
+                      Eliminación automática ({temperatureLabels.cold.label}) tras
+                    </FieldLabel>
+                    <OptionSelect
+                      id="tenant-prospect-auto"
+                      value={field.value}
+                      onChange={field.onChange}
+                      options={AUTO_DELETE_OPTIONS}
+                      invalid={fieldState.invalid}
+                    />
+                    <FieldDescription>
+                      Sin actividad. Solo se eliminan los {temperatureLabels.cold.label}; de{" "}
+                      {temperatureLabels.warm.label} y {temperatureLabels.hot.label} se avisa al
+                      vendedor y al gerente. Los convertidos (venta) nunca se eliminan.
+                    </FieldDescription>
+                    {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
+                  </Field>
+                )}
+              />
+            </div>
+          </FieldGroup>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Sesión</CardTitle>
+        </CardHeader>
+        <CardContent>
           <Controller
             control={form.control}
-            name="prospectDeleteAfterMonths"
+            name="sessionIdleMinutes"
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="tenant-prospect-delete">
-                  Eliminar prospectos manualmente tras
-                </FieldLabel>
+                <FieldLabel htmlFor="tenant-idle">Cerrar sesión por inactividad tras</FieldLabel>
                 <OptionSelect
-                  id="tenant-prospect-delete"
+                  id="tenant-idle"
                   value={field.value}
                   onChange={field.onChange}
-                  options={DELETE_AFTER_OPTIONS}
+                  options={IDLE_OPTIONS}
                   invalid={fieldState.invalid}
                 />
                 <FieldDescription>
-                  Sin actividad. Antes de este plazo nadie puede eliminar el prospecto.
+                  Protege las computadoras compartidas: sin actividad, la sesión se cierra sola.
                 </FieldDescription>
                 {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
               </Field>
             )}
           />
-          <Controller
-            control={form.control}
-            name="prospectAutoDeleteMonths"
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="tenant-prospect-auto">
-                  Eliminación automática ({temperatureLabels.cold.label}) tras
-                </FieldLabel>
-                <OptionSelect
-                  id="tenant-prospect-auto"
-                  value={field.value}
-                  onChange={field.onChange}
-                  options={AUTO_DELETE_OPTIONS}
-                  invalid={fieldState.invalid}
-                />
-                <FieldDescription>
-                  Sin actividad. Solo se eliminan los {temperatureLabels.cold.label}; de{" "}
-                  {temperatureLabels.warm.label} y {temperatureLabels.hot.label} se avisa al
-                  vendedor y al gerente. Los convertidos (venta) nunca se eliminan.
-                </FieldDescription>
-                {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
-              </Field>
-            )}
-          />
-        </div>
-        <Controller
-          control={form.control}
-          name="sessionIdleMinutes"
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="tenant-idle">Cerrar sesión por inactividad tras</FieldLabel>
-              <OptionSelect
-                id="tenant-idle"
-                value={field.value}
-                onChange={field.onChange}
-                options={IDLE_OPTIONS}
-                invalid={fieldState.invalid}
-                className="w-full sm:max-w-[calc(50%-0.5rem)]"
-              />
-              <FieldDescription>
-                Protege las computadoras compartidas: sin actividad, la sesión se cierra sola.
-              </FieldDescription>
-              {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
-            </Field>
-          )}
-        />
-        <FieldSet>
-          <FieldLegend>Configuración avanzada</FieldLegend>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Configuración avanzada</CardTitle>
+        </CardHeader>
+        <CardContent>
           <Controller
             control={form.control}
             name="followUpRescheduleDays"
@@ -309,7 +332,6 @@ export function TenantSettingsForm({ tenant }: Props) {
                   onChange={field.onChange}
                   options={RESCHEDULE_DAYS_OPTIONS}
                   invalid={fieldState.invalid}
-                  className="w-full sm:max-w-[calc(50%-0.5rem)]"
                 />
                 <FieldDescription>
                   Un vendedor con un seguimiento vencido solo puede completarlo escribiendo qué
@@ -320,11 +342,13 @@ export function TenantSettingsForm({ tenant }: Props) {
               </Field>
             )}
           />
-        </FieldSet>
-      </FieldGroup>
-      <FormError error={serverError} />
-      <div>
-        <SubmitButton pending={pending}>Guardar cambios</SubmitButton>
+        </CardContent>
+      </Card>
+      <div className="flex flex-col gap-4 xl:col-span-2">
+        <FormError error={serverError} />
+        <div>
+          <SubmitButton pending={pending}>Guardar cambios</SubmitButton>
+        </div>
       </div>
     </form>
   );

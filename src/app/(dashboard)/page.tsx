@@ -4,7 +4,6 @@ import { forbidden } from "next/navigation";
 import { Suspense } from "react";
 
 import { AppHeader } from "@/components/layout/app-header";
-import { PageHeader } from "@/components/shared/page-header";
 import { getBranchOptions } from "@/features/branches/queries/get-branches";
 import { DashboardChartsSection } from "@/features/dashboard/components/dashboard-charts-section";
 import { DashboardFilterBar } from "@/features/dashboard/components/dashboard-filter-bar";
@@ -55,16 +54,15 @@ export default async function DashboardPage(props: PageProps<"/">) {
 
   return (
     <>
-      <AppHeader />
+      <AppHeader
+        title={`¡Bienvenido de regreso, ${firstName}!`}
+        description={
+          isOwnScope
+            ? `Tus prospectos y seguimientos · ${label}`
+            : `${ctx.tenant.name}${ctx.branchName ? ` · ${ctx.branchName}` : ""} · ${label}`
+        }
+      />
       <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">
-        <PageHeader
-          title={`¡Bienvenido de regreso, ${firstName}!`}
-          description={
-            isOwnScope
-              ? `Tus prospectos y seguimientos · ${label}`
-              : `${ctx.tenant.name}${ctx.branchName ? ` · ${ctx.branchName}` : ""} · ${label}`
-          }
-        />
         <DashboardFilterBar
           period={filters.period}
           from={filters.period === "custom" ? format(filters.range.from, "yyyy-MM-dd") : ""}

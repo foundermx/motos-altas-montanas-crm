@@ -66,79 +66,66 @@ export function ActivityFilters({ actors, canExport }: Props) {
   }
 
   return (
-    <div className="flex flex-wrap items-end gap-2">
-      <div className="flex w-full min-w-0 flex-col gap-1 sm:w-auto">
-        <Label htmlFor="activity-entity-type" className="text-xs">
-          Entidad
-        </Label>
-        <Select
-          value={entityType || ALL}
-          onValueChange={(v) => {
-            // A type change invalidates an action of a different type.
-            const keepAction = v !== ALL && action && !action.startsWith(entityKeyPrefix(v));
-            update({ entityType: v, ...(keepAction ? { action: null } : {}) });
-          }}
-        >
-          <SelectTrigger id="activity-entity-type" className="w-full sm:w-44" aria-label="Entidad">
-            <SelectValue placeholder="Todas" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>Todas las entidades</SelectItem>
-            {ACTIVITY_ENTITY_TYPES.map((t) => (
-              <SelectItem key={t} value={t}>
-                {ENTITY_TYPE_LABELS[t]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+    <div className="filter-rail grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+      <Select
+        value={entityType || ALL}
+        onValueChange={(v) => {
+          // A type change invalidates an action of a different type.
+          const keepAction = v !== ALL && action && !action.startsWith(entityKeyPrefix(v));
+          update({ entityType: v, ...(keepAction ? { action: null } : {}) });
+        }}
+      >
+        <SelectTrigger id="activity-entity-type" className="w-full" aria-label="Entidad">
+          <SelectValue placeholder="Todas" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={ALL}>Todas las entidades</SelectItem>
+          {ACTIVITY_ENTITY_TYPES.map((t) => (
+            <SelectItem key={t} value={t}>
+              {ENTITY_TYPE_LABELS[t]}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
 
-      <div className="flex w-full min-w-0 flex-col gap-1 sm:w-auto">
-        <Label htmlFor="activity-action" className="text-xs">
-          Acción
-        </Label>
-        <Select value={action || ALL} onValueChange={(v) => update({ action: v })}>
-          <SelectTrigger id="activity-action" className="w-full sm:w-48" aria-label="Acción">
-            <SelectValue placeholder="Todas" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>Todas las acciones</SelectItem>
-            {groups.map((g) => (
-              <SelectGroup key={g.entityType}>
-                <SelectLabel>{g.label}</SelectLabel>
-                {g.actions.map((a) => (
-                  <SelectItem key={a.value} value={a.value}>
-                    {a.label}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+      <Select value={action || ALL} onValueChange={(v) => update({ action: v })}>
+        <SelectTrigger id="activity-action" className="w-full" aria-label="Acción">
+          <SelectValue placeholder="Todas" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={ALL}>Todas las acciones</SelectItem>
+          {groups.map((g) => (
+            <SelectGroup key={g.entityType}>
+              <SelectLabel>{g.label}</SelectLabel>
+              {g.actions.map((a) => (
+                <SelectItem key={a.value} value={a.value}>
+                  {a.label}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          ))}
+        </SelectContent>
+      </Select>
 
-      <div className="flex w-full min-w-0 flex-col gap-1 sm:w-auto">
-        <Label htmlFor="activity-actor" className="text-xs">
-          Usuario
-        </Label>
-        <Select value={actorUserId || ALL} onValueChange={(v) => update({ actorUserId: v })}>
-          <SelectTrigger id="activity-actor" className="w-full sm:w-44" aria-label="Usuario">
-            <SelectValue placeholder="Todos" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>Todos los usuarios</SelectItem>
-            <SelectItem value={SYSTEM_ACTOR}>Sistema</SelectItem>
-            {actors.map((u) => (
-              <SelectItem key={u.id} value={u.id}>
-                {u.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+      <Select value={actorUserId || ALL} onValueChange={(v) => update({ actorUserId: v })}>
+        <SelectTrigger id="activity-actor" className="w-full" aria-label="Usuario">
+          <SelectValue placeholder="Todos" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={ALL}>Todos los usuarios</SelectItem>
+          <SelectItem value={SYSTEM_ACTOR}>Sistema</SelectItem>
+          {actors.map((u) => (
+            <SelectItem key={u.id} value={u.id}>
+              {u.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
 
-      <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-none">
-        <Label htmlFor="activity-from" className="text-xs">
+      <SearchInput placeholder="Buscar por entidad…" className="w-full" />
+
+      <div className="flex min-w-0 items-center gap-2 pl-4">
+        <Label htmlFor="activity-from" className="shrink-0 font-normal">
           Desde
         </Label>
         <Input
@@ -147,12 +134,11 @@ export function ActivityFilters({ actors, canExport }: Props) {
           value={from}
           max={to || undefined}
           onChange={(e) => update({ from: e.target.value })}
-          className="w-full sm:w-36"
         />
       </div>
 
-      <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-none">
-        <Label htmlFor="activity-to" className="text-xs">
+      <div className="flex min-w-0 items-center gap-2 pl-4">
+        <Label htmlFor="activity-to" className="shrink-0 font-normal">
           Hasta
         </Label>
         <Input
@@ -161,30 +147,26 @@ export function ActivityFilters({ actors, canExport }: Props) {
           value={to}
           min={from || undefined}
           onChange={(e) => update({ to: e.target.value })}
-          className="w-full sm:w-36"
         />
       </div>
 
-      <div className="flex w-full min-w-0 flex-col gap-1 sm:w-auto">
-        <span className="text-xs leading-none font-medium">Buscar</span>
-        <SearchInput placeholder="Buscar por entidad…" className="w-full sm:w-48" />
+      <div className="flex items-center gap-1.5 sm:col-span-2">
+        {hasFilters ? (
+          <Button variant="ghost" className="h-10" onClick={clearAll}>
+            <X />
+            Limpiar
+          </Button>
+        ) : null}
+
+        {canExport ? (
+          <Button asChild variant="outline" className="ms-auto">
+            <a href={`/api/activity/export?${searchParams.toString()}`}>
+              <Download />
+              Exportar CSV
+            </a>
+          </Button>
+        ) : null}
       </div>
-
-      {hasFilters ? (
-        <Button variant="ghost" size="sm" onClick={clearAll}>
-          <X />
-          Limpiar
-        </Button>
-      ) : null}
-
-      {canExport ? (
-        <Button asChild variant="outline" className="ms-auto">
-          <a href={`/api/activity/export?${searchParams.toString()}`}>
-            <Download />
-            Exportar CSV
-          </a>
-        </Button>
-      ) : null}
     </div>
   );
 }

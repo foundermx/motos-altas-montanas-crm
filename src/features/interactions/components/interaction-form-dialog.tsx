@@ -56,7 +56,7 @@ export function InteractionFormDialog({ prospectId, types, outcomes }: Props) {
         Registrar interacción
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Registrar interacción</DialogTitle>
             <DialogDescription>

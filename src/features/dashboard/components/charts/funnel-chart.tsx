@@ -13,7 +13,7 @@ import { formatNumber } from "@/lib/utils/format";
 import type { FunnelStep } from "../../queries/get-charts";
 
 const config = {
-  count: { label: "Prospectos", color: "var(--chart-3)" },
+  count: { label: "Prospectos", color: "var(--chart-1)" },
 } satisfies ChartConfig;
 
 /** Horizontal funnel by semantic stage category. "Perdidos" (not_interested) is reported apart. */
