@@ -39,7 +39,7 @@ export function temperatureIssues(
     require(p.financingCompanyId, "financingCompanyId", "Financiera");
     require(p.creditStatus, "creditStatus", "Estatus del crédito");
   }
-  if (temperature === "hot" && p.creditStatus !== "approved" && !p.hasDownPayment) {
+  if (temperature === "hot" && !forcedTemperature(p) && !p.hasDownPayment) {
     issues.push({
       field: p.paymentMethod === "financed" ? "creditStatus" : "hasDownPayment",
       message: "La temperatura más alta requiere crédito aprobado o enganche apartado",
@@ -63,4 +63,18 @@ export function forcedTemperature(
   p: Pick<TemperatureProfile, "paymentMethod" | "creditStatus">,
 ): LeadTemperature | null {
   return p.paymentMethod === "financed" && p.creditStatus === "approved" ? "hot" : null;
+}
+
+/**
+ * Temperature after the credit data changes: an approved credit raises the lead to Caliente and
+ * losing it drops a Caliente the data no longer supports. `null` = keep the current one.
+ */
+export function temperatureAfterCreditChange(
+  current: LeadTemperature,
+  p: TemperatureProfile,
+): LeadTemperature | null {
+  const next =
+    forcedTemperature(p) ??
+    (current === "hot" && temperatureIssues("hot", p).length > 0 ? suggestTemperature(p) : null);
+  return next === current ? null : next;
 }
