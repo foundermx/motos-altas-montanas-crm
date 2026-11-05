@@ -10,7 +10,10 @@ Al revisar de punta a punta y atacar directo al servidor las tareas "En revisió
 - **Un vendedor no se quita solo el bloqueo por vencidos** (`follow-ups/services/follow-up-limits.ts`). Con un
   seguimiento vencido (antes de hoy, zona del tenant) solo puede completarlo escribiendo qué pasó, o reprogramarlo con
   motivo escrito (queda en las notas y en la bitácora) y hasta `tenants.settings.followUpRescheduleDays` días (7 por defecto; opciones
-  1/3/7/15/30/60/90 en Configuración → Configuración avanzada). Cancelar o eliminar un vencido le toca a un gerente.
+  1/3/7/15/30/60/90 en Configuración → Configuración avanzada), con un máximo de `MAX_OVERDUE_RESCHEDULES` (2) veces por
+  seguimiento (`follow_ups.overdue_reschedule_count`) para que el plazo no se renueve sin fin; después solo queda
+  completarlo o que un gerente lo mueva. Cancelar o eliminar un vencido le toca a un gerente. Estas reglas siguen
+  aplicando después de reprogramarlo, aunque ya no esté vencido; si no, moverlo a mañana las quitaría todas.
   Quien tiene `prospects:bypass_overdue_block` queda exento.
 - **Teléfono**: 10 dígitos, con o sin prefijo mexicano (`isValidPhone` en `lib/utils/phone.ts`). Quedan fuera los números
   extranjeros y los dígitos de más, que con la regla de "últimos 10" pasaban por un número nuevo. Los leads viejos con
@@ -29,5 +32,5 @@ Al revisar de punta a punta y atacar directo al servidor las tareas "En revisió
 
 ## Fuera de alcance, a propósito
 
-- Un vendedor puede cancelar un seguimiento el mismo día que vence: todavía no bloquea.
-- Reprogramar el mismo vencido varias veces está permitido; cada motivo queda registrado.
+- Un vendedor puede cancelar un seguimiento el mismo día que vence, si nunca ha estado vencido: todavía no bloquea.
+- Reprogramar un seguimiento que nunca ha estado vencido no cuenta para el máximo de 2: todavía no bloquea.

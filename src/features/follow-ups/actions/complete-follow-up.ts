@@ -31,9 +31,12 @@ export async function completeFollowUp(input: unknown) {
           isOverdueLocked(ctx, followUp, overdueCutoff(ctx)) &&
           (input.notes?.length ?? 0) < MIN_OVERDUE_NOTE_LENGTH
         ) {
-          throw AppError.validation("Escribe qué pasó para completar un seguimiento vencido", {
-            notes: ["Describe qué pasó"],
-          });
+          throw AppError.validation(
+            "Escribe qué pasó para completar un seguimiento que ya venció",
+            {
+              notes: ["Describe qué pasó"],
+            },
+          );
         }
         const now = new Date();
         const nowIso = now.toISOString();

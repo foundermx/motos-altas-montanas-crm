@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, lt, sql } from "drizzle-orm";
 
 import { db } from "@/db/client";
 import { followUps } from "@/db/schema/follow-ups";
@@ -21,29 +21,39 @@ import {
   isOverdueLocked,
   latestRescheduleDueAt,
   MAX_FOLLOW_UP_MONTHS_AHEAD,
+  MAX_OVERDUE_RESCHEDULES,
   MIN_OVERDUE_NOTE_LENGTH,
+  overdueReschedulesLeft,
   tenantFollowUpRescheduleDays,
 } from "../services/follow-up-limits";
 import { revalidateFollowUpPaths } from "../services/revalidate";
 
 const AUDITED_FIELDS = ["title", "typeId", "dueAt", "assignedUserId", "notes"] as const;
 
-/** A seller moving an overdue follow-up: written reason, within the tenant's limit. */
+function reschedulesExhausted(): AppError {
+  return AppError.businessRule(
+    `Este seguimiento ya venció y se reprogramó ${MAX_OVERDUE_RESCHEDULES} veces: complétalo o pídele a un gerente que lo mueva`,
+  );
+}
+
+/** A seller moving an overdue follow-up: written reason, within the tenant's limits. */
 function assertLockedReschedule(
   ctx: TenantContext,
   dueAt: Date,
   reason: string | null | undefined,
+  usedCount: number,
   now: Date,
 ): string {
+  if (overdueReschedulesLeft(usedCount) === 0) throw reschedulesExhausted();
   if (!reason || reason.length < MIN_OVERDUE_NOTE_LENGTH) {
-    throw AppError.validation("Escribe el motivo para reprogramar un seguimiento vencido", {
+    throw AppError.validation("Escribe el motivo para reprogramar un seguimiento que ya venció", {
       rescheduleReason: ["Describe el motivo"],
     });
   }
   const days = tenantFollowUpRescheduleDays(ctx.tenant.settings);
   const limit = latestRescheduleDueAt(now, days, tenantTimeZone(ctx));
   if (dueAt.getTime() > limit.getTime()) {
-    const message = `Un seguimiento vencido se puede mover hasta ${days === 1 ? "1 día" : `${days} días`} (a más tardar el ${formatDate(limit)})`;
+    const message = `Un seguimiento que ya venció se puede mover hasta ${days === 1 ? "1 día" : `${days} días`} (a más tardar el ${formatDate(limit)})`;
     throw AppError.validation(message, { dueAt: [message] });
   }
   return reason;
@@ -72,7 +82,13 @@ export async function updateFollowUp(input: unknown) {
         }
         const lockedReason =
           dueChanges && isOverdueLocked(ctx, before, overdueCutoff(ctx))
-            ? assertLockedReschedule(ctx, patch.dueAt!, rescheduleReason, now)
+            ? assertLockedReschedule(
+                ctx,
+                patch.dueAt!,
+                rescheduleReason,
+                before.overdueRescheduleCount,
+                now,
+              )
             : null;
 
         const fields: Partial<typeof before> = {};
@@ -99,10 +115,30 @@ export async function updateFollowUp(input: unknown) {
         if (Object.keys(changes).length === 0) return { id };
 
         await db.transaction(async (tx) => {
-          await tx
+          // The count is re-checked in the UPDATE so two simultaneous reschedules cannot both pass.
+          const updated = await tx
             .update(followUps)
-            .set(fields)
-            .where(and(eq(followUps.id, id), eq(followUps.tenantId, ctx.tenantId)));
+            .set(
+              lockedReason
+                ? {
+                    ...fields,
+                    overdueRescheduleCount: sql`${followUps.overdueRescheduleCount} + 1`,
+                  }
+                : fields,
+            )
+            .where(
+              and(
+                eq(followUps.id, id),
+                eq(followUps.tenantId, ctx.tenantId),
+                lockedReason
+                  ? lt(followUps.overdueRescheduleCount, MAX_OVERDUE_RESCHEDULES)
+                  : undefined,
+              ),
+            )
+            .returning({ id: followUps.id });
+          if (updated.length === 0) {
+            throw lockedReason ? reschedulesExhausted() : AppError.notFound("Seguimiento");
+          }
           await recordActivity(tx, {
             tenantId: ctx.tenantId,
             actorUserId: ctx.userId,
