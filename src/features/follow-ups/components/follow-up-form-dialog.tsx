@@ -81,7 +81,7 @@ export function FollowUpFormDialog({ context, followUp, open, onOpenChange }: Pr
   const isEdit = Boolean(followUp);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{isEdit ? "Editar seguimiento" : "Programar seguimiento"}</DialogTitle>
           <DialogDescription>

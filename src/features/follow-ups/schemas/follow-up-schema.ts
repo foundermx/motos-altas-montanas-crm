@@ -48,6 +48,8 @@ export const updateFollowUpSchema = z
     dueAt: dueAtSchema.optional(),
     assignedUserId: optionalUserId,
     notes: optionalTrimmed(2000),
+    /** Required when a seller reschedules an overdue follow-up (`follow-up-limits.ts`). */
+    rescheduleReason: optionalTrimmed(500),
   })
   .refine(
     (v) =>

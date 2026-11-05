@@ -29,12 +29,9 @@ export default async function ProductsPage(props: PageProps<"/products">) {
 
   return (
     <>
-      <AppHeader />
+      <AppHeader title="Productos" />
       <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">
-        <PageHeader
-          title="Productos"
-          description="Catálogo comercial disponible para asociar a prospectos."
-        />
+        <PageHeader description="Catálogo comercial disponible para asociar a prospectos." />
         <ProductTable
           result={result}
           includeInactive={filters.includeInactive}

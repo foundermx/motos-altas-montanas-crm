@@ -15,10 +15,10 @@ export default async function LoginPage() {
 
   return (
     <div className="flex flex-col items-center gap-6">
-      <BrandLogo size={128} priority />
-      <Card className="w-full">
+      <BrandLogo size={144} priority />
+      <Card className="w-full rounded-3xl">
         <CardHeader className="text-center">
-          <CardTitle className="text-xl">{branding.appName}</CardTitle>
+          <CardTitle className="text-2xl font-bold">{branding.appName}</CardTitle>
           <CardDescription>Ingresa con tu cuenta para continuar.</CardDescription>
         </CardHeader>
         <CardContent>

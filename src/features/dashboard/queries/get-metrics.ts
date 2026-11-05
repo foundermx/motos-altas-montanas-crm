@@ -1,6 +1,7 @@
 import "server-only";
 
 import { and, eq, sql } from "drizzle-orm";
+import { cache } from "react";
 
 import { db } from "@/db/client";
 import { pipelineStages } from "@/db/schema/catalogs";
@@ -38,9 +39,10 @@ const count = (filter?: ReturnType<typeof sql>) =>
 
 /**
  * KPI aggregates in two round trips (prospects + follow-ups). Both start from
- * `scopeCondition` on prospects; follow-ups are scoped through their prospect.
+ * `scopeCondition` on prospects; follow-ups are scoped through their prospect. Cached per request:
+ * the KPI tiles and the conversion gauge stream in separate Suspense boundaries.
  */
-export async function getDashboardMetrics(
+export const getDashboardMetrics = cache(async function getDashboardMetrics(
   ctx: TenantContext,
   filters: DashboardFilters,
 ): Promise<DashboardMetrics> {
@@ -96,4 +98,4 @@ export async function getDashboardMetrics(
     pendingFollowUps: f?.pendingFollowUps ?? 0,
     overdueFollowUps: f?.overdueFollowUps ?? 0,
   };
-}
+});

@@ -16,38 +16,37 @@ export default async function ProfilePage() {
 
   return (
     <>
-      <AppHeader />
+      <AppHeader title="Mi perfil" />
       <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">
-        <PageHeader
-          title="Mi perfil"
-          description="Tus datos personales y credenciales de acceso."
-        />
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Datos personales</CardTitle>
-            <CardDescription>
-              Tu nombre se muestra en prospectos, seguimientos y en la bitácora de actividad.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ProfileForm
-              user={{ name: ctx.user.name, email: ctx.user.email }}
-              roleLabel={ROLE_LABELS[ctx.role]}
-              branchName={ctx.branchName}
-            />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Contraseña</CardTitle>
-            <CardDescription>
-              Necesitas tu contraseña actual para definir una nueva.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ChangePasswordForm />
-          </CardContent>
-        </Card>
+        <PageHeader description="Tus datos personales y credenciales de acceso." />
+        <div className="grid items-start gap-4 xl:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle>Datos personales</CardTitle>
+              <CardDescription>
+                Tu nombre se muestra en prospectos, seguimientos y en la bitácora de actividad.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ProfileForm
+                user={{ name: ctx.user.name, email: ctx.user.email }}
+                roleLabel={ROLE_LABELS[ctx.role]}
+                branchName={ctx.branchName}
+              />
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Contraseña</CardTitle>
+              <CardDescription>
+                Necesitas tu contraseña actual para definir una nueva.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ChangePasswordForm />
+            </CardContent>
+          </Card>
+        </div>
       </div>
     </>
   );

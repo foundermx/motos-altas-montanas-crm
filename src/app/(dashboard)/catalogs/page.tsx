@@ -33,12 +33,9 @@ export default async function CatalogsPage(props: PageProps<"/catalogs">) {
 
   return (
     <>
-      <AppHeader />
+      <AppHeader title="Catálogos" />
       <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">
-        <PageHeader
-          title="Catálogos"
-          description="Etapas del pipeline, temperaturas y listas configurables del proceso comercial."
-        />
+        <PageHeader description="Etapas del pipeline, temperaturas y listas configurables del proceso comercial." />
         <CatalogTabs active={tab}>
           {tab === "stages" ? (
             <StagesTable stages={await listStagesWithUsage(ctx)} />

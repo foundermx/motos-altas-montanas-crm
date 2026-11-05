@@ -20,7 +20,7 @@ export function ColorField({ id, value, onChange, invalid, allowEmpty }: Props) 
         aria-label="Selector de color"
         value={picker}
         onChange={(e) => onChange(e.target.value)}
-        className="h-8 w-10 cursor-pointer rounded-md border bg-transparent p-0.5"
+        className="h-11 w-14 cursor-pointer rounded-lg border bg-transparent p-1"
       />
       <Input
         id={id}

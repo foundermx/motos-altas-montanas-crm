@@ -27,16 +27,22 @@ type Props = { items: ActivityRow[] };
 
 /** Categorical colors per entity type; tenant, stages and unknown (legacy) types stay neutral. */
 const ENTITY_TONES: Record<string, string> = {
-  user: "border-blue-500/25 bg-blue-500/10 text-blue-700 dark:text-blue-300",
-  prospect: "border-violet-500/25 bg-violet-500/10 text-violet-700 dark:text-violet-300",
-  branch: "border-orange-500/25 bg-orange-500/10 text-orange-700 dark:text-orange-300",
-  follow_up: "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
-  interaction: "border-rose-500/25 bg-rose-500/10 text-rose-700 dark:text-rose-300",
-  catalog_item: "border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300",
-  product: "border-cyan-500/25 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300",
+  user: "border-blue-200 bg-blue-500/10 text-blue-700 dark:border-blue-500/25 dark:text-blue-300",
+  prospect:
+    "border-violet-200 bg-violet-500/10 text-violet-700 dark:border-violet-500/25 dark:text-violet-300",
+  branch:
+    "border-orange-200 bg-orange-500/10 text-orange-700 dark:border-orange-500/25 dark:text-orange-300",
+  follow_up:
+    "border-emerald-200 bg-emerald-500/10 text-emerald-700 dark:border-emerald-500/25 dark:text-emerald-300",
+  interaction:
+    "border-rose-200 bg-rose-500/10 text-rose-700 dark:border-rose-500/25 dark:text-rose-300",
+  catalog_item:
+    "border-amber-200 bg-amber-500/10 text-amber-700 dark:border-amber-500/25 dark:text-amber-300",
+  product:
+    "border-cyan-200 bg-cyan-500/10 text-cyan-700 dark:border-cyan-500/25 dark:text-cyan-300",
 };
 
-/** Dense audit table; clicking a row opens the full diff/metadata dialog. */
+/** Audit feed; clicking a row opens the full diff/metadata dialog. */
 export function ActivityTable({ items }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = items.find((r) => r.id === selectedId) ?? null;
@@ -47,13 +53,11 @@ export function ActivityTable({ items }: Props) {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-40">Fecha</TableHead>
-              <TableHead>Usuario</TableHead>
-              <TableHead>Acción</TableHead>
+              <TableHead>Actividad</TableHead>
               <TableHead>Entidad</TableHead>
-              <TableHead>Sucursal</TableHead>
               <TableHead>Cambios</TableHead>
-              <TableHead className="text-right">Acciones</TableHead>
+              <TableHead>Fecha</TableHead>
+              <TableHead className="w-12" aria-label="Acciones" />
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -67,28 +71,23 @@ export function ActivityTable({ items }: Props) {
                   onClick={() => setSelectedId(row.id)}
                   data-activity-id={row.id}
                 >
-                  <TableCell className="text-muted-foreground whitespace-nowrap tabular-nums">
-                    {row.createdAtLabel}
+                  <TableCell>
+                    <div className="flex items-center gap-3">
+                      <UserAvatar
+                        name={row.actor?.name ?? "Sistema"}
+                        image={row.actor?.image}
+                        className="size-10 [&_[data-slot=avatar-fallback]]:text-sm"
+                      />
+                      <div className="min-w-0">
+                        <div className="truncate font-medium">{row.actor?.name ?? "Sistema"}</div>
+                        <div className="text-muted-foreground text-sm whitespace-normal">
+                          {actionLabel(row.action)}
+                        </div>
+                      </div>
+                    </div>
                   </TableCell>
                   <TableCell>
-                    {row.actor ? (
-                      <span className="flex items-center gap-2 whitespace-nowrap">
-                        <UserAvatar
-                          name={row.actor.name}
-                          image={row.actor.image}
-                          className="size-6"
-                        />
-                        <span className="truncate">{row.actor.name}</span>
-                      </span>
-                    ) : (
-                      <span className="text-muted-foreground">Sistema</span>
-                    )}
-                  </TableCell>
-                  <TableCell className="min-w-32 whitespace-normal">
-                    {actionLabel(row.action)}
-                  </TableCell>
-                  <TableCell>
-                    <span className="flex min-w-0 items-center gap-1.5">
+                    <span className="flex min-w-0 items-center gap-2">
                       <Badge variant="outline" className={cn("shrink-0", tone)}>
                         {entityTypeLabel(row.entityType)}
                       </Badge>
@@ -96,23 +95,24 @@ export function ActivityTable({ items }: Props) {
                         <Link
                           href={href}
                           onClick={(e) => e.stopPropagation()}
-                          className="max-w-40 truncate underline-offset-4 hover:underline"
+                          className="max-w-44 truncate underline-offset-4 hover:underline"
                         >
                           {row.entityLabel ?? row.entityId}
                         </Link>
                       ) : (
-                        <span className="max-w-40 truncate">{row.entityLabel ?? row.entityId}</span>
+                        <span className="max-w-44 truncate">{row.entityLabel ?? row.entityId}</span>
                       )}
                     </span>
-                  </TableCell>
-                  <TableCell className="text-muted-foreground whitespace-nowrap">
-                    {row.branchName ?? "—"}
                   </TableCell>
                   <TableCell>
                     <ActivityChangesSummary
                       changes={row.changes}
                       chipClassName={cn("max-w-48", tone)}
                     />
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap tabular-nums">
+                    {row.createdAtLabel}
+                    <div className="text-muted-foreground text-sm">{row.branchName ?? "—"}</div>
                   </TableCell>
                   <TableCell className="text-right">
                     <Button

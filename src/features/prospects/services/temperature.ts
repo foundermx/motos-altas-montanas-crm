@@ -39,7 +39,9 @@ export function temperatureIssues(
     require(p.financingCompanyId, "financingCompanyId", "Financiera");
     require(p.creditStatus, "creditStatus", "Estatus del crédito");
   }
-  if (temperature === "hot" && p.creditStatus !== "approved" && !p.hasDownPayment) {
+  // A credit status left over from switching to cash does not count: it is cleared on save.
+  const creditApproved = p.paymentMethod === "financed" && p.creditStatus === "approved";
+  if (temperature === "hot" && !creditApproved && !p.hasDownPayment) {
     issues.push({
       field: p.paymentMethod === "financed" ? "creditStatus" : "hasDownPayment",
       message: "La temperatura más alta requiere crédito aprobado o enganche apartado",

@@ -8,9 +8,11 @@ import { recordActivity } from "@/lib/audit";
 import { AppError } from "@/lib/errors/app-error";
 import { runAction } from "@/lib/actions/run-action";
 
+import { overdueCutoff } from "../queries/count-overdue-follow-ups";
 import { getFollowUpOrThrow } from "../queries/get-follow-up-or-throw";
 import { followUpIdSchema } from "../schemas/follow-up-schema";
 import { canDeleteFollowUp } from "../services/can-delete-follow-up";
+import { isOverdueLocked } from "../services/follow-up-limits";
 import { revalidateFollowUpPaths } from "../services/revalidate";
 
 /** Permanently removes a follow-up (creator, assignee or `prospects:delete` holders). */
@@ -24,6 +26,11 @@ export async function deleteFollowUp(input: unknown) {
         if (!canDeleteFollowUp(ctx, followUp)) {
           throw AppError.forbidden(
             "Solo quien lo creó, el responsable o un gerente pueden eliminarlo",
+          );
+        }
+        if (isOverdueLocked(ctx, followUp, overdueCutoff(ctx))) {
+          throw AppError.forbidden(
+            "Un seguimiento vencido solo lo elimina un gerente; complétalo o reprográmalo",
           );
         }
         await db.transaction(async (tx) => {

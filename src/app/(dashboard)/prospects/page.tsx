@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { forbidden } from "next/navigation";
 
 import { AppHeader } from "@/components/layout/app-header";
+import { ExportCsvButton } from "@/components/shared/export-csv-button";
 import { PageHeader } from "@/components/shared/page-header";
 import { getBranchOptions } from "@/features/branches/queries/get-branches";
 import { getActiveStages } from "@/features/catalogs/queries/get-catalog-options";
@@ -51,18 +52,22 @@ export default async function ProspectsPage(props: PageProps<"/prospects">) {
 
   return (
     <>
-      <AppHeader />
+      <AppHeader title="Prospectos" />
       <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">
         <PageHeader
-          title="Prospectos"
           description={`${result.total} en tu alcance`}
           actions={
-            canCreate ? (
-              <NewProspectButton
-                blocked={blocked}
-                defaultOpen={getParam(searchParams, "blocked") === "1"}
-              />
-            ) : undefined
+            <>
+              {can(ctx, "prospects:export") ? (
+                <ExportCsvButton path="/api/prospects/export" className="ms-0" />
+              ) : null}
+              {canCreate ? (
+                <NewProspectButton
+                  blocked={blocked}
+                  defaultOpen={getParam(searchParams, "blocked") === "1"}
+                />
+              ) : null}
+            </>
           }
         />
         <ProspectFilters
@@ -75,7 +80,6 @@ export default async function ProspectsPage(props: PageProps<"/prospects">) {
           }
           stages={stages.map((s) => ({ value: s.id, label: s.name, color: s.color }))}
           products={products.map((p) => ({ value: p.id, label: p.name }))}
-          canExport={can(ctx, "prospects:export")}
         />
         <ProspectTable
           result={result}

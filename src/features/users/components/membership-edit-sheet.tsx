@@ -68,7 +68,7 @@ export function MembershipEditSheet({
 }: Props) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="flex w-full flex-col gap-0 sm:max-w-md">
+      <SheetContent className="flex w-full flex-col gap-0 sm:max-w-lg">
         <SheetHeader>
           <SheetTitle>Editar usuario</SheetTitle>
           <SheetDescription>{membership?.email ?? ""}</SheetDescription>
@@ -145,8 +145,12 @@ function MembershipEditForm({
   }
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-1 flex-col" noValidate>
-      <div className="flex-1 overflow-y-auto px-4 py-2">
+    <form
+      onSubmit={form.handleSubmit(onSubmit)}
+      className="flex min-h-0 flex-1 flex-col"
+      noValidate
+    >
+      <div className="flex-1 overflow-y-auto px-6 py-2">
         <FieldGroup>
           <Controller
             control={form.control}

@@ -213,9 +213,14 @@ describe("assign / transfer / delete schemas", () => {
     expect(r.success).toBe(true);
     if (r.success) expect(r.data.assignedUserId).toBeNull();
   });
-  it("delete requires a uuid", () => {
-    expect(deleteProspectSchema.safeParse({ id: "1" }).success).toBe(false);
-    expect(deleteProspectSchema.safeParse({ id: UUID }).success).toBe(true);
+  it("delete requires a uuid and a written reason", () => {
+    const id = "00000000-0000-4000-8000-000000000001";
+    expect(deleteProspectSchema.safeParse({ id: "x", note: "Registro de prueba" }).success).toBe(
+      false,
+    );
+    expect(deleteProspectSchema.safeParse({ id }).success).toBe(false);
+    expect(deleteProspectSchema.safeParse({ id, note: "corto" }).success).toBe(false);
+    expect(deleteProspectSchema.safeParse({ id, note: "Registro de prueba" }).success).toBe(true);
   });
 });
 

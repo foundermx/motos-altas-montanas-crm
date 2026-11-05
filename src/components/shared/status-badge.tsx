@@ -15,12 +15,12 @@ export function StatusBadge({ label, color, className, size = "md" }: Props) {
     <span
       className={cn(
         "inline-flex items-center gap-1.5 rounded-full border font-medium whitespace-nowrap",
-        size === "sm" ? "px-2 py-0.5 text-xs" : "px-2.5 py-0.5 text-xs",
+        size === "sm" ? "px-2.5 py-0.5 text-[0.8125rem]" : "px-3 py-1 text-sm",
         className,
       )}
       style={{ borderColor: `${c}55`, backgroundColor: `${c}14`, color: c }}
     >
-      <span className="size-1.5 rounded-full" style={{ backgroundColor: c }} aria-hidden />
+      <span className="size-2 rounded-full" style={{ backgroundColor: c }} aria-hidden />
       {label}
     </span>
   );

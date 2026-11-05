@@ -3,7 +3,6 @@ import { forbidden } from "next/navigation";
 
 import { AppHeader } from "@/components/layout/app-header";
 import { PageHeader } from "@/components/shared/page-header";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getBranchOptions } from "@/features/branches/queries/get-branches";
 import { UserCreateButton } from "@/features/users/components/user-create-sheet";
 import { UserFiltersBar } from "@/features/users/components/user-filters";
@@ -73,10 +72,9 @@ export default async function UsersPage(props: PageProps<"/users">) {
 
   return (
     <>
-      <AppHeader />
-      <div className="flex flex-1 flex-col gap-4 p-4 md:gap-6 md:p-6">
+      <AppHeader title="Usuarios" />
+      <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">
         <PageHeader
-          title="Usuarios"
           description="Miembros de la organización, sus roles y sucursales."
           actions={
             canCreate ? <UserCreateButton assignableRoles={roles} branches={branches} /> : undefined
@@ -89,17 +87,15 @@ export default async function UsersPage(props: PageProps<"/users">) {
           assignableRoles={roles}
           branches={branches}
         />
-        <Card>
-          <CardHeader className="flex flex-wrap items-center justify-between gap-3">
-            <CardTitle className="text-lg font-semibold">Lista de usuarios</CardTitle>
-            <UserFiltersBar
-              filters={filters}
-              branches={branches}
-              canExport={can(ctx, "users:export")}
-              roles={visibleRoles(ctx, ROLES)}
-            />
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
+        <section className="flex flex-col gap-4">
+          <p className="text-xl font-medium">Lista de usuarios</p>
+          <UserFiltersBar
+            filters={filters}
+            branches={branches}
+            canExport={can(ctx, "users:export")}
+            roles={visibleRoles(ctx, ROLES)}
+          />
+          <div className="flex flex-col gap-4">
             <UserTable
               rows={rows}
               total={result.total}
@@ -116,8 +112,8 @@ export default async function UsersPage(props: PageProps<"/users">) {
                 tenantWide: isTenantWideRole(u.role),
               }))}
             />
-          </CardContent>
-        </Card>
+          </div>
+        </section>
       </div>
     </>
   );

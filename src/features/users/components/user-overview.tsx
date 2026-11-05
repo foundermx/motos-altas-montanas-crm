@@ -16,7 +16,7 @@ import type { UserRow } from "./user-table";
 export function UserStatCards({ stats, branchCount }: { stats: UserStats; branchCount: number }) {
   const activePct = stats.total > 0 ? (stats.active / stats.total) * 100 : 0;
   return (
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <StatCard
         label="Usuarios totales"
         value={stats.total}
@@ -61,10 +61,10 @@ export function UserCardGrid({ rows, canCreate, assignableRoles, branches }: Gri
   if (rows.length === 0) return null;
 
   return (
-    <div className="hidden gap-3 sm:grid sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+    <div className="hidden gap-4 sm:grid sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
       {rows.map((r) => (
         <Card key={r.membershipId} className={r.isActive ? undefined : "opacity-60"}>
-          <CardContent className="flex flex-col items-center gap-3 py-2 text-center">
+          <CardContent className="flex flex-col items-center gap-3 text-center">
             <Avatar size="lg" className="data-[size=lg]:size-16">
               {r.image ? <AvatarImage src={r.image} alt={r.name} /> : null}
               <AvatarFallback className="text-xl">{initials(r.name)}</AvatarFallback>
@@ -78,13 +78,13 @@ export function UserCardGrid({ rows, canCreate, assignableRoles, branches }: Gri
               </AvatarBadge>
             </Avatar>
             <div className="w-full min-w-0">
-              <p className="truncate font-semibold">
+              <p className="truncate text-lg font-medium">
                 <Link href={`/users/${r.membershipId}`} className="hover:underline">
                   {r.name}
                 </Link>
                 {r.isSelf ? <span className="text-muted-foreground font-normal"> (tú)</span> : null}
               </p>
-              <p className="text-muted-foreground truncate">{ROLE_LABELS[r.role]}</p>
+              <p className="text-muted-foreground truncate text-sm">{ROLE_LABELS[r.role]}</p>
             </div>
           </CardContent>
         </Card>
@@ -98,7 +98,7 @@ export function UserCardGrid({ rows, canCreate, assignableRoles, branches }: Gri
           variant="outline"
           aria-hidden
           tabIndex={-1}
-          className="text-muted-foreground h-auto min-h-36 flex-col gap-2 rounded-xl border-dashed"
+          className="text-muted-foreground h-auto min-h-36 flex-col gap-2 rounded-2xl border-dashed"
         >
           <Plus className="size-6" />
           Nuevo usuario

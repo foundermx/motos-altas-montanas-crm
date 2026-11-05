@@ -61,7 +61,7 @@ export function NewProspectButton({ blocked, defaultOpen = false }: Props) {
         Nuevo prospecto
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-lg">
           <CreationBlocked {...blocked} />
         </DialogContent>
       </Dialog>

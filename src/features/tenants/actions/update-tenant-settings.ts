@@ -8,6 +8,7 @@ import { diffChanges, recordActivity } from "@/lib/audit";
 import { tenantActivityRetentionMonths } from "@/lib/audit/retention";
 import { runAction } from "@/lib/actions/run-action";
 import { tenantSessionIdleMinutes } from "@/lib/auth/session-idle";
+import { tenantFollowUpRescheduleDays } from "@/features/follow-ups/services/follow-up-limits";
 import {
   tenantProspectAutoDeleteMonths,
   tenantProspectDeleteAfterMonths,
@@ -31,6 +32,7 @@ export async function updateTenantSettings(input: unknown) {
             prospectDeleteAfterMonths: input.prospectDeleteAfterMonths,
             prospectAutoDeleteMonths: input.prospectAutoDeleteMonths,
             sessionIdleMinutes: input.sessionIdleMinutes,
+            followUpRescheduleDays: input.followUpRescheduleDays,
           };
           const [updated] = await tx
             .update(tenants)
@@ -60,6 +62,9 @@ export async function updateTenantSettings(input: unknown) {
                   ? tenantProspectAutoDeleteMonths(before.settings)
                   : undefined,
                 sessionIdleMinutes: before ? tenantSessionIdleMinutes(before.settings) : undefined,
+                followUpRescheduleDays: before
+                  ? tenantFollowUpRescheduleDays(before.settings)
+                  : undefined,
               },
               {
                 name: input.name,
@@ -69,6 +74,7 @@ export async function updateTenantSettings(input: unknown) {
                 prospectDeleteAfterMonths: input.prospectDeleteAfterMonths,
                 prospectAutoDeleteMonths: input.prospectAutoDeleteMonths,
                 sessionIdleMinutes: input.sessionIdleMinutes,
+                followUpRescheduleDays: input.followUpRescheduleDays,
               },
               [
                 "name",
@@ -78,6 +84,7 @@ export async function updateTenantSettings(input: unknown) {
                 "prospectDeleteAfterMonths",
                 "prospectAutoDeleteMonths",
                 "sessionIdleMinutes",
+                "followUpRescheduleDays",
               ],
             ),
           });

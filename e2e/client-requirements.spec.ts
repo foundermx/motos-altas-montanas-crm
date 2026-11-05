@@ -25,7 +25,8 @@ test.describe("requerimientos del cliente (parte 1)", () => {
     await expect(page.getByText(/Este teléfono ya está registrado/)).toBeVisible();
     // …and the server refuses it on save.
     await page.getByRole("button", { name: "Crear prospecto" }).click();
-    await expect(page.getByText(/Ya registrado: #\d+/)).toBeVisible();
+    await expect(page.getByText(/Ya registrado: en otra sucursal/)).toBeVisible();
+    await expect(page.getByText(/Ya registrado: #\d+/)).toHaveCount(0);
     await expect(page).toHaveURL(/\/prospects\/new$/);
   });
 
@@ -94,6 +95,27 @@ test.describe("requerimientos del cliente (parte 1)", () => {
     await login(page, USERS.branchManagerCentro);
     await page.goto("/products");
     await expect(page.getByRole("button", { name: /Nuevo producto|Nueva moto/ })).toHaveCount(0);
+  });
+
+  test("Caliente de contado sin enganche muestra el error en el formulario", async ({ page }) => {
+    await login(page, USERS.sellerCentro1);
+    await page.goto("/prospects/new");
+    await fillProspectForm(page, { firstName: `E2E${uniqueSuffix()}`, phone: uniquePhone() });
+    await page.getByLabel("Fecha estimada de compra").fill("2030-01-15");
+    await page.getByLabel("Método de pago").click();
+    await page.getByRole("option", { name: "Contado" }).click();
+    await page.getByLabel("Forma de pago").click();
+    await page.getByRole("option", { name: "Tarjeta" }).click();
+    await page.getByRole("radio", { name: "Caliente" }).click();
+    await page.getByRole("button", { name: "Crear prospecto" }).click();
+
+    await expect(page.getByText(/requiere crédito aprobado o enganche/)).toBeVisible();
+    await expect(page).toHaveURL(/\/prospects\/new$/);
+
+    // Marking the down payment clears the error and the lead saves.
+    await page.getByLabel("Enganche / apartado realizado").click();
+    await page.getByRole("button", { name: "Crear prospecto" }).click();
+    await page.waitForURL(/\/prospects\/[0-9a-f-]{36}$/);
   });
 
   test("dashboard: temperatura y eliminados por mes", async ({ page }) => {

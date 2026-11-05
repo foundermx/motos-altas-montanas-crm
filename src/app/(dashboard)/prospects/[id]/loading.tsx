@@ -11,7 +11,7 @@ export default function ProspectDetailLoading() {
             <Skeleton className="h-7 w-56" />
             <Skeleton className="h-4 w-40" />
           </div>
-          <Skeleton className="h-8 w-64" />
+          <Skeleton className="h-11 w-64 rounded-full" />
         </div>
         <div className="grid gap-4 lg:grid-cols-3">
           {Array.from({ length: 3 }).map((_, i) => (

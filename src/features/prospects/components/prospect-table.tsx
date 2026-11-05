@@ -6,6 +6,7 @@ import { DataTableShell } from "@/components/shared/data-table-shell";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PaginationControls } from "@/components/shared/pagination-controls";
 import { StatusBadge } from "@/components/shared/status-badge";
+import { UserAvatar } from "@/components/shared/user-avatar";
 import {
   Table,
   TableBody,
@@ -28,7 +29,7 @@ type Props = {
   createAction?: ReactNode;
 };
 
-/** Dense, server-rendered prospect list. Rows link to the detail page. */
+/** Server-rendered prospect list. Rows link to the detail page. */
 export function ProspectTable({ result, hasFilters, createAction }: Props) {
   const { items, total, page, pageSize } = result;
 
@@ -48,72 +49,73 @@ export function ProspectTable({ result, hasFilters, createAction }: Props) {
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       <DataTableShell>
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-16">Folio</TableHead>
-              <TableHead>Nombre</TableHead>
-              <TableHead className="hidden md:table-cell">Teléfono</TableHead>
+              <TableHead>Prospecto</TableHead>
               <TableHead>Temperatura</TableHead>
               <TableHead className="hidden sm:table-cell">Etapa</TableHead>
-              <TableHead className="hidden lg:table-cell">Sucursal</TableHead>
               <TableHead className="hidden md:table-cell">Vendedor</TableHead>
-              <TableHead className="hidden xl:table-cell">Moto de interés</TableHead>
-              <TableHead className="hidden lg:table-cell">Último contacto</TableHead>
-              <TableHead className="hidden sm:table-cell">Creado</TableHead>
+              <TableHead className="hidden min-[1400px]:table-cell">Moto de interés</TableHead>
+              <TableHead className="hidden sm:table-cell">Último contacto</TableHead>
               <TableHead className="w-10" aria-label="Seguimientos pendientes" />
             </TableRow>
           </TableHeader>
           <TableBody>
             {items.map((p) => {
               const overdue = p.hasOverdueFollowUp;
+              const name = fullName(p.firstName, p.lastName);
               return (
                 <TableRow key={p.id}>
-                  <TableCell className="text-muted-foreground font-mono text-xs">
-                    {formatFolio(p.folio)}
-                  </TableCell>
-                  <TableCell className="font-medium">
-                    <Link href={`/prospects/${p.id}`} className="hover:underline">
-                      {fullName(p.firstName, p.lastName)}
-                    </Link>
-                    <div className="text-muted-foreground text-xs md:hidden">
-                      {p.phone ?? p.email ?? "—"}
+                  <TableCell>
+                    <div className="flex items-center gap-3">
+                      <UserAvatar
+                        name={name}
+                        className="size-10 [&_[data-slot=avatar-fallback]]:text-sm"
+                      />
+                      <div className="min-w-0">
+                        <Link href={`/prospects/${p.id}`} className="font-medium hover:underline">
+                          {name}
+                        </Link>
+                        <div className="text-muted-foreground text-sm">
+                          {formatFolio(p.folio)} · {p.phone ?? p.email ?? "—"}
+                        </div>
+                      </div>
                     </div>
                   </TableCell>
-                  <TableCell className="hidden md:table-cell">{p.phone ?? "—"}</TableCell>
                   <TableCell>
                     <TemperatureBadge temperature={p.temperature} size="sm" />
                   </TableCell>
                   <TableCell className="hidden sm:table-cell">
                     <StatusBadge label={p.stage.name} color={p.stage.color} size="sm" />
                   </TableCell>
-                  <TableCell className="hidden lg:table-cell">{p.branchName}</TableCell>
                   <TableCell className="hidden md:table-cell">
                     {p.assignedUserName ?? (
                       <span className="text-muted-foreground">Sin asignar</span>
                     )}
+                    <div className="text-muted-foreground text-sm">{p.branchName}</div>
                   </TableCell>
-                  <TableCell className="hidden xl:table-cell">
+                  <TableCell className="hidden min-[1400px]:table-cell">
                     {p.primaryProductName ?? "—"}
                   </TableCell>
-                  <TableCell className="text-muted-foreground hidden lg:table-cell">
+                  <TableCell className="hidden sm:table-cell">
                     {formatRelative(p.lastContactAt)}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground hidden sm:table-cell">
-                    {formatDate(p.createdAt)}
+                    <div className="text-muted-foreground text-sm">
+                      Creado {formatDate(p.createdAt)}
+                    </div>
                   </TableCell>
                   <TableCell>
                     {p.pendingFollowUpCount > 0 ? (
                       <span
                         className={cn(
-                          "inline-flex items-center gap-1 text-xs tabular-nums",
+                          "inline-flex items-center gap-1 text-sm tabular-nums",
                           overdue ? "text-destructive" : "text-muted-foreground",
                         )}
                         title={overdue ? "Seguimiento vencido" : "Seguimientos pendientes"}
                       >
-                        <CalendarClock className="size-3.5" />
+                        <CalendarClock className="size-4" />
                         {p.pendingFollowUpCount}
                       </span>
                     ) : null}

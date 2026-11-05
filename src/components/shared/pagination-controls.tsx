@@ -37,7 +37,7 @@ export function PaginationControls({ page, pageSize, total, param = "page", item
   }
 
   return (
-    <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-2 text-sm">
+    <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-2 text-base">
       <span>
         {itemLabel
           ? `Mostrando ${from} a ${to} de ${total} ${itemLabel[total === 1 ? 0 : 1]}`
@@ -63,7 +63,7 @@ export function PaginationControls({ page, pageSize, total, param = "page", item
               <span
                 key={p}
                 aria-current="page"
-                className="bg-foreground text-background flex size-7 items-center justify-center rounded-[min(var(--radius-md),12px)] font-medium tabular-nums"
+                className="bg-foreground text-background flex size-9 items-center justify-center rounded-full font-medium tabular-nums"
               >
                 <span className="sr-only">Página </span>
                 {p}

@@ -15,7 +15,7 @@ export function ExportCsvButton({ path, className }: { path: string; className?:
   const searchParams = useSearchParams();
   const qs = searchParams.toString();
   return (
-    <Button asChild variant="outline" size="sm" className={cn("ms-auto", className)}>
+    <Button asChild variant="outline" className={cn("ms-auto", className)}>
       <a href={qs ? `${path}?${qs}` : path}>
         <Download />
         Exportar CSV

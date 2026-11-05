@@ -9,7 +9,7 @@ import {
   type LeadTemperature,
   type PaymentMethod,
 } from "@/db/schema/prospects";
-import { countPhoneDigits, MIN_PHONE_DIGITS } from "@/lib/utils/phone";
+import { isValidPhone } from "@/lib/utils/phone";
 import {
   optionalTrimmed,
   requiredTrimmed,
@@ -18,6 +18,7 @@ import {
 } from "@/lib/validation/common";
 
 import { MAX_PRODUCT_QUANTITY, productLinesIssues } from "../services/product-lines";
+import { MIN_DELETION_NOTE_LENGTH } from "../services/prospect-retention";
 import {
   forcedTemperature,
   temperatureIssues,
@@ -49,17 +50,14 @@ const requiredUuid = (label: string) =>
     .min(1, `${label} es requerido`)
     .pipe(uuidSchema);
 
-/** Phone is required and must carry a full national number. */
+/** Phone is required and must be a national number (optional Mexican prefix). */
 const requiredPhoneSchema = z
   .string({ error: "Teléfono es requerido" })
   .trim()
   .min(1, "Teléfono es requerido")
   .max(30, "Máximo 30 caracteres")
   .regex(/^[0-9+()\-\s.]*$/, "Teléfono inválido")
-  .refine(
-    (v) => countPhoneDigits(v) >= MIN_PHONE_DIGITS,
-    `Captura al menos ${MIN_PHONE_DIGITS} dígitos`,
-  );
+  .refine(isValidPhone, "Captura 10 dígitos, con o sin +52");
 
 /** `YYYY-MM-DD` (date input) or empty → null. */
 const optionalDateString = z
@@ -203,7 +201,15 @@ export const transferProspectBranchSchema = z.object({
 });
 export type TransferProspectBranchInput = z.infer<typeof transferProspectBranchSchema>;
 
-export const deleteProspectSchema = z.object({ id: uuidSchema });
+export const deleteProspectSchema = z.object({
+  id: uuidSchema,
+  /** Why it is deleted, kept in the activity log and on the row. */
+  note: z
+    .string({ error: "Describe el motivo" })
+    .trim()
+    .min(MIN_DELETION_NOTE_LENGTH, "Describe el motivo")
+    .max(1000, "Máximo 1000 caracteres"),
+});
 export type DeleteProspectInput = z.infer<typeof deleteProspectSchema>;
 
 /** Client-side form values (react-hook-form). Strings only; the server schema normalizes. */

@@ -14,6 +14,7 @@ const base = {
   prospectDeleteAfterMonths: "2",
   prospectAutoDeleteMonths: "6",
   sessionIdleMinutes: "5",
+  followUpRescheduleDays: "7",
 };
 
 describe("isValidTimeZone()", () => {

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { forbidden } from "next/navigation";
 
 import { AppHeader } from "@/components/layout/app-header";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { PageHeader } from "@/components/shared/page-header";
 import { AgendaFilters } from "@/features/follow-ups/components/agenda-filters";
 import {
@@ -11,7 +12,12 @@ import {
   AgendaWeek,
 } from "@/features/follow-ups/components/agenda-views";
 import type { FollowUpItemData } from "@/features/follow-ups/components/follow-up-item";
-import { listAgenda, type AgendaItem } from "@/features/follow-ups/queries/list-agenda";
+import { overdueCutoff } from "@/features/follow-ups/queries/count-overdue-follow-ups";
+import {
+  AGENDA_MAX_ITEMS,
+  listAgenda,
+  type AgendaItem,
+} from "@/features/follow-ups/queries/list-agenda";
 import {
   bucketFollowUps,
   groupByWeekDay,
@@ -19,6 +25,10 @@ import {
   weekStartOf,
 } from "@/features/follow-ups/services/bucket-follow-ups";
 import { canDeleteFollowUp } from "@/features/follow-ups/services/can-delete-follow-up";
+import {
+  isOverdueLocked,
+  tenantFollowUpRescheduleDays,
+} from "@/features/follow-ups/services/follow-up-limits";
 import { resolveAgendaFilters } from "@/features/follow-ups/services/resolve-agenda-filters";
 import { can } from "@/lib/permissions/can";
 import { getDataScope } from "@/lib/permissions/scope";
@@ -40,6 +50,8 @@ export default async function FollowUpsPage(props: PageProps<"/follow-ups">) {
   const result = await listAgenda(ctx, filters);
   const isSeller = getDataScope(ctx).kind === "own";
 
+  const cutoff = overdueCutoff(ctx, now);
+  const rescheduleMaxDays = tenantFollowUpRescheduleDays(ctx.tenant.settings);
   const toItem = (r: AgendaItem): FollowUpItemData => ({
     id: r.id,
     title: r.title,
@@ -55,16 +67,17 @@ export default async function FollowUpsPage(props: PageProps<"/follow-ups">) {
     isOverdue: r.status === "pending" && isOverdue(r.dueAt, now),
     canManage: true,
     canDelete: canDeleteFollowUp(ctx, r),
+    overdueLocked: isOverdueLocked(ctx, r, cutoff),
+    rescheduleMaxDays,
     prospect: { id: r.prospectId, name: r.prospectName, phone: r.prospectPhone },
   });
   const items = result.items.map(toItem);
 
   return (
     <>
-      <AppHeader />
+      <AppHeader title="Seguimientos" />
       <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">
         <PageHeader
-          title="Seguimientos"
           description={isSeller ? "¿Qué tengo que hacer hoy?" : "Agenda comercial del equipo."}
         />
         <AgendaSummary counts={result.summary} />
@@ -76,6 +89,14 @@ export default async function FollowUpsPage(props: PageProps<"/follow-ups">) {
           weekStart={weekStart}
           canExport={can(ctx, "follow_ups:export")}
         />
+        {result.truncated ? (
+          <Alert>
+            <AlertDescription>
+              Se muestran los primeros {AGENDA_MAX_ITEMS} seguimientos, los más antiguos primero.
+              Hay más: filtra por vendedor o completa estos para ver el resto.
+            </AlertDescription>
+          </Alert>
+        ) : null}
         {filters.view === "week" ? (
           <AgendaWeek days={groupByWeekDay(items, weekStart, tz)} />
         ) : filters.view === "board" ? (
