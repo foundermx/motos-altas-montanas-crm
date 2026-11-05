@@ -44,7 +44,12 @@ import {
 } from "../prospect-labels";
 import { prospectFormSchema, type ProspectFormValues } from "../schemas/prospect-schema";
 import { allowsMultipleProducts } from "../services/product-lines";
-import { forcedTemperature, suggestTemperature } from "../services/temperature";
+import {
+  forcedTemperature,
+  suggestTemperature,
+  temperatureAfterCreditChange,
+  type TemperatureProfile,
+} from "../services/temperature";
 import { ProductLinesField } from "./product-lines-field";
 import { useTemperatureLabels } from "./temperature-labels-provider";
 
@@ -109,6 +114,18 @@ function assigneeOptionsForBranch(assignees: AssigneeOption[], branchId: string)
  * Create/edit prospect form (react-hook-form + Zod). In edit mode branch, assignee and stage are
  * managed through their dedicated actions (assign / transfer / change stage), not here.
  */
+function temperatureProfile(v: ProspectFormValues): TemperatureProfile {
+  return {
+    email: v.email,
+    productId: v.products[0]?.productId,
+    expectedPurchaseDate: v.expectedPurchaseDate,
+    paymentMethod: (v.paymentMethod || null) as PaymentMethod | null,
+    financingCompanyId: v.financingCompanyId,
+    creditStatus: (v.creditStatus || null) as CreditStatus | null,
+    hasDownPayment: v.hasDownPayment,
+  };
+}
+
 export function ProspectForm({ mode, options, initial, currentUserId, onDone, onCancel }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -151,20 +168,22 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
   const paymentMethod = form.watch("paymentMethod");
   const temperature = form.watch("temperature");
   const watched = form.watch();
-  const suggested = suggestTemperature({
-    email: watched.email,
-    productId: watched.products[0]?.productId,
-    expectedPurchaseDate: watched.expectedPurchaseDate,
-    paymentMethod: (watched.paymentMethod || null) as PaymentMethod | null,
-    financingCompanyId: watched.financingCompanyId,
-    creditStatus: (watched.creditStatus || null) as CreditStatus | null,
-    hasDownPayment: watched.hasDownPayment,
-  });
+  const suggested = suggestTemperature(temperatureProfile(watched));
   /** Approved credit ⇒ Caliente, whatever the seller picks (the server applies it too). */
-  const forced = forcedTemperature({
-    paymentMethod: (paymentMethod || null) as PaymentMethod | null,
-    creditStatus: (watched.creditStatus || null) as CreditStatus | null,
-  });
+  const forced = forcedTemperature(temperatureProfile(watched));
+
+  /** Approving the credit raises the lead to Caliente; losing the approval lowers it. */
+  function syncTemperatureWithCredit() {
+    const next = temperatureAfterCreditChange(
+      form.getValues("temperature"),
+      temperatureProfile(form.getValues()),
+    );
+    if (!next) return;
+    form.setValue("temperature", next, { shouldValidate: true });
+    toast.info(
+      `${next === "hot" ? "Crédito aprobado" : "El crédito ya no está aprobado"}: el lead cambió automáticamente a ${temperatureLabels[next].label}`,
+    );
+  }
   const inactiveCurrent = (initial?.currentProducts ?? []).filter(
     (c) => !options.products.some((p) => p.value === c.value),
   );
@@ -487,7 +506,10 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
                   <OptionSelect
                     id="p-payment"
                     value={field.value ?? ""}
-                    onChange={field.onChange}
+                    onChange={(value) => {
+                      field.onChange(value);
+                      syncTemperatureWithCredit();
+                    }}
                     options={PAYMENT_OPTIONS}
                     emptyLabel="Sin definir"
                     invalid={fieldState.invalid}
@@ -576,12 +598,7 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
                         value={field.value ?? ""}
                         onChange={(value) => {
                           field.onChange(value);
-                          if (value === "approved" && temperature !== "hot") {
-                            form.setValue("temperature", "hot", { shouldValidate: true });
-                            toast.info(
-                              `Crédito aprobado: el lead cambió automáticamente a ${temperatureLabels.hot.label}`,
-                            );
-                          }
+                          syncTemperatureWithCredit();
                         }}
                         options={CREDIT_OPTIONS}
                         emptyLabel="Sin definir"
