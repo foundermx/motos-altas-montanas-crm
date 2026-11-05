@@ -1,11 +1,11 @@
 import { CalendarClock, UsersRound } from "lucide-react";
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import { DataTableShell } from "@/components/shared/data-table-shell";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PaginationControls } from "@/components/shared/pagination-controls";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { Button } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -24,11 +24,12 @@ import { TemperatureBadge } from "./temperature-badge";
 type Props = {
   result: ProspectListResult;
   hasFilters: boolean;
-  canCreate: boolean;
+  /** Shown in the empty state of an unfiltered list. */
+  createAction?: ReactNode;
 };
 
 /** Dense, server-rendered prospect list. Rows link to the detail page. */
-export function ProspectTable({ result, hasFilters, canCreate }: Props) {
+export function ProspectTable({ result, hasFilters, createAction }: Props) {
   const { items, total, page, pageSize } = result;
 
   if (items.length === 0) {
@@ -41,13 +42,7 @@ export function ProspectTable({ result, hasFilters, canCreate }: Props) {
             ? "Ningún prospecto coincide con los filtros aplicados."
             : "Registra el primer prospecto para empezar a dar seguimiento."
         }
-        action={
-          canCreate && !hasFilters ? (
-            <Button asChild>
-              <Link href="/prospects/new">Nuevo prospecto</Link>
-            </Button>
-          ) : undefined
-        }
+        action={hasFilters ? undefined : createAction}
       />
     );
   }

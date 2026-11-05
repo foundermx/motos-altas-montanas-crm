@@ -82,6 +82,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "prospects:delete",
     "prospects:assign",
     "prospects:bypass_overdue_block",
+    "prospects:authorize_exception",
     "interactions:create",
     "follow_ups:manage",
     "dashboard:view",

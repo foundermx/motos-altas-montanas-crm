@@ -29,9 +29,14 @@ describe("can()", () => {
       const allowed = role === "admin" || role === "general_manager";
       expect(can({ role }, "users:set_active")).toBe(allowed);
       expect(can({ role }, "products:manage")).toBe(allowed);
-      expect(can({ role }, "prospects:authorize_exception")).toBe(allowed);
     }
     expect(can({ role: "branch_manager" }, "users:manage_branch_sellers")).toBe(true);
+  });
+
+  it("everyone but sellers authorizes exceptions (branch managers within their branch)", () => {
+    for (const role of ROLES) {
+      expect(can({ role }, "prospects:authorize_exception")).toBe(role !== "seller");
+    }
   });
 
   it("only sellers are subject to the overdue follow-ups block", () => {

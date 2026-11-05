@@ -11,6 +11,7 @@ import {
   type ProspectExceptionStatus,
 } from "@/db/schema/prospect-creation-exceptions";
 import { assertCan } from "@/lib/permissions/can";
+import { scopeCondition } from "@/lib/permissions/scope";
 import type { TenantContext } from "@/lib/tenant/types";
 
 export type ExceptionListItem = {
@@ -28,12 +29,22 @@ export type ExceptionListItem = {
 
 const HISTORY_DAYS = 30;
 
+const t = prospectCreationExceptions;
+
+/** Tenant-wide authorizers see every request; a branch manager only those of their branch. */
+function exceptionScope(ctx: TenantContext) {
+  return scopeCondition(ctx, {
+    tenantId: t.tenantId,
+    branchId: t.branchId,
+    assignedUserId: t.sellerUserId,
+  });
+}
+
 /** Pending requests (oldest first) + the last 30 days of resolved ones. Authorizers only. */
 export async function listProspectExceptions(ctx: TenantContext): Promise<ExceptionListItem[]> {
   assertCan(ctx, "prospects:authorize_exception");
   const seller = aliasedTable(users, "seller");
   const decider = aliasedTable(users, "decider");
-  const t = prospectCreationExceptions;
 
   return db
     .select({
@@ -54,7 +65,7 @@ export async function listProspectExceptions(ctx: TenantContext): Promise<Except
     .leftJoin(decider, eq(decider.id, t.decidedByUserId))
     .where(
       and(
-        eq(t.tenantId, ctx.tenantId),
+        exceptionScope(ctx),
         or(eq(t.status, "pending"), gte(t.createdAt, subDays(new Date(), HISTORY_DAYS))),
       ),
     )
@@ -66,12 +77,7 @@ export async function listProspectExceptions(ctx: TenantContext): Promise<Except
 export async function countPendingExceptions(ctx: TenantContext): Promise<number> {
   const [row] = await db
     .select({ total: count() })
-    .from(prospectCreationExceptions)
-    .where(
-      and(
-        eq(prospectCreationExceptions.tenantId, ctx.tenantId),
-        eq(prospectCreationExceptions.status, "pending"),
-      ),
-    );
+    .from(t)
+    .where(and(exceptionScope(ctx), eq(t.status, "pending")));
   return row?.total ?? 0;
 }

@@ -11,7 +11,8 @@ import { notifications } from "@/db/schema/notifications";
 import { prospects } from "@/db/schema/prospects";
 import { tenants } from "@/db/schema/tenants";
 import { can } from "@/lib/permissions/can";
-import { isBranchScopedRole, type Role } from "@/lib/permissions/roles";
+import type { Role } from "@/lib/permissions/roles";
+import { memberCoversBranch } from "@/lib/permissions/scope";
 import { fullName } from "@/lib/utils/format";
 import { DEFAULT_TIME_ZONE, inZone } from "@/lib/utils/time-zone";
 
@@ -192,14 +193,8 @@ async function remindTenant(
         .join(", ");
 
     for (const m of managers) {
-      const actor = { role: m.role };
-      let team: Row[] = [];
-      if (can(actor, "prospects:authorize_exception")) {
-        team = late;
-      } else if (isBranchScopedRole(m.role) && can(actor, "prospects:assign") && m.branchId) {
-        team = late.filter((r) => r.branchId === m.branchId);
-      }
-      team = team.filter((r) => r.userId !== m.userId);
+      if (!can({ role: m.role }, "prospects:authorize_exception")) continue;
+      const team = late.filter((r) => r.userId !== m.userId && memberCoversBranch(m, r.branchId));
       if (team.length === 0) continue;
       const own = digests.get(m.userId);
       const teamLate = team.map((r) => `${fullName(r.userName)} (${r.overdue})`);

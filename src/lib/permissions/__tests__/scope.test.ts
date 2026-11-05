@@ -9,6 +9,7 @@ import {
   canAccessBranch,
   canAccessRecord,
   getDataScope,
+  memberCoversBranch,
   resolveBranchFilter,
   scopeCondition,
 } from "../scope";
@@ -83,6 +84,24 @@ describe("branch helpers", () => {
     expect(resolveBranchFilter(admin, null)).toBeNull();
     expect(resolveBranchFilter(bm, B2)).toBe(B1);
     expect(resolveBranchFilter(seller, B2)).toBe(B1);
+  });
+});
+
+describe("memberCoversBranch()", () => {
+  it("tenant-wide roles cover every branch, even a request without one", () => {
+    expect(memberCoversBranch({ role: "admin", branchId: null }, "b1")).toBe(true);
+    expect(memberCoversBranch({ role: "general_manager", branchId: null }, null)).toBe(true);
+  });
+
+  it("a branch manager only covers their own branch", () => {
+    expect(memberCoversBranch({ role: "branch_manager", branchId: "b1" }, "b1")).toBe(true);
+    expect(memberCoversBranch({ role: "branch_manager", branchId: "b1" }, "b2")).toBe(false);
+    expect(memberCoversBranch({ role: "branch_manager", branchId: "b1" }, null)).toBe(false);
+  });
+
+  it("a branch manager without a branch covers nothing", () => {
+    expect(memberCoversBranch({ role: "branch_manager", branchId: null }, null)).toBe(false);
+    expect(memberCoversBranch({ role: "branch_manager", branchId: null }, "b1")).toBe(false);
   });
 });
 
