@@ -220,7 +220,7 @@ export function PipelineBoard({
       }}
     >
       <div
-        className="flex h-[calc(100svh-11.5rem)] min-h-[24rem] snap-x snap-mandatory gap-3 overflow-x-auto pb-2 md:snap-none"
+        className="flex h-[calc(100svh-17.25rem)] min-h-[24rem] snap-x snap-mandatory gap-3 overflow-x-auto pb-2 md:h-[calc(100svh-15.25rem)] md:snap-none"
         role="list"
         aria-label="Etapas del pipeline"
       >

@@ -7,7 +7,6 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { PaginationControls } from "@/components/shared/pagination-controls";
 import { StatCard } from "@/components/shared/stat-card";
-import { Card, CardContent } from "@/components/ui/card";
 import { toActivityRow } from "@/features/audit-log/activity-row";
 import { ActivityFilters } from "@/features/audit-log/components/activity-filters";
 import { ActivityTable } from "@/features/audit-log/components/activity-table";
@@ -41,13 +40,12 @@ export default async function ActivityPage(props: PageProps<"/activity">) {
 
   return (
     <>
-      <AppHeader />
-      <div className="flex flex-1 flex-col gap-4 p-4 md:gap-6 md:p-6">
+      <AppHeader title="Actividad" />
+      <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">
         <PageHeader
-          title="Actividad"
           description={`Quién hizo qué, sobre qué registro y cuándo. Interacciones y seguimientos se conservan ${tenantActivityRetentionMonths(ctx.tenant.settings)} meses; el resto del historial, siempre.`}
         />
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <StatCard
             label="Total de actividades"
             value={stats.total}
@@ -77,35 +75,33 @@ export default async function ActivityPage(props: PageProps<"/activity">) {
           />
         </div>
 
-        <Card>
-          <CardContent className="flex flex-col gap-4">
-            <ActivityFilters
-              actors={actors.map((u) => ({ id: u.id, name: u.name }))}
-              canExport={can(ctx, "activity_log:export")}
+        <div className="flex flex-col gap-4">
+          <ActivityFilters
+            actors={actors.map((u) => ({ id: u.id, name: u.name }))}
+            canExport={can(ctx, "activity_log:export")}
+          />
+          {result.items.length === 0 ? (
+            <EmptyState
+              icon={History}
+              title={hasFilters ? "Sin resultados" : "Sin actividad"}
+              description={
+                hasFilters
+                  ? "Ningún registro coincide con los filtros. Ajusta o limpia los filtros."
+                  : "Aquí aparecerán los cambios conforme el equipo trabaje en el CRM."
+              }
             />
-            {result.items.length === 0 ? (
-              <EmptyState
-                icon={History}
-                title={hasFilters ? "Sin resultados" : "Sin actividad"}
-                description={
-                  hasFilters
-                    ? "Ningún registro coincide con los filtros. Ajusta o limpia los filtros."
-                    : "Aquí aparecerán los cambios conforme el equipo trabaje en el CRM."
-                }
+          ) : (
+            <>
+              <ActivityTable items={result.items.map(toActivityRow)} />
+              <PaginationControls
+                page={result.page}
+                pageSize={result.pageSize}
+                total={result.total}
+                itemLabel={["actividad", "actividades"]}
               />
-            ) : (
-              <>
-                <ActivityTable items={result.items.map(toActivityRow)} />
-                <PaginationControls
-                  page={result.page}
-                  pageSize={result.pageSize}
-                  total={result.total}
-                  itemLabel={["actividad", "actividades"]}
-                />
-              </>
-            )}
-          </CardContent>
-        </Card>
+            </>
+          )}
+        </div>
       </div>
     </>
   );

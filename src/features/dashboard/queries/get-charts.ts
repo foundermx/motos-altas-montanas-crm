@@ -67,7 +67,7 @@ function inRange(col: PgColumn, range: DashboardFilters["range"]): SQL {
 }
 
 /** `to_char(date_trunc(bucket, col AT TIME ZONE tz), 'YYYY-MM-DD')` — same key as `bucketKey()`. */
-function bucketExpr(col: PgColumn, bucket: Bucket, tz: string): SQL<string> {
+export function bucketExpr(col: PgColumn, bucket: Bucket, tz: string): SQL<string> {
   return sql<string>`to_char(date_trunc(${sql.raw(`'${bucket}'`)}, ${col} at time zone ${tz}::text), 'YYYY-MM-DD')`;
 }
 

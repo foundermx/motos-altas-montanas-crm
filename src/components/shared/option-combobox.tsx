@@ -55,7 +55,10 @@ export function OptionCombobox({
           aria-expanded={open}
           aria-invalid={invalid}
           disabled={disabled}
-          className={cn("w-full justify-between font-normal", !selected && "text-muted-foreground")}
+          className={cn(
+            "w-full justify-between rounded-lg px-4 font-normal",
+            !selected && "text-muted-foreground",
+          )}
         >
           <span className="truncate">{selected?.label ?? placeholder}</span>
           <ChevronsUpDown className="opacity-50" />

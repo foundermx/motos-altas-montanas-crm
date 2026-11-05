@@ -15,7 +15,7 @@ export function PipelineStrip({ stages }: { stages: StageSlice[] }) {
   const max = Math.max(...stages.map((s) => s.count), 1);
 
   return (
-    <Card size="sm" className="min-w-0" data-testid="pipeline-strip">
+    <Card className="min-w-0" data-testid="pipeline-strip">
       <CardHeader>
         <CardTitle>Pipeline</CardTitle>
         <CardDescription>Etapa actual de los prospectos en tu alcance</CardDescription>
@@ -32,7 +32,7 @@ export function PipelineStrip({ stages }: { stages: StageSlice[] }) {
                 <li key={s.stageId} className="min-w-0">
                   <Link
                     href={`/prospects?stageId=${s.stageId}`}
-                    className="ring-offset-background focus-visible:ring-ring bg-muted/40 hover:bg-muted group flex h-full flex-col gap-2 rounded-lg border p-3 transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+                    className="ring-offset-background focus-visible:ring-ring bg-muted/40 hover:bg-muted group flex h-full flex-col gap-2 rounded-2xl border p-3 transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
                   >
                     <span className="flex min-w-0 items-center gap-1.5">
                       <span
@@ -44,9 +44,7 @@ export function PipelineStrip({ stages }: { stages: StageSlice[] }) {
                         {s.name}
                       </span>
                     </span>
-                    <span className="text-xl font-semibold tabular-nums">
-                      {formatNumber(s.count)}
-                    </span>
+                    <span className="text-2xl font-bold">{formatNumber(s.count)}</span>
                     {/* Share of the biggest stage — a visual weight, not a progress value. */}
                     <span className="bg-border h-1 w-full overflow-hidden rounded-full" aria-hidden>
                       <span

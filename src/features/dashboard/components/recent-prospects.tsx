@@ -1,24 +1,16 @@
-import { ArrowRight, UserRoundPlus } from "lucide-react";
+import { UserRoundPlus } from "lucide-react";
 import Link from "next/link";
 
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { StatusBadge } from "@/components/shared/status-badge";
+import { UserAvatar } from "@/components/shared/user-avatar";
 import { formatRelative } from "@/lib/utils/format";
 
 import type { RecentProspect } from "../queries/get-recent-prospects";
 
 /**
- * Newest prospects in scope. The branch column only renders for actors who can see more than
- * one branch, and the seller column only when the actor is not the sole assignee.
+ * Newest prospects in scope. The branch only shows for actors who can see more than one branch,
+ * and the seller only when the actor is not the sole assignee.
  */
 export function RecentProspects({
   items,
@@ -30,18 +22,15 @@ export function RecentProspects({
   showSeller: boolean;
 }) {
   return (
-    <Card size="sm" className="min-w-0" data-testid="recent-prospects">
+    <Card className="min-w-0" data-testid="recent-prospects">
       <CardHeader className="flex items-start justify-between gap-2">
         <div>
           <CardTitle>Prospectos recientes</CardTitle>
-          <CardDescription>Los últimos registrados en tu alcance</CardDescription>
+          <CardDescription>Los últimos registrados, con su último contacto</CardDescription>
         </div>
-        <Button asChild variant="ghost" size="sm" className="shrink-0">
-          <Link href="/prospects">
-            Ver todos
-            <ArrowRight />
-          </Link>
-        </Button>
+        <Link href="/prospects" className="shrink-0 text-lg text-(--primary-text) hover:underline">
+          Ver todos
+        </Link>
       </CardHeader>
       <CardContent>
         {items.length === 0 ? (
@@ -50,44 +39,39 @@ export function RecentProspects({
             Aún no hay prospectos
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Nombre</TableHead>
-                  <TableHead>Etapa</TableHead>
-                  {showBranch ? <TableHead>Sucursal</TableHead> : null}
-                  {showSeller ? <TableHead>Vendedor</TableHead> : null}
-                  <TableHead className="text-right">Último contacto</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {items.map((p) => (
-                  <TableRow key={p.id}>
-                    <TableCell className="font-medium">
-                      <Link href={`/prospects/${p.id}`} className="hover:underline">
-                        {p.name}
-                      </Link>
-                    </TableCell>
-                    <TableCell>
-                      <StatusBadge label={p.stageName} color={p.stageColor} size="sm" />
-                    </TableCell>
-                    {showBranch ? (
-                      <TableCell className="text-muted-foreground">{p.branchName}</TableCell>
-                    ) : null}
-                    {showSeller ? (
-                      <TableCell className="text-muted-foreground">
-                        {p.sellerName ?? "Sin asignar"}
-                      </TableCell>
-                    ) : null}
-                    <TableCell className="text-muted-foreground text-right whitespace-nowrap">
-                      {p.lastContactAt ? formatRelative(p.lastContactAt) : "—"}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+          <ul className="flex flex-col gap-2.5">
+            {items.map((p) => (
+              <li key={p.id} className="flex items-center gap-3 rounded-2xl border px-4 py-3">
+                <UserAvatar
+                  name={p.name}
+                  className="size-10 [&_[data-slot=avatar-fallback]]:text-sm"
+                />
+                <div className="min-w-0 flex-1">
+                  <Link
+                    href={`/prospects/${p.id}`}
+                    className="block truncate text-base hover:underline"
+                  >
+                    {p.name}
+                  </Link>
+                  <div className="mt-0.5 flex min-w-0 items-center gap-2">
+                    <StatusBadge label={p.stageName} color={p.stageColor} size="sm" />
+                    <span className="text-muted-foreground truncate text-sm">
+                      {[
+                        showBranch ? p.branchName : null,
+                        showSeller ? (p.sellerName ?? "Sin asignar") : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
+                  </div>
+                </div>
+                <span className="text-muted-foreground shrink-0 text-sm whitespace-nowrap">
+                  <span className="sr-only">Último contacto: </span>
+                  {p.lastContactAt ? formatRelative(p.lastContactAt) : "—"}
+                </span>
+              </li>
+            ))}
+          </ul>
         )}
       </CardContent>
     </Card>

@@ -49,11 +49,7 @@ export function ChangePasswordForm() {
   }
 
   return (
-    <form
-      onSubmit={form.handleSubmit(onSubmit)}
-      className="flex max-w-xl flex-col gap-6"
-      noValidate
-    >
+    <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-6" noValidate>
       <FieldGroup>
         <Controller
           control={form.control}

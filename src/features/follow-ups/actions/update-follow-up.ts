@@ -8,13 +8,46 @@ import { assertCatalogItem } from "@/features/catalogs/queries/get-catalog-optio
 import { assertAssignable } from "@/features/users/queries/get-assignable-users";
 import { diffChanges, recordActivity } from "@/lib/audit";
 import { AppError } from "@/lib/errors/app-error";
+import type { TenantContext } from "@/lib/tenant/types";
 import { runAction } from "@/lib/actions/run-action";
+import { formatDate } from "@/lib/utils/format";
+import { tenantTimeZone } from "@/lib/utils/time-zone";
 
+import { overdueCutoff } from "../queries/count-overdue-follow-ups";
 import { getFollowUpOrThrow } from "../queries/get-follow-up-or-throw";
 import { updateFollowUpSchema } from "../schemas/follow-up-schema";
+import {
+  exceedsFollowUpHorizon,
+  isOverdueLocked,
+  latestRescheduleDueAt,
+  MAX_FOLLOW_UP_MONTHS_AHEAD,
+  MIN_OVERDUE_NOTE_LENGTH,
+  tenantFollowUpRescheduleDays,
+} from "../services/follow-up-limits";
 import { revalidateFollowUpPaths } from "../services/revalidate";
 
 const AUDITED_FIELDS = ["title", "typeId", "dueAt", "assignedUserId", "notes"] as const;
+
+/** A seller moving an overdue follow-up: written reason, within the tenant's limit. */
+function assertLockedReschedule(
+  ctx: TenantContext,
+  dueAt: Date,
+  reason: string | null | undefined,
+  now: Date,
+): string {
+  if (!reason || reason.length < MIN_OVERDUE_NOTE_LENGTH) {
+    throw AppError.validation("Escribe el motivo para reprogramar un seguimiento vencido", {
+      rescheduleReason: ["Describe el motivo"],
+    });
+  }
+  const days = tenantFollowUpRescheduleDays(ctx.tenant.settings);
+  const limit = latestRescheduleDueAt(now, days, tenantTimeZone(ctx));
+  if (dueAt.getTime() > limit.getTime()) {
+    const message = `Un seguimiento vencido se puede mover hasta ${days === 1 ? "1 día" : `${days} días`} (a más tardar el ${formatDate(limit)})`;
+    throw AppError.validation(message, { dueAt: [message] });
+  }
+  return reason;
+}
 
 /** Edits or reschedules a pending follow-up. Only provided fields change. */
 export async function updateFollowUp(input: unknown) {
@@ -23,11 +56,24 @@ export async function updateFollowUp(input: unknown) {
       schema: updateFollowUpSchema,
       permission: "follow_ups:manage",
       handler: async ({ input, ctx }) => {
-        const { id, ...patch } = input;
+        const { id, rescheduleReason, ...patch } = input;
         const { followUp: before, prospect } = await getFollowUpOrThrow(ctx, id);
         if (before.status !== "pending") {
           throw AppError.businessRule("Solo se pueden editar seguimientos pendientes");
         }
+
+        const now = new Date();
+        const dueChanges =
+          patch.dueAt !== undefined && patch.dueAt.getTime() !== before.dueAt.getTime();
+        if (dueChanges && exceedsFollowUpHorizon(patch.dueAt!, now)) {
+          throw AppError.validation(`Máximo ${MAX_FOLLOW_UP_MONTHS_AHEAD} meses a futuro`, {
+            dueAt: [`Máximo ${MAX_FOLLOW_UP_MONTHS_AHEAD} meses a futuro`],
+          });
+        }
+        const lockedReason =
+          dueChanges && isOverdueLocked(ctx, before, overdueCutoff(ctx))
+            ? assertLockedReschedule(ctx, patch.dueAt!, rescheduleReason, now)
+            : null;
 
         const fields: Partial<typeof before> = {};
         if (patch.title !== undefined) fields.title = patch.title;
@@ -42,6 +88,11 @@ export async function updateFollowUp(input: unknown) {
             await assertAssignable(ctx, patch.assignedUserId, prospect.branchId);
           }
           fields.assignedUserId = patch.assignedUserId;
+        }
+
+        if (lockedReason) {
+          const notes = fields.notes ?? before.notes;
+          fields.notes = `${notes ? `${notes}\n\n` : ""}Reprogramado: ${lockedReason}`;
         }
 
         const changes = diffChanges(before, fields, AUDITED_FIELDS);

@@ -12,9 +12,9 @@ export function UserAvatar({
   className?: string;
 }) {
   return (
-    <Avatar className={cn("size-7", className)}>
+    <Avatar className={cn("size-9", className)}>
       {image ? <AvatarImage src={image} alt={name} /> : null}
-      <AvatarFallback className="text-[10px]">{initials(name)}</AvatarFallback>
+      <AvatarFallback className="text-xs">{initials(name)}</AvatarFallback>
     </Avatar>
   );
 }

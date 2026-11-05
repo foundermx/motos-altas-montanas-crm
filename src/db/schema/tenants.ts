@@ -18,6 +18,8 @@ export type TenantSettings = {
   prospectAutoDeleteMonths?: number;
   /** Minutes without activity before a session is closed (see `lib/auth/session-idle.ts`). Default 5. */
   sessionIdleMinutes?: number;
+  /** Days ahead a seller may move an overdue follow-up (see `follow-up-limits.ts`). Default 7. */
+  followUpRescheduleDays?: number;
   /** Per-tenant names/colors of the three fixed temperature levels (rules never change). */
   temperatureLabels?: Partial<Record<"cold" | "warm" | "hot", { label?: string; color?: string }>>;
 };

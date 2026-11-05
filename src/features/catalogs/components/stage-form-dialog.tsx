@@ -47,7 +47,7 @@ type Props = {
 export function StageFormDialog({ open, onOpenChange, stage }: Props) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{stage ? "Editar etapa" : "Nueva etapa"}</DialogTitle>
           <DialogDescription>

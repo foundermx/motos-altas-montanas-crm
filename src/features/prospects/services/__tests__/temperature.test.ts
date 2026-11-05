@@ -49,6 +49,13 @@ describe("temperatureIssues()", () => {
     ).toEqual(["creditStatus"]);
     expect(temperatureIssues("hot", { ...financed, creditStatus: "approved" })).toEqual([]);
   });
+
+  it("an approved credit does not count for a cash purchase", () => {
+    expect(
+      temperatureIssues("hot", { ...WARM, creditStatus: "approved" }).map((i) => i.field),
+    ).toEqual(["hasDownPayment"]);
+    expect(suggestTemperature({ ...WARM, creditStatus: "approved" })).toBe("warm");
+  });
 });
 
 describe("suggestTemperature()", () => {

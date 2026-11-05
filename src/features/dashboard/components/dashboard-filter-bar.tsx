@@ -1,5 +1,6 @@
 "use client";
 
+import { CalendarDays } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTransition } from "react";
 
@@ -16,6 +17,12 @@ const PERIODS: { value: PeriodPreset; label: string }[] = [
   { value: "month", label: "Mes" },
   { value: "custom", label: "Rango" },
 ];
+
+/** Translucent rail holding a filter's label and control, matching the period pills. */
+const RAIL = "bg-card/45 ring-card/70 rounded-rail flex items-center gap-2 p-1.5 pl-5 ring-1";
+/** Select or date field as the rail's white pill. */
+const PILL_CONTROL =
+  "[&_select]:h-10 [&_select]:rounded-full [&_select]:[corner-shape:round] [&_select]:border-transparent [&_select]:pl-4 [&_select]:text-base";
 
 export type FilterOption = { id: string; name: string };
 
@@ -59,34 +66,31 @@ export function DashboardFilterBar(props: Props) {
   return (
     <div
       className={cn(
-        "flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end",
+        "flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center",
         pending && "opacity-70",
       )}
       aria-busy={pending}
     >
-      <div className="flex flex-col gap-1.5">
-        <Label className="text-muted-foreground text-xs">Periodo</Label>
-        <ToggleGroup
-          type="single"
-          variant="outline"
-          size="sm"
-          spacing={0}
-          value={props.period}
-          onValueChange={setPeriod}
-          aria-label="Periodo"
-        >
-          {PERIODS.map((p) => (
-            <ToggleGroupItem key={p.value} value={p.value} className="px-3">
-              {p.label}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-      </div>
+      <ToggleGroup
+        type="single"
+        variant="pill"
+        spacing={1}
+        value={props.period}
+        onValueChange={setPeriod}
+        aria-label="Periodo"
+      >
+        {PERIODS.map((p) => (
+          <ToggleGroupItem key={p.value} value={p.value} className="h-10 px-3 text-base sm:px-5">
+            {p.value === "custom" ? <CalendarDays className="size-5" aria-hidden /> : null}
+            {p.label}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
 
       {props.period === "custom" ? (
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:items-end">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="dash-from" className="text-muted-foreground text-xs">
+        <>
+          <div className={RAIL}>
+            <Label htmlFor="dash-from" className="shrink-0 text-base font-normal">
               Desde
             </Label>
             <Input
@@ -95,11 +99,11 @@ export function DashboardFilterBar(props: Props) {
               value={props.from}
               max={props.to || undefined}
               onChange={(e) => update({ from: e.target.value || null })}
-              className="h-7 w-full text-xs sm:w-36"
+              className="h-10 w-full rounded-full border-transparent text-base sm:w-44"
             />
           </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="dash-to" className="text-muted-foreground text-xs">
+          <div className={RAIL}>
+            <Label htmlFor="dash-to" className="shrink-0 text-base font-normal">
               Hasta
             </Label>
             <Input
@@ -108,21 +112,20 @@ export function DashboardFilterBar(props: Props) {
               value={props.to}
               min={props.from || undefined}
               onChange={(e) => update({ to: e.target.value || null })}
-              className="h-7 w-full text-xs sm:w-36"
+              className="h-10 w-full rounded-full border-transparent text-base sm:w-44"
             />
           </div>
-        </div>
+        </>
       ) : null}
 
       {props.showBranch ? (
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="dash-branch" className="text-muted-foreground text-xs">
+        <div className={RAIL}>
+          <Label htmlFor="dash-branch" className="shrink-0 text-base font-normal">
             Sucursal
           </Label>
           <NativeSelect
             id="dash-branch"
-            size="sm"
-            className="w-full sm:w-44"
+            className={cn("w-full sm:w-52", PILL_CONTROL)}
             value={props.branchId ?? ""}
             onChange={(e) => update({ branchId: e.target.value || null })}
           >
@@ -137,14 +140,13 @@ export function DashboardFilterBar(props: Props) {
       ) : null}
 
       {props.showUser ? (
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="dash-user" className="text-muted-foreground text-xs">
+        <div className={RAIL}>
+          <Label htmlFor="dash-user" className="shrink-0 text-base font-normal">
             Vendedor
           </Label>
           <NativeSelect
             id="dash-user"
-            size="sm"
-            className="w-full sm:w-44"
+            className={cn("w-full sm:w-52", PILL_CONTROL)}
             value={props.assignedUserId ?? ""}
             onChange={(e) => update({ assignedUserId: e.target.value || null })}
           >

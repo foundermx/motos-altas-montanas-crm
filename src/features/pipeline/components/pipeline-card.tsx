@@ -46,8 +46,8 @@ export function PipelineCardBody({
   return (
     <div
       className={cn(
-        "bg-card text-card-foreground flex flex-col gap-1.5 rounded-lg border p-2.5 text-sm shadow-xs",
-        card.hasOverdueFollowUp && "border-destructive/40",
+        "bg-card text-card-foreground flex flex-col gap-2 rounded-2xl p-4 text-base shadow-(--card-shadow)",
+        card.hasOverdueFollowUp && "ring-destructive/40 ring-1",
         dragging && "opacity-40",
         overlay && "ring-primary/40 shadow-lg ring-2",
       )}
@@ -67,7 +67,7 @@ export function PipelineCardBody({
               <Button
                 variant="ghost"
                 size="icon-xs"
-                className="-mt-0.5 -mr-1 shrink-0"
+                className="-mt-1 -mr-1.5 shrink-0"
                 aria-label={`Mover a ${card.fullName}`}
               >
                 <MoreHorizontal />
@@ -96,30 +96,28 @@ export function PipelineCardBody({
       </div>
 
       <div className="flex items-center gap-1.5">
-        <span className="text-muted-foreground font-mono text-[11px]">
-          {formatFolio(card.folio)}
-        </span>
+        <span className="text-muted-foreground text-sm">{formatFolio(card.folio)}</span>
         <TemperatureBadge temperature={card.temperature} size="sm" />
       </div>
 
       {card.phone ? (
-        <div className="text-muted-foreground flex items-center gap-1.5 text-xs">
-          <Phone className="size-3 shrink-0" aria-hidden />
+        <div className="text-muted-foreground flex items-center gap-2 text-sm">
+          <Phone className="size-4 shrink-0" aria-hidden />
           <span className="truncate">{card.phone}</span>
         </div>
       ) : null}
 
       {card.primaryProductName ? (
-        <div className="text-muted-foreground flex items-center gap-1.5 text-xs">
-          <Bike className="size-3 shrink-0" aria-hidden />
+        <div className="text-muted-foreground flex items-center gap-2 text-sm">
+          <Bike className="size-4 shrink-0" aria-hidden />
           <span className="truncate">{card.primaryProductName}</span>
         </div>
       ) : null}
 
-      <div className="flex items-center gap-1.5 text-xs">
+      <div className="flex items-center gap-2 text-sm">
         {card.assignedUserName ? (
           <>
-            <UserAvatar name={card.assignedUserName} className="size-5" />
+            <UserAvatar name={card.assignedUserName} className="size-6" />
             <span className="truncate">{card.assignedUserName}</span>
           </>
         ) : (
@@ -127,7 +125,7 @@ export function PipelineCardBody({
         )}
       </div>
 
-      <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px]">
+      <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-sm">
         <span>{formatDaysInStage(card.daysInStage)}</span>
         {card.nextFollowUpAt ? (
           <span
@@ -138,9 +136,9 @@ export function PipelineCardBody({
             title={card.hasOverdueFollowUp ? "Seguimiento vencido" : "Próximo seguimiento"}
           >
             {card.hasOverdueFollowUp ? (
-              <AlertCircle className="size-3" aria-label="Seguimiento vencido" />
+              <AlertCircle className="size-4" aria-label="Seguimiento vencido" />
             ) : (
-              <CalendarClock className="size-3" aria-hidden />
+              <CalendarClock className="size-4" aria-hidden />
             )}
             {formatDate(card.nextFollowUpAt)}
           </span>
@@ -169,7 +167,7 @@ export function PipelineCard(props: Props) {
       style={{ transform: CSS.Translate.toString(transform), touchAction: "manipulation" }}
       className={cn(
         "outline-none",
-        canMove && "focus-visible:ring-ring/50 cursor-grab rounded-lg focus-visible:ring-3",
+        canMove && "focus-visible:ring-ring/50 cursor-grab rounded-2xl focus-visible:ring-3",
         isDragging && "cursor-grabbing",
       )}
       {...(canMove ? attributes : {})}

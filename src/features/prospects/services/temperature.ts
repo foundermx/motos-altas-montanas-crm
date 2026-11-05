@@ -39,6 +39,7 @@ export function temperatureIssues(
     require(p.financingCompanyId, "financingCompanyId", "Financiera");
     require(p.creditStatus, "creditStatus", "Estatus del crédito");
   }
+  // A credit status left over from switching to cash does not count: it is cleared on save.
   if (temperature === "hot" && !forcedTemperature(p) && !p.hasDownPayment) {
     issues.push({
       field: p.paymentMethod === "financed" ? "creditStatus" : "hasDownPayment",

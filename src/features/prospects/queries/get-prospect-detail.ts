@@ -56,6 +56,7 @@ export type ProspectDetail = {
   /** When a manager may delete it (tenant's inactivity minimum) and whether that is already true. */
   deleteAvailableAt: Date;
   deletableNow: boolean;
+  isConverted: boolean;
   stage: {
     id: string;
     name: string;
@@ -188,6 +189,7 @@ export async function getProspectDetail(
     lastActivityAt,
     deleteAvailableAt: manualDeleteAvailableAt(lastActivityAt, deleteAfterMonths),
     deletableNow: canDeleteProspectNow(lastActivityAt, deleteAfterMonths, new Date()),
+    isConverted: row.stage.category === "converted",
     stage: row.stage,
     branch: row.branch,
     assignedUser: row.assignedUser,

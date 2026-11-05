@@ -38,6 +38,7 @@ import { cancelFollowUp } from "../actions/cancel-follow-up";
 import { completeFollowUp } from "../actions/complete-follow-up";
 import { deleteFollowUp } from "../actions/delete-follow-up";
 import { updateFollowUp } from "../actions/update-follow-up";
+import { MIN_OVERDUE_NOTE_LENGTH } from "../services/follow-up-limits";
 import { FollowUpFormDialog, type FollowUpFormContext } from "./follow-up-form-dialog";
 
 export type FollowUpItemData = {
@@ -56,6 +57,9 @@ export type FollowUpItemData = {
   isOverdue: boolean;
   canManage: boolean;
   canDelete: boolean;
+  /** Seller + overdue: complete with a note, or reschedule with a reason up to `rescheduleMaxDays`. */
+  overdueLocked: boolean;
+  rescheduleMaxDays: number;
   /** Present in agenda views (links to the prospect). */
   prospect?: { id: string; name: string; phone: string | null } | null;
 };
@@ -100,114 +104,123 @@ export function FollowUpItem({ item, formContext, compact = false }: Props) {
   return (
     <li
       className={cn(
-        "flex items-start gap-3 rounded-md border px-3 py-2",
+        "bg-card @container rounded-2xl border",
+        compact ? "px-2.5 py-2 text-sm" : "px-4 py-3",
         !isPending && "opacity-70",
-        item.isOverdue && "border-destructive/40 bg-destructive/5",
+        item.isOverdue &&
+          "border-destructive/40 bg-[color-mix(in_oklch,var(--destructive)_6%,var(--card))]",
       )}
     >
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className={cn("font-medium", item.status === "cancelled" && "line-through")}>
-            {item.title}
-          </span>
-          {item.typeLabel ? (
-            <Badge variant="outline" className="text-xs">
-              {item.typeLabel}
-            </Badge>
-          ) : null}
-          {!isPending ? (
-            <Badge variant="secondary" className="text-xs">
-              {STATUS_LABEL[item.status]}
-            </Badge>
-          ) : null}
-        </div>
-        {item.prospect ? (
-          <Link href={`/prospects/${item.prospect.id}`} className="text-sm hover:underline">
-            {item.prospect.name}
-            {item.prospect.phone ? (
-              <span className="text-muted-foreground"> · {item.prospect.phone}</span>
-            ) : null}
-          </Link>
-        ) : null}
-        <div className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        {!compact ? (
           <span
             className={cn(
-              "inline-flex items-center gap-1",
-              item.isOverdue && "text-destructive font-medium",
+              "bg-card hidden size-10 shrink-0 items-center justify-center rounded-full border @sm:flex",
+              item.isOverdue ? "text-destructive" : "text-primary",
             )}
+            aria-hidden
           >
-            <CalendarClock className="size-3.5" />
-            {item.isOverdue
-              ? `Vencido · ${formatRelative(item.dueAt)}`
-              : formatDateTime(item.dueAt)}
+            <CalendarClock className="size-5" />
           </span>
-          <span className="inline-flex items-center gap-1">
-            <UserAvatar
-              name={item.assignedUserName}
-              image={item.assignedUserImage}
-              className="size-4"
-            />
-            {item.assignedUserName}
-          </span>
-          {item.completedAt ? <span>Completado {formatRelative(item.completedAt)}</span> : null}
+        ) : null}
+        <div className="min-w-0 flex-[1_1_11rem]">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={cn("font-medium", item.status === "cancelled" && "line-through")}>
+              {item.title}
+            </span>
+            {item.typeLabel ? <Badge variant="outline">{item.typeLabel}</Badge> : null}
+            {!isPending ? <Badge variant="secondary">{STATUS_LABEL[item.status]}</Badge> : null}
+          </div>
+          {item.prospect ? (
+            <Link href={`/prospects/${item.prospect.id}`} className="block hover:underline">
+              {item.prospect.name}
+              {item.prospect.phone ? (
+                <span className="text-muted-foreground"> · {item.prospect.phone}</span>
+              ) : null}
+            </Link>
+          ) : null}
+          <div className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+            <span
+              className={cn(
+                "inline-flex items-center gap-1",
+                item.isOverdue && "text-destructive font-medium",
+              )}
+            >
+              <CalendarClock className="size-4" />
+              {item.isOverdue
+                ? `Vencido · ${formatRelative(item.dueAt)}`
+                : formatDateTime(item.dueAt)}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <UserAvatar
+                name={item.assignedUserName}
+                image={item.assignedUserImage}
+                className="size-5"
+              />
+              {item.assignedUserName}
+            </span>
+            {item.completedAt ? <span>Completado {formatRelative(item.completedAt)}</span> : null}
+          </div>
+          {item.notes && !compact ? (
+            <p className="text-muted-foreground mt-1 text-sm whitespace-pre-wrap">{item.notes}</p>
+          ) : null}
         </div>
-        {item.notes && !compact ? (
-          <p className="text-muted-foreground mt-1 text-xs whitespace-pre-wrap">{item.notes}</p>
+
+        {item.canManage ? (
+          <div className="ms-auto flex shrink-0 items-center gap-1">
+            {isPending ? (
+              <Button
+                size="icon-sm"
+                variant="outline"
+                aria-label="Completar"
+                title="Completar"
+                disabled={pending}
+                onClick={() => setCompleteOpen(true)}
+              >
+                <Check />
+              </Button>
+            ) : null}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="icon-sm" variant="ghost" aria-label="Más acciones" disabled={pending}>
+                  <MoreHorizontal />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {isPending ? (
+                  <>
+                    <DropdownMenuItem onSelect={() => setRescheduleOpen(true)}>
+                      <CalendarClock />
+                      Reprogramar
+                    </DropdownMenuItem>
+                    {formContext && !item.overdueLocked ? (
+                      <DropdownMenuItem onSelect={() => setEditOpen(true)}>
+                        <Pencil />
+                        Editar
+                      </DropdownMenuItem>
+                    ) : null}
+                    {!item.overdueLocked ? (
+                      <DropdownMenuItem onSelect={() => setCancelOpen(true)}>
+                        <X />
+                        Cancelar
+                      </DropdownMenuItem>
+                    ) : null}
+                  </>
+                ) : null}
+                {item.canDelete && !item.overdueLocked ? (
+                  <>
+                    {isPending ? <DropdownMenuSeparator /> : null}
+                    <DropdownMenuItem variant="destructive" onSelect={() => setDeleteOpen(true)}>
+                      <Trash2 />
+                      Eliminar
+                    </DropdownMenuItem>
+                  </>
+                ) : null}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         ) : null}
       </div>
-
-      {item.canManage ? (
-        <div className="flex shrink-0 items-center gap-1">
-          {isPending ? (
-            <Button
-              size="icon-sm"
-              variant="outline"
-              aria-label="Completar"
-              title="Completar"
-              disabled={pending}
-              onClick={() => setCompleteOpen(true)}
-            >
-              <Check />
-            </Button>
-          ) : null}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button size="icon-sm" variant="ghost" aria-label="Más acciones" disabled={pending}>
-                <MoreHorizontal />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              {isPending ? (
-                <>
-                  <DropdownMenuItem onSelect={() => setRescheduleOpen(true)}>
-                    <CalendarClock />
-                    Reprogramar
-                  </DropdownMenuItem>
-                  {formContext ? (
-                    <DropdownMenuItem onSelect={() => setEditOpen(true)}>
-                      <Pencil />
-                      Editar
-                    </DropdownMenuItem>
-                  ) : null}
-                  <DropdownMenuItem onSelect={() => setCancelOpen(true)}>
-                    <X />
-                    Cancelar
-                  </DropdownMenuItem>
-                </>
-              ) : null}
-              {item.canDelete ? (
-                <>
-                  {isPending ? <DropdownMenuSeparator /> : null}
-                  <DropdownMenuItem variant="destructive" onSelect={() => setDeleteOpen(true)}>
-                    <Trash2 />
-                    Eliminar
-                  </DropdownMenuItem>
-                </>
-              ) : null}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      ) : null}
 
       {formContext ? (
         <FollowUpFormDialog
@@ -230,6 +243,7 @@ export function FollowUpItem({ item, formContext, compact = false }: Props) {
           open={completeOpen}
           onOpenChange={setCompleteOpen}
           pending={pending}
+          noteRequired={item.overdueLocked}
           onConfirm={(notes) =>
             run(
               () => completeFollowUp({ id: item.id, notes }),
@@ -246,9 +260,10 @@ export function FollowUpItem({ item, formContext, compact = false }: Props) {
           onOpenChange={setRescheduleOpen}
           pending={pending}
           current={item.dueAt}
-          onConfirm={(dueAt) =>
+          lockedMaxDays={item.overdueLocked ? item.rescheduleMaxDays : null}
+          onConfirm={(dueAt, rescheduleReason) =>
             run(
-              () => updateFollowUp({ id: item.id, dueAt }),
+              () => updateFollowUp({ id: item.id, dueAt, rescheduleReason }),
               "Seguimiento reprogramado",
               () => setRescheduleOpen(false),
             )
@@ -297,23 +312,30 @@ function CompleteDialog({
   open,
   onOpenChange,
   pending,
+  noteRequired,
   onConfirm,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   pending: boolean;
+  noteRequired: boolean;
   onConfirm: (notes: string) => void;
 }) {
   const [notes, setNotes] = useState("");
+  const noteOk = !noteRequired || notes.trim().length >= MIN_OVERDUE_NOTE_LENGTH;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Completar seguimiento</DialogTitle>
-          <DialogDescription>Opcionalmente registra cómo fue.</DialogDescription>
+          <DialogDescription>
+            {noteRequired
+              ? "Seguimiento vencido: escribe qué pasó. Queda registrado."
+              : "Opcionalmente registra cómo fue."}
+          </DialogDescription>
         </DialogHeader>
         <Field>
-          <FieldLabel htmlFor="complete-notes">Notas</FieldLabel>
+          <FieldLabel htmlFor="complete-notes">{noteRequired ? "Qué pasó" : "Notas"}</FieldLabel>
           <Textarea
             id="complete-notes"
             rows={3}
@@ -325,7 +347,12 @@ function CompleteDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>
             Cancelar
           </Button>
-          <SubmitButton type="button" pending={pending} onClick={() => onConfirm(notes)}>
+          <SubmitButton
+            type="button"
+            pending={pending}
+            disabled={!noteOk}
+            onClick={() => onConfirm(notes)}
+          >
             Completar
           </SubmitButton>
         </DialogFooter>
@@ -339,22 +366,32 @@ function RescheduleDialog({
   onOpenChange,
   pending,
   current,
+  lockedMaxDays,
   onConfirm,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   pending: boolean;
   current: Date;
-  onConfirm: (dueAtIso: string) => void;
+  /** Set when the follow-up is locked: asks for a reason and states the limit. */
+  lockedMaxDays: number | null;
+  onConfirm: (dueAtIso: string, reason?: string) => void;
 }) {
   const [value, setValue] = useState(toDateTimeLocalValue(current));
+  const [reason, setReason] = useState("");
   const iso = dateTimeLocalToIso(value);
+  const locked = lockedMaxDays !== null;
+  const reasonOk = !locked || reason.trim().length >= MIN_OVERDUE_NOTE_LENGTH;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-sm">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Reprogramar</DialogTitle>
-          <DialogDescription>Elige la nueva fecha y hora.</DialogDescription>
+          <DialogDescription>
+            {locked
+              ? `Seguimiento vencido: puedes moverlo hasta ${lockedMaxDays === 1 ? "1 día" : `${lockedMaxDays} días`} y con motivo. Queda registrado.`
+              : "Elige la nueva fecha y hora."}
+          </DialogDescription>
         </DialogHeader>
         <Field>
           <FieldLabel htmlFor="reschedule-due">Fecha y hora</FieldLabel>
@@ -365,6 +402,19 @@ function RescheduleDialog({
             onChange={(e) => setValue(e.target.value)}
           />
         </Field>
+        {locked ? (
+          <Field>
+            <FieldLabel htmlFor="reschedule-reason">Motivo</FieldLabel>
+            <Textarea
+              id="reschedule-reason"
+              rows={3}
+              maxLength={500}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="Ej. el cliente pidió que le llame la próxima semana"
+            />
+          </Field>
+        ) : null}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>
             Cancelar
@@ -372,8 +422,8 @@ function RescheduleDialog({
           <SubmitButton
             type="button"
             pending={pending}
-            disabled={!iso}
-            onClick={() => onConfirm(iso)}
+            disabled={!iso || !reasonOk}
+            onClick={() => onConfirm(iso, locked ? reason.trim() : undefined)}
           >
             Guardar
           </SubmitButton>

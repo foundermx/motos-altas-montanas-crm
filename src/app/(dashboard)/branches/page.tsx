@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { forbidden } from "next/navigation";
 
 import { AppHeader } from "@/components/layout/app-header";
-import { PageHeader } from "@/components/shared/page-header";
 import { BranchTable } from "@/features/branches/components/branch-table";
 import { listBranches } from "@/features/branches/queries/get-branches";
 import { can } from "@/lib/permissions/can";
@@ -18,12 +17,8 @@ export default async function BranchesPage() {
 
   return (
     <>
-      <AppHeader />
+      <AppHeader title="Sucursales" />
       <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">
-        <PageHeader
-          title="Sucursales"
-          description="Administra las sucursales de la organización."
-        />
         <BranchTable
           branches={branches}
           canCreate={can(ctx, "branches:create")}

@@ -15,6 +15,17 @@ export function normalizePhone(phone: string | null | undefined): string | null 
   return digits.slice(-NORMALIZED_PHONE_DIGITS);
 }
 
+/** A 10-digit national number, with or without Mexican prefixes (+52, +52 1, 052, 01, 044, 045). */
+const VALID_PHONE_DIGITS = /^(?:52|521|052|0521|01|044|045)?\d{10}$/;
+
+/**
+ * Only these reach `normalizePhone`, whose last-10 rule would otherwise let one extra digit turn
+ * an already registered number into a "new" one.
+ */
+export function isValidPhone(phone: string | null | undefined): boolean {
+  return VALID_PHONE_DIGITS.test((phone ?? "").replace(/\D/g, ""));
+}
+
 export function countPhoneDigits(phone: string | null | undefined): number {
   return (phone ?? "").replace(/\D/g, "").length;
 }

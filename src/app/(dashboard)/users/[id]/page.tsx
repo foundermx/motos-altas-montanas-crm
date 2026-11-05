@@ -50,33 +50,46 @@ export default async function UserDetailPage(props: PageProps<"/users/[id]">) {
       </AppHeader>
       <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">
         <PageHeader
+          leading={
+            <UserAvatar
+              name={member.name}
+              image={member.image}
+              className="size-14 [&_[data-slot=avatar-fallback]]:text-lg"
+            />
+          }
           title={member.name}
           description={member.email}
           actions={
-            <Badge variant={member.isActive ? "secondary" : "outline"}>
-              {member.isActive ? "Activo" : "Inactivo"}
-            </Badge>
+            <>
+              <Badge variant={member.isActive ? "secondary" : "outline"}>
+                {member.isActive ? "Activo" : "Inactivo"}
+              </Badge>
+              {can(ctx, "prospects:view") ? (
+                <Button asChild variant="outline">
+                  <Link href={`/prospects?assignedUserId=${member.userId}`}>
+                    Ver prospectos asignados
+                  </Link>
+                </Button>
+              ) : null}
+            </>
           }
         />
 
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <UserAvatar name={member.name} image={member.image} className="size-7" />
-              Datos
-            </CardTitle>
+            <CardTitle>Datos</CardTitle>
           </CardHeader>
-          <CardContent className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+          <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div>
-              <p className="text-muted-foreground">Correo</p>
+              <p className="text-muted-foreground text-sm">Correo</p>
               <p className="truncate">{member.email}</p>
             </div>
             <div>
-              <p className="text-muted-foreground">Rol</p>
+              <p className="text-muted-foreground text-sm">Rol</p>
               <p>{ROLE_LABELS[member.role]}</p>
             </div>
             <div>
-              <p className="text-muted-foreground">Sucursal</p>
+              <p className="text-muted-foreground text-sm">Sucursal</p>
               <p>
                 {member.branchId && member.branchName ? (
                   <Link href={`/branches/${member.branchId}`} className="hover:underline">
@@ -88,26 +101,16 @@ export default async function UserDetailPage(props: PageProps<"/users/[id]">) {
               </p>
             </div>
             <div>
-              <p className="text-muted-foreground">Alta</p>
+              <p className="text-muted-foreground text-sm">Alta</p>
               <p>{formatDate(member.createdAt)}</p>
             </div>
           </CardContent>
         </Card>
 
-        {can(ctx, "prospects:view") ? (
-          <div>
-            <Button asChild variant="outline" size="sm">
-              <Link href={`/prospects?assignedUserId=${member.userId}`}>
-                Ver prospectos asignados
-              </Link>
-            </Button>
-          </div>
-        ) : null}
-
         {can(ctx, "activity_log:view") ? (
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Historial de cambios</CardTitle>
+              <CardTitle>Historial de cambios</CardTitle>
             </CardHeader>
             <CardContent>
               <Suspense fallback={<Skeleton className="h-24 w-full" />}>

@@ -14,7 +14,7 @@ import type { BucketPoint } from "../../queries/get-charts";
 import { formatBucketLabel, formatBucketTooltip } from "./format-bucket";
 
 const config = {
-  count: { label: "Prospectos nuevos", color: "var(--chart-3)" },
+  count: { label: "Prospectos nuevos", color: "var(--chart-1)" },
 } satisfies ChartConfig;
 
 export function ProspectsByPeriodChart({ data, bucket }: { data: BucketPoint[]; bucket: Bucket }) {

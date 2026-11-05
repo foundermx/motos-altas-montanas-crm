@@ -1,30 +1,22 @@
 "use client";
 
-import { MoreHorizontal, Package, Pencil, Plus, Power } from "lucide-react";
+import { Bike, MoreHorizontal, Package, Pencil, Plus, Power } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
-import { DataTableShell } from "@/components/shared/data-table-shell";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PaginationControls } from "@/components/shared/pagination-controls";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { formatCurrency } from "@/lib/utils/format";
 
 import { setProductActive } from "../actions/set-product-active";
@@ -94,7 +86,7 @@ export function ProductTable({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <ProductFilters includeInactive={includeInactive} canExport={canExport} />
         {canManage ? (
-          <Button onClick={openCreate} className="w-full sm:w-auto">
+          <Button onClick={openCreate} className="w-full shrink-0 sm:w-auto">
             <Plus />
             Nuevo producto
           </Button>
@@ -120,41 +112,35 @@ export function ProductTable({
         />
       ) : (
         <>
-          <DataTableShell>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Nombre</TableHead>
-                  <TableHead>Marca</TableHead>
-                  <TableHead>Modelo</TableHead>
-                  <TableHead className="text-right">Año</TableHead>
-                  <TableHead className="text-right">Precio</TableHead>
-                  <TableHead>Estado</TableHead>
-                  <TableHead className="text-right">Prospectos interesados</TableHead>
-                  {canManage ? <TableHead className="w-10" /> : null}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {items.map((p) => (
-                  <TableRow key={p.id} className={p.isActive ? undefined : "opacity-60"}>
-                    <TableCell className="font-medium">{p.name}</TableCell>
-                    <TableCell>{p.brand ?? "—"}</TableCell>
-                    <TableCell>{p.model ?? "—"}</TableCell>
-                    <TableCell className="text-right tabular-nums">{p.year ?? "—"}</TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {formatCurrency(p.price, currency)}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={p.isActive ? "secondary" : "outline"}>
-                        {p.isActive ? "Activo" : "Inactivo"}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">{p.interestedCount}</TableCell>
-                    {canManage ? (
-                      <TableCell>
+          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {items.map((p) => (
+              <li key={p.id} className={p.isActive ? undefined : "opacity-60"}>
+                <Card
+                  size="sm"
+                  className="stat-glow h-full inset-shadow-(--stat-rim) [--tone:var(--primary)]"
+                >
+                  <CardContent className="flex h-full flex-col gap-4">
+                    <div className="flex items-start gap-3">
+                      <span className="bg-card text-primary flex size-11 shrink-0 items-center justify-center rounded-full border">
+                        <Bike className="size-5" aria-hidden />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-lg font-medium" title={p.name}>
+                          {p.name}
+                        </p>
+                        <p className="text-muted-foreground truncate text-sm">
+                          {[p.brand, p.model, p.year].filter(Boolean).join(" · ") || "—"}
+                        </p>
+                      </div>
+                      {canManage ? (
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon-sm" aria-label="Acciones">
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              className="-mt-1 -mr-1"
+                              aria-label="Acciones"
+                            >
                               <MoreHorizontal />
                             </Button>
                           </DropdownMenuTrigger>
@@ -172,13 +158,27 @@ export function ProductTable({
                             </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
-                      </TableCell>
-                    ) : null}
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </DataTableShell>
+                      ) : null}
+                    </div>
+                    <p className="mt-auto text-3xl font-bold tracking-tight tabular-nums">
+                      {formatCurrency(p.price, currency)}
+                    </p>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-muted-foreground text-sm">
+                        {p.interestedCount}{" "}
+                        {p.interestedCount === 1
+                          ? "prospecto interesado"
+                          : "prospectos interesados"}
+                      </span>
+                      <Badge variant={p.isActive ? "secondary" : "outline"}>
+                        {p.isActive ? "Activo" : "Inactivo"}
+                      </Badge>
+                    </div>
+                  </CardContent>
+                </Card>
+              </li>
+            ))}
+          </ul>
           <PaginationControls page={page} pageSize={pageSize} total={total} />
         </>
       )}

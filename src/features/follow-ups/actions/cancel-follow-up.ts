@@ -8,8 +8,10 @@ import { recordActivity } from "@/lib/audit";
 import { AppError } from "@/lib/errors/app-error";
 import { runAction } from "@/lib/actions/run-action";
 
+import { overdueCutoff } from "../queries/count-overdue-follow-ups";
 import { getFollowUpOrThrow } from "../queries/get-follow-up-or-throw";
 import { followUpIdSchema } from "../schemas/follow-up-schema";
+import { isOverdueLocked } from "../services/follow-up-limits";
 import { revalidateFollowUpPaths } from "../services/revalidate";
 
 /** Cancels a pending follow-up (kept for history; use delete to remove it). */
@@ -23,11 +25,26 @@ export async function cancelFollowUp(input: unknown) {
         if (followUp.status !== "pending") {
           throw AppError.businessRule("El seguimiento ya no está pendiente");
         }
+        if (isOverdueLocked(ctx, followUp, overdueCutoff(ctx))) {
+          throw AppError.forbidden(
+            "Un seguimiento vencido solo lo cancela un gerente; complétalo o reprográmalo",
+          );
+        }
         await db.transaction(async (tx) => {
-          await tx
+          const updated = await tx
             .update(followUps)
             .set({ status: "cancelled" })
-            .where(and(eq(followUps.id, followUp.id), eq(followUps.tenantId, ctx.tenantId)));
+            .where(
+              and(
+                eq(followUps.id, followUp.id),
+                eq(followUps.tenantId, ctx.tenantId),
+                eq(followUps.status, "pending"),
+              ),
+            )
+            .returning({ id: followUps.id });
+          if (updated.length === 0) {
+            throw AppError.businessRule("El seguimiento ya no está pendiente");
+          }
           await recordActivity(tx, {
             tenantId: ctx.tenantId,
             actorUserId: ctx.userId,

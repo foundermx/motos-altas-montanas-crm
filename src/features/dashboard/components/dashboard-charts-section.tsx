@@ -3,6 +3,7 @@ import type { TenantContext } from "@/lib/tenant/types";
 
 import { getDashboardCharts } from "../queries/get-charts";
 import { getDeletedByMonth, getTemperatureDistribution } from "../queries/get-lead-health";
+import { getDashboardMetrics } from "../queries/get-metrics";
 import {
   getRecentCancellations,
   getSellerPerformance,
@@ -19,8 +20,9 @@ import { FunnelChart } from "./charts/funnel-chart";
 import { ProspectsByPeriodChart } from "./charts/prospects-by-period-chart";
 import { SalesByPeriodChart } from "./charts/sales-by-period-chart";
 import { SellerBarChart } from "./charts/seller-bar-chart";
-import { SourceDonutChart } from "./charts/source-donut-chart";
+import { SourceTimelineChart } from "./charts/source-timeline-chart";
 import { ChartCard } from "./chart-card";
+import { ConversionGauge } from "./conversion-gauge";
 import { PipelineStrip } from "./pipeline-strip";
 import { RecentProspects } from "./recent-prospects";
 import {
@@ -43,8 +45,8 @@ type Props = {
 
 /**
  * Async RSC streamed inside its own Suspense boundary. Charts are client components fed plain
- * data. Layout mirrors how the screen is read: pipeline first (where everything stands), then
- * the period trend and source mix, then the day's work and the newest prospects.
+ * data. Layout mirrors how the screen is read: conversion and source mix first, then the day's
+ * work and the newest prospects, then the pipeline and the detail charts.
  */
 export async function DashboardChartsSection({
   ctx,
@@ -54,6 +56,7 @@ export async function DashboardChartsSection({
   showBranch,
 }: Props) {
   const [
+    metrics,
     charts,
     today,
     sources,
@@ -64,6 +67,7 @@ export async function DashboardChartsSection({
     performance,
     cancellations,
   ] = await Promise.all([
+    getDashboardMetrics(ctx, filters),
     getDashboardCharts(ctx, filters, { includeSellerSeries: !isOwnScope }),
     // Everyone gets their own "Hoy" list (managers also carry follow-ups).
     getTodayFollowUps(ctx, 5),
@@ -82,29 +86,35 @@ export async function DashboardChartsSection({
 
   return (
     <div className="flex flex-col gap-4" data-testid="dashboard-charts">
-      <PipelineStrip stages={charts.distributionByStage} />
-
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <ChartCard
-          title="Prospectos nuevos"
-          description={`${periodLabel} · ${bucketLabel}`}
-          empty={charts.prospectsByPeriod.every((p) => p.count === 0)}
-          className="xl:col-span-2"
-        >
-          <ProspectsByPeriodChart data={charts.prospectsByPeriod} bucket={charts.bucket} />
-        </ChartCard>
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <ConversionGauge value={metrics.conversionRate} />
 
         <ChartCard
           title="Prospectos por fuente"
-          description={`Creados · ${periodLabel}`}
+          description={`Creados · ${periodLabel} · ${bucketLabel}`}
           empty={sources.length === 0}
           emptyLabel="Sin prospectos en el periodo"
         >
-          <SourceDonutChart data={sources} />
+          <SourceTimelineChart data={sources} bucket={charts.bucket} />
         </ChartCard>
       </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <TodayFollowUps items={today} />
+        <RecentProspects items={recent} showBranch={showBranch} showSeller={!isOwnScope} />
+      </div>
+
+      <PipelineStrip stages={charts.distributionByStage} />
+
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <ChartCard
+          title="Prospectos nuevos"
+          description={`${periodLabel} · ${bucketLabel}`}
+          empty={charts.prospectsByPeriod.every((p) => p.count === 0)}
+        >
+          <ProspectsByPeriodChart data={charts.prospectsByPeriod} bucket={charts.bucket} />
+        </ChartCard>
+
         <ChartCard
           title="Embudo"
           description="Prospectos por categoría de etapa (actual)"
@@ -113,8 +123,6 @@ export async function DashboardChartsSection({
         >
           <FunnelChart funnel={charts.funnel} lost={charts.lost} />
         </ChartCard>
-
-        <TodayFollowUps items={today} />
       </div>
 
       {!isOwnScope ? (
@@ -185,8 +193,6 @@ export async function DashboardChartsSection({
       </div>
 
       {!isOwnScope ? <SellerPerformanceTable rows={performance} periodLabel={periodLabel} /> : null}
-
-      <RecentProspects items={recent} showBranch={showBranch} showSeller={!isOwnScope} />
 
       {charts.branchComparison ? (
         <ChartCard

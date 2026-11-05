@@ -6,16 +6,13 @@ import { PipelineBoardSkeleton } from "@/features/pipeline/components/pipeline-b
 export default function PipelineLoading() {
   return (
     <>
-      <AppHeader />
+      <AppHeader title="Pipeline" />
       <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">
-        <PageHeader
-          title="Pipeline"
-          description="Arrastra los prospectos entre etapas o usa el menú de cada tarjeta."
-        />
+        <PageHeader description="Arrastra los prospectos entre etapas o usa el menú de cada tarjeta." />
         <div className="flex flex-wrap items-center gap-2">
           <Skeleton className="h-8 w-full sm:w-64" />
-          <Skeleton className="h-8 w-44" />
-          <Skeleton className="h-8 w-44" />
+          <Skeleton className="h-11 w-44 rounded-full" />
+          <Skeleton className="h-11 w-44 rounded-full" />
         </div>
         <PipelineBoardSkeleton />
       </div>

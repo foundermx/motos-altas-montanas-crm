@@ -11,11 +11,13 @@ import { diffChanges, recordActivity } from "@/lib/audit";
 import { runAction } from "@/lib/actions/run-action";
 import { fullName } from "@/lib/utils/format";
 import { normalizePhone } from "@/lib/utils/phone";
+import { tenantTimeZone } from "@/lib/utils/time-zone";
 
 import { getProspectOrThrow } from "../queries/get-prospect-or-throw";
 import { updateProspectSchema } from "../schemas/prospect-schema";
 import { assertNoDuplicateProspect } from "../services/assert-no-duplicates";
 import { commercialColumns } from "../services/prospect-fields";
+import { assertPurchaseDateNotPast } from "../services/purchase-date";
 import {
   getProductLines,
   productLinesSignature,
@@ -54,6 +56,11 @@ export async function updateProspect(input: unknown) {
         const { id } = input;
         // Scope enforced here: a seller can only reach their own prospects.
         const before = await getProspectOrThrow(ctx, id);
+        assertPurchaseDateNotPast(
+          input.expectedPurchaseDate,
+          before.expectedPurchaseDate,
+          tenantTimeZone(ctx),
+        );
 
         if (input.contactMethodId)
           await assertCatalogItem(ctx, "contact_method", input.contactMethodId);
