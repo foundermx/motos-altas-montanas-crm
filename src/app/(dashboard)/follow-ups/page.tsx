@@ -27,6 +27,7 @@ import {
 import { canDeleteFollowUp } from "@/features/follow-ups/services/can-delete-follow-up";
 import {
   isOverdueLocked,
+  overdueReschedulesLeft,
   tenantFollowUpRescheduleDays,
 } from "@/features/follow-ups/services/follow-up-limits";
 import { resolveAgendaFilters } from "@/features/follow-ups/services/resolve-agenda-filters";
@@ -69,6 +70,7 @@ export default async function FollowUpsPage(props: PageProps<"/follow-ups">) {
     canDelete: canDeleteFollowUp(ctx, r),
     overdueLocked: isOverdueLocked(ctx, r, cutoff),
     rescheduleMaxDays,
+    overdueReschedulesLeft: overdueReschedulesLeft(r.overdueRescheduleCount),
     prospect: { id: r.prospectId, name: r.prospectName, phone: r.prospectPhone },
   });
   const items = result.items.map(toItem);

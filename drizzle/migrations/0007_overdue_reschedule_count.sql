@@ -1,0 +1,1 @@
+ALTER TABLE "follow_ups" ADD COLUMN "overdue_reschedule_count" integer DEFAULT 0 NOT NULL;

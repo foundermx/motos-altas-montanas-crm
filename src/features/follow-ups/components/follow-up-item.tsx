@@ -57,9 +57,10 @@ export type FollowUpItemData = {
   isOverdue: boolean;
   canManage: boolean;
   canDelete: boolean;
-  /** Seller + overdue: complete with a note, or reschedule with a reason up to `rescheduleMaxDays`. */
+  /** Seller + overdue, now or before a reschedule: complete with a note, or reschedule with a reason up to `rescheduleMaxDays`. */
   overdueLocked: boolean;
   rescheduleMaxDays: number;
+  overdueReschedulesLeft: number;
   /** Present in agenda views (links to the prospect). */
   prospect?: { id: string; name: string; phone: string | null } | null;
 };
@@ -174,44 +175,46 @@ export function FollowUpItem({ item, formContext, compact = false }: Props) {
               <Check />
             </Button>
           ) : null}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button size="icon-sm" variant="ghost" aria-label="Más acciones" disabled={pending}>
-                <MoreHorizontal />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              {isPending ? (
-                <>
-                  <DropdownMenuItem onSelect={() => setRescheduleOpen(true)}>
-                    <CalendarClock />
-                    Reprogramar
-                  </DropdownMenuItem>
-                  {formContext && !item.overdueLocked ? (
-                    <DropdownMenuItem onSelect={() => setEditOpen(true)}>
-                      <Pencil />
-                      Editar
+          {item.overdueLocked && item.overdueReschedulesLeft === 0 ? null : (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="icon-sm" variant="ghost" aria-label="Más acciones" disabled={pending}>
+                  <MoreHorizontal />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {isPending ? (
+                  <>
+                    <DropdownMenuItem onSelect={() => setRescheduleOpen(true)}>
+                      <CalendarClock />
+                      Reprogramar
                     </DropdownMenuItem>
-                  ) : null}
-                  {!item.overdueLocked ? (
-                    <DropdownMenuItem onSelect={() => setCancelOpen(true)}>
-                      <X />
-                      Cancelar
+                    {formContext && !item.overdueLocked ? (
+                      <DropdownMenuItem onSelect={() => setEditOpen(true)}>
+                        <Pencil />
+                        Editar
+                      </DropdownMenuItem>
+                    ) : null}
+                    {!item.overdueLocked ? (
+                      <DropdownMenuItem onSelect={() => setCancelOpen(true)}>
+                        <X />
+                        Cancelar
+                      </DropdownMenuItem>
+                    ) : null}
+                  </>
+                ) : null}
+                {item.canDelete && !item.overdueLocked ? (
+                  <>
+                    {isPending ? <DropdownMenuSeparator /> : null}
+                    <DropdownMenuItem variant="destructive" onSelect={() => setDeleteOpen(true)}>
+                      <Trash2 />
+                      Eliminar
                     </DropdownMenuItem>
-                  ) : null}
-                </>
-              ) : null}
-              {item.canDelete && !item.overdueLocked ? (
-                <>
-                  {isPending ? <DropdownMenuSeparator /> : null}
-                  <DropdownMenuItem variant="destructive" onSelect={() => setDeleteOpen(true)}>
-                    <Trash2 />
-                    Eliminar
-                  </DropdownMenuItem>
-                </>
-              ) : null}
-            </DropdownMenuContent>
-          </DropdownMenu>
+                  </>
+                ) : null}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
       ) : null}
 
@@ -254,6 +257,7 @@ export function FollowUpItem({ item, formContext, compact = false }: Props) {
           pending={pending}
           current={item.dueAt}
           lockedMaxDays={item.overdueLocked ? item.rescheduleMaxDays : null}
+          reschedulesLeft={item.overdueReschedulesLeft}
           onConfirm={(dueAt, rescheduleReason) =>
             run(
               () => updateFollowUp({ id: item.id, dueAt, rescheduleReason }),
@@ -323,7 +327,7 @@ function CompleteDialog({
           <DialogTitle>Completar seguimiento</DialogTitle>
           <DialogDescription>
             {noteRequired
-              ? "Seguimiento vencido: escribe qué pasó. Queda registrado."
+              ? "Este seguimiento ya venció: escribe qué pasó. Queda registrado."
               : "Opcionalmente registra cómo fue."}
           </DialogDescription>
         </DialogHeader>
@@ -360,6 +364,7 @@ function RescheduleDialog({
   pending,
   current,
   lockedMaxDays,
+  reschedulesLeft,
   onConfirm,
 }: {
   open: boolean;
@@ -368,6 +373,7 @@ function RescheduleDialog({
   current: Date;
   /** Set when the follow-up is locked: asks for a reason and states the limit. */
   lockedMaxDays: number | null;
+  reschedulesLeft: number;
   onConfirm: (dueAtIso: string, reason?: string) => void;
 }) {
   const [value, setValue] = useState(toDateTimeLocalValue(current));
@@ -382,7 +388,7 @@ function RescheduleDialog({
           <DialogTitle>Reprogramar</DialogTitle>
           <DialogDescription>
             {locked
-              ? `Seguimiento vencido: puedes moverlo hasta ${lockedMaxDays === 1 ? "1 día" : `${lockedMaxDays} días`} y con motivo. Queda registrado.`
+              ? `Este seguimiento ya venció: puedes moverlo hasta ${lockedMaxDays === 1 ? "1 día" : `${lockedMaxDays} días`} y con motivo. ${reschedulesLeft === 1 ? "Es la última vez que puedes reprogramarlo" : `Puedes reprogramarlo ${reschedulesLeft} veces más`}. Queda registrado.`
               : "Elige la nueva fecha y hora."}
           </DialogDescription>
         </DialogHeader>
