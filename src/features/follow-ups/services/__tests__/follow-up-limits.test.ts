@@ -5,11 +5,17 @@ import {
   exceedsFollowUpHorizon,
   isOverdueLocked,
   latestRescheduleDueAt,
+  MAX_OVERDUE_RESCHEDULES,
+  overdueReschedulesLeft,
   tenantFollowUpRescheduleDays,
 } from "../follow-up-limits";
 
 const CUTOFF = new Date("2026-11-04T06:00:00.000Z");
-const OVERDUE = { status: "pending", dueAt: new Date("2026-11-03T20:00:00.000Z") };
+const OVERDUE = {
+  status: "pending",
+  dueAt: new Date("2026-11-03T20:00:00.000Z"),
+  overdueRescheduleCount: 0,
+};
 
 describe("isOverdueLocked()", () => {
   it("locks a seller's pending follow-up from before today", () => {
@@ -17,17 +23,39 @@ describe("isOverdueLocked()", () => {
   });
 
   it("does not lock what is due today or no longer pending", () => {
-    const today = { status: "pending", dueAt: new Date("2026-11-04T06:00:00.000Z") };
+    const today = { ...OVERDUE, dueAt: new Date("2026-11-04T06:00:00.000Z") };
     expect(isOverdueLocked({ role: "seller" }, today, CUTOFF)).toBe(false);
     expect(isOverdueLocked({ role: "seller" }, { ...OVERDUE, status: "completed" }, CUTOFF)).toBe(
       false,
     );
   });
 
+  it("keeps locking a follow-up the seller already rescheduled while overdue", () => {
+    const moved = {
+      ...OVERDUE,
+      dueAt: new Date("2026-11-05T20:00:00.000Z"),
+      overdueRescheduleCount: 1,
+    };
+    expect(isOverdueLocked({ role: "seller" }, moved, CUTOFF)).toBe(true);
+    expect(isOverdueLocked({ role: "seller" }, { ...moved, status: "completed" }, CUTOFF)).toBe(
+      false,
+    );
+    expect(isOverdueLocked({ role: "branch_manager" }, moved, CUTOFF)).toBe(false);
+  });
+
   it("does not lock managers", () => {
     expect(isOverdueLocked({ role: "branch_manager" }, OVERDUE, CUTOFF)).toBe(false);
     expect(isOverdueLocked({ role: "general_manager" }, OVERDUE, CUTOFF)).toBe(false);
     expect(isOverdueLocked({ role: "admin" }, OVERDUE, CUTOFF)).toBe(false);
+  });
+});
+
+describe("overdueReschedulesLeft()", () => {
+  it("counts down to zero and never goes negative", () => {
+    expect(overdueReschedulesLeft(0)).toBe(MAX_OVERDUE_RESCHEDULES);
+    expect(overdueReschedulesLeft(MAX_OVERDUE_RESCHEDULES - 1)).toBe(1);
+    expect(overdueReschedulesLeft(MAX_OVERDUE_RESCHEDULES)).toBe(0);
+    expect(overdueReschedulesLeft(MAX_OVERDUE_RESCHEDULES + 3)).toBe(0);
   });
 });
 

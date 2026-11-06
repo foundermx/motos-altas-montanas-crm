@@ -1,6 +1,7 @@
 import {
   foreignKey,
   index,
+  integer,
   pgEnum,
   pgTable,
   text,
@@ -39,6 +40,8 @@ export const followUps = pgTable(
     status: followUpStatusEnum().notNull().default("pending"),
     completedAt: tz(),
     notes: text(),
+    /** Times a seller moved it while overdue; see `MAX_OVERDUE_RESCHEDULES`. */
+    overdueRescheduleCount: integer().notNull().default(0),
     ...timestamps,
   },
   (t) => [

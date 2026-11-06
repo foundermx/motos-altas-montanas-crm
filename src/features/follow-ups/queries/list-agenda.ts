@@ -21,6 +21,7 @@ export type AgendaItem = {
   title: string;
   status: FollowUpStatus;
   dueAt: Date;
+  overdueRescheduleCount: number;
   completedAt: Date | null;
   notes: string | null;
   typeLabel: string | null;
@@ -102,6 +103,7 @@ export async function listAgenda(
         title: followUps.title,
         status: followUps.status,
         dueAt: followUps.dueAt,
+        overdueRescheduleCount: followUps.overdueRescheduleCount,
         completedAt: followUps.completedAt,
         notes: followUps.notes,
         typeLabel: catalogItems.label,
