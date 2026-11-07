@@ -52,11 +52,23 @@ Sin el paso 1, el preview cae al fallback del marketplace (`POSTGRES_URL`) y pue
 
 | Secreto                   | Valor                                                                                              |
 | ------------------------- | -------------------------------------------------------------------------------------------------- |
-| `VERCEL_TOKEN`            | Token personal de Vercel (vercel.com/account/tokens, scope: team martinez)                         |
+| `VERCEL_TOKEN`            | Token personal de Vercel (vercel.com/account/tokens, scope: team del proyecto)                     |
 | `VERCEL_ORG_ID`           | `team_…` (de `.vercel/project.json`)                                                               |
 | `VERCEL_PROJECT_ID`       | `prj_…` (de `.vercel/project.json`)                                                                |
 | `DATABASE_URL_MIGRATIONS` | Cadena del _session pooler_ de Supabase (puerto 5432)                                              |
 | `DATABASE_URL_STAGING`    | Cadena del _transaction pooler_ de **staging** (build de previews; opcional, cae a `DATABASE_URL`) |
+
+## Previews desactivados
+
+El job `preview` de `deploy.yml` solo corre con la variable de repositorio `PREVIEWS_ENABLED=true`. Está apagado porque
+en Vercel el entorno _Preview_ comparte `DATABASE_URL` con producción. Para reactivarlo, primero dale a _Preview_ su propia
+base de staging.
+
+## Variables del repositorio (Settings → Variables → Actions)
+
+`APP_URL`, `NEXT_PUBLIC_APP_NAME`, `NEXT_PUBLIC_BRAND_LOGO` y `NEXT_PUBLIC_DEFAULT_TIMEZONE`. Son valores públicos que el
+build necesita porque `vercel pull` enmascara las variables _Sensitive_ de Vercel. Al cambiarlos en Vercel, cámbialos aquí
+también: lo `NEXT_PUBLIC_*` queda fijo en el bundle al compilar.
 
 Rotación: si un miembro sale del equipo, regenerar `VERCEL_TOKEN` y la contraseña de la base (Supabase → Settings →
 Database → Reset password) y actualizar `DATABASE_URL`/`DATABASE_URL_MIGRATIONS` en Vercel y en los secretos.
