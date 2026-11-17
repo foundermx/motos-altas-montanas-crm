@@ -37,6 +37,8 @@ jobs:
   preview:
     if: github.event_name == 'pull_request' && vars.PREVIEWS_ENABLED == 'true'
     runs-on: ubuntu-latest
+    # `vercel deploy` waits for Vercel's build; if that build stalls the job would idle for the 6 h default.
+    timeout-minutes: 15
     permissions:
       contents: read
       pull-requests: write
@@ -87,6 +89,7 @@ jobs:
   production:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     environment:
       name: production
       url: ${{ vars.APP_URL }}
