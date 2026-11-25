@@ -5,14 +5,18 @@ name: Deploy
 #  - push to main → run pending migrations, then production deployment
 # Requires repo secrets: VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID, DATABASE_URL, BETTER_AUTH_SECRET,
 # DATABASE_URL_MIGRATIONS, CRON_SECRET (and optionally DATABASE_URL_STAGING for preview builds).
+# Requires repo variables: APP_URL, NEXT_PUBLIC_APP_NAME, NEXT_PUBLIC_BRAND_LOGO, NEXT_PUBLIC_DEFAULT_TIMEZONE.
 # `vercel pull` writes Vercel "sensitive" variables as an 11-char masked
 # placeholder, which fails the schema in `lib/env.ts` at build time; the real values are therefore provided to the
 # build from GitHub Secrets (they override the placeholder). At runtime the app reads the ones stored in Vercel.
+# The public values come from repo variables for the same reason: NEXT_PUBLIC_* is inlined into the bundle at build
+# time, so a masked placeholder would ship to the browser.
 
 on:
   push:
     branches: [main]
   pull_request:
+    branches: [main] # PRs into dev do not spend the org's shared Actions minutes
 
 concurrency:
   group: deploy-${{ github.ref }}
@@ -22,11 +26,20 @@ concurrency:
 env:
   VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
   VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+  BETTER_AUTH_URL: ${{ vars.APP_URL }}
+  NEXT_PUBLIC_APP_URL: ${{ vars.APP_URL }}
+  NEXT_PUBLIC_APP_NAME: ${{ vars.NEXT_PUBLIC_APP_NAME }}
+  NEXT_PUBLIC_BRAND_LOGO: ${{ vars.NEXT_PUBLIC_BRAND_LOGO }}
+  NEXT_PUBLIC_DEFAULT_TIMEZONE: ${{ vars.NEXT_PUBLIC_DEFAULT_TIMEZONE }}
 
 jobs:
+  # Off until Vercel's Preview environment has its own DATABASE_URL: it currently shares production's,
+  # so a preview would write to real data. Re-enable with the repo variable PREVIEWS_ENABLED=true.
   preview:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && vars.PREVIEWS_ENABLED == 'true'
     runs-on: ubuntu-latest
+    # `vercel deploy` waits for Vercel's build; if that build stalls the job would idle for the 6 h default.
+    timeout-minutes: 15
     permissions:
       contents: read
       pull-requests: write
@@ -44,7 +57,7 @@ jobs:
           path: .next/cache
           key: next-cache-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
           restore-keys: next-cache-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
-      - run: pnpm add -g vercel@59
+      - run: pnpm add -g vercel@65.12.1
       - run: vercel pull --yes --environment=preview --token=${{ secrets.VERCEL_TOKEN }} --scope=${{ secrets.VERCEL_ORG_ID }}
       - run: vercel build --token=${{ secrets.VERCEL_TOKEN }} --scope=${{ secrets.VERCEL_ORG_ID }}
         env:
@@ -77,9 +90,10 @@ jobs:
   production:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     environment:
       name: production
-      url: https://motos-altas-montanas-crm.vercel.app
+      url: ${{ vars.APP_URL }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -99,7 +113,7 @@ jobs:
           path: .next/cache
           key: next-cache-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
           restore-keys: next-cache-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
-      - run: pnpm add -g vercel@59
+      - run: pnpm add -g vercel@65.12.1
       - run: vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }} --scope=${{ secrets.VERCEL_ORG_ID }}
       - run: vercel build --prod --token=${{ secrets.VERCEL_TOKEN }} --scope=${{ secrets.VERCEL_ORG_ID }}
         env:
