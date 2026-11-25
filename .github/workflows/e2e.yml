@@ -3,6 +3,7 @@ name: E2E
 # Playwright flows per role against a real Postgres (service container) with migrations + seed.
 on:
   pull_request:
+    branches: [main] # PRs into dev do not spend the org's shared Actions minutes
 
 jobs:
   e2e:
