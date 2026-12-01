@@ -3,6 +3,8 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+/* Short viewports (a 13" laptop is ~720px tall): used to keep the sidebar from scrolling. */
+@custom-variant short (@media (max-height: 820px));
 
 @theme inline {
   --color-background: var(--background);
