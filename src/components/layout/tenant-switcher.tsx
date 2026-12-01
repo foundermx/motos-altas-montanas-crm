@@ -51,10 +51,10 @@ export function TenantSwitcher({ tenant, memberships }: Props) {
       disabled={pending}
     >
       <BrandLogo
-        size={112}
+        size={96}
         priority
         fluid
-        className="w-full max-w-28 group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:max-w-none"
+        className="w-full max-w-24 group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:max-w-none"
       />
       <div className="grid w-full text-center text-sm leading-tight group-data-[collapsible=icon]:hidden">
         <span className="truncate font-semibold">{tenant.name}</span>
