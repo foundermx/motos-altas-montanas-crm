@@ -28,7 +28,15 @@ export function LoginForm() {
       <FieldGroup>
         <Field data-invalid={!!fieldErrors?.email}>
           <FieldLabel htmlFor="email">Correo electrónico</FieldLabel>
-          <Input id="email" name="email" type="email" autoComplete="email" required autoFocus />
+          <Input
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            required
+            autoFocus
+            defaultValue={state?.email}
+          />
           {fieldErrors?.email?.[0] ? <FieldError>{fieldErrors.email[0]}</FieldError> : null}
         </Field>
         <Field data-invalid={!!fieldErrors?.password}>
