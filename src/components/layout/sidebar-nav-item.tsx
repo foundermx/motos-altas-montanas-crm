@@ -39,7 +39,10 @@ export function SidebarNavItem({
           "data-[active=true]:bg-(image:--sidebar-active) data-[active=true]:font-medium data-[active=true]:text-(--primary-text)",
           "data-[active=true]:shadow-(--sidebar-active-glow) data-[active=true]:ring-1 data-[active=true]:ring-(--sidebar-active-ring)",
           "data-[active=true]:[&>svg]:text-(--primary-text)",
-          "group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0",
+          // Icon rail: a centered 44px circle. The title leaves the flow (sr-only keeps the link's
+          // name) so the gap after the icon doesn't push it off-center.
+          "group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-11! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0",
+          "group-data-[collapsible=icon]:[&>span]:sr-only",
           "[&_svg]:size-5",
         )}
       >
