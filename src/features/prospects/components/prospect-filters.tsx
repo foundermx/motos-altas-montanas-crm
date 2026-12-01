@@ -1,8 +1,9 @@
 "use client";
 
 import { X } from "lucide-react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 
+import { useRouter } from "@/components/layout/navigation-progress";
 import { OptionSelect, type SelectOption } from "@/components/shared/option-select";
 
 import { TEMPERATURES } from "../prospect-labels";

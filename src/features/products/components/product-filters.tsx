@@ -1,8 +1,9 @@
 "use client";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useId } from "react";
 
+import { useRouter } from "@/components/layout/navigation-progress";
 import { ExportCsvButton } from "@/components/shared/export-csv-button";
 import { SearchInput } from "@/components/shared/search-input";
 import { Label } from "@/components/ui/label";

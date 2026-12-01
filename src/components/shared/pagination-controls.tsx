@@ -1,8 +1,9 @@
 "use client";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 
+import { useRouter } from "@/components/layout/navigation-progress";
 import { Button } from "@/components/ui/button";
 import { pageWindow } from "@/lib/utils/pagination";
 

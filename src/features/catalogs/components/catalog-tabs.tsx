@@ -1,7 +1,8 @@
 "use client";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 
+import { useRouter } from "@/components/layout/navigation-progress";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { CatalogType } from "@/db/schema/catalogs";
 

@@ -3,8 +3,9 @@
 import { addWeeks, format } from "date-fns";
 import { es } from "date-fns/locale";
 import { CalendarDays, ChevronLeft, ChevronRight, KanbanSquare, LayoutList } from "lucide-react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 
+import { useRouter } from "@/components/layout/navigation-progress";
 import { OptionSelect, type SelectOption } from "@/components/shared/option-select";
 import { ExportCsvButton } from "@/components/shared/export-csv-button";
 import { Button } from "@/components/ui/button";

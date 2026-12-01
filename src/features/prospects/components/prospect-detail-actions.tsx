@@ -1,10 +1,10 @@
 "use client";
 
 import { ArrowRightLeft, MoreHorizontal, Pencil, Trash2, UserPlus } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
+import { useRouter } from "@/components/layout/navigation-progress";
 import { OptionSelect, type SelectOption } from "@/components/shared/option-select";
 import { SubmitButton } from "@/components/shared/submit-button";
 import { Button } from "@/components/ui/button";
