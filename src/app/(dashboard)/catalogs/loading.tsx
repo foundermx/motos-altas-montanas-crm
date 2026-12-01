@@ -6,7 +6,7 @@ export default function CatalogsLoading() {
     <>
       <AppHeader title="Catálogos" />
       <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">
-        <div className="space-y-2">
+        <div className="flex min-h-11 flex-col justify-center gap-2 px-5">
           <Skeleton className="h-4 w-72" />
         </div>
         <div className="flex items-center justify-between gap-3">

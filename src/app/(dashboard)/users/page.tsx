@@ -88,7 +88,7 @@ export default async function UsersPage(props: PageProps<"/users">) {
           branches={branches}
         />
         <section className="flex flex-col gap-4">
-          <p className="text-xl font-medium">Lista de usuarios</p>
+          <p className="px-5 text-xl font-medium">Lista de usuarios</p>
           <UserFiltersBar
             filters={filters}
             branches={branches}
