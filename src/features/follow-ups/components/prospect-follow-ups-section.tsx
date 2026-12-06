@@ -103,7 +103,7 @@ export async function ProspectFollowUpsSection({
             className="py-6"
           />
         ) : (
-          <ul className="flex flex-col gap-2">
+          <ul className="flex flex-col gap-2.5">
             {pendingItems.map((item) => (
               <FollowUpItem key={item.id} item={item} formContext={formContext} />
             ))}
@@ -111,7 +111,7 @@ export async function ProspectFollowUpsSection({
         )}
         {doneItems.length > 0 ? (
           <Collapsible>
-            <CollapsibleTrigger className="text-muted-foreground text-xs hover:underline">
+            <CollapsibleTrigger className="text-muted-foreground text-sm hover:underline">
               Ver {doneItems.length} completados/cancelados
             </CollapsibleTrigger>
             <CollapsibleContent>

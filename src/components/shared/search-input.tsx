@@ -1,9 +1,10 @@
 "use client";
 
 import { Search, X } from "lucide-react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
 
+import { useRouter } from "@/components/layout/navigation-progress";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 
@@ -52,12 +53,12 @@ export function SearchInput({
 
   return (
     <div className={`relative ${className ?? ""}`}>
-      <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
+      <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2" />
       <Input
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="pr-8 pl-8"
+        className="pr-11 pl-11"
         aria-label={placeholder}
       />
       {value ? (
@@ -65,7 +66,7 @@ export function SearchInput({
           type="button"
           variant="ghost"
           size="icon-xs"
-          className="absolute top-1/2 right-1 -translate-y-1/2"
+          className="absolute top-1/2 right-1.5 -translate-y-1/2"
           onClick={() => {
             setValue("");
             commit("");

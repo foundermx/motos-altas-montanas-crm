@@ -1,7 +1,8 @@
 "use client";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 
+import { useRouter } from "@/components/layout/navigation-progress";
 import { ExportCsvButton } from "@/components/shared/export-csv-button";
 import { SearchInput } from "@/components/shared/search-input";
 import {
@@ -44,9 +45,9 @@ export function UserFiltersBar({ filters, branches, canExport, roles }: Props) {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="filter-rail flex flex-wrap items-center">
       <Select value={filters.role ?? ALL} onValueChange={(v) => setParam("role", v)}>
-        <SelectTrigger className="w-full sm:w-44" aria-label="Rol">
+        <SelectTrigger className="w-full sm:w-52" aria-label="Rol">
           <SelectValue placeholder="Rol" />
         </SelectTrigger>
         <SelectContent>
@@ -60,7 +61,7 @@ export function UserFiltersBar({ filters, branches, canExport, roles }: Props) {
       </Select>
       {branches.length > 1 ? (
         <Select value={filters.branchId ?? ALL} onValueChange={(v) => setParam("branchId", v)}>
-          <SelectTrigger className="w-full sm:w-44" aria-label="Sucursal">
+          <SelectTrigger className="w-full sm:w-56" aria-label="Sucursal">
             <SelectValue placeholder="Sucursal" />
           </SelectTrigger>
           <SelectContent>
@@ -77,7 +78,7 @@ export function UserFiltersBar({ filters, branches, canExport, roles }: Props) {
         value={filters.status}
         onValueChange={(v) => setParam("status", v === "active" ? null : v)}
       >
-        <SelectTrigger className="w-full sm:w-36" aria-label="Estado">
+        <SelectTrigger className="w-full sm:w-40" aria-label="Estado">
           <SelectValue placeholder="Estado" />
         </SelectTrigger>
         <SelectContent>

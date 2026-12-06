@@ -1,7 +1,8 @@
 "use client";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 
+import { useRouter } from "@/components/layout/navigation-progress";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { CatalogType } from "@/db/schema/catalogs";
 
@@ -32,7 +33,7 @@ export function CatalogTabs({
   return (
     <Tabs value={active} onValueChange={onChange} className="gap-4">
       <div className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
-        <TabsList>
+        <TabsList className="md:flex-wrap md:justify-start [&_[data-slot=tabs-trigger]]:flex-none [&_[data-slot=tabs-trigger]]:px-3.5 [&_[data-slot=tabs-trigger]]:text-[0.9375rem]">
           <TabsTrigger value="stages">Etapas del pipeline</TabsTrigger>
           <TabsTrigger value="temperatures">Temperaturas</TabsTrigger>
           {CATALOG_TYPES.map((t) => (

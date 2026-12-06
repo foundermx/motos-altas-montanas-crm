@@ -3,8 +3,9 @@
 import { addWeeks, format } from "date-fns";
 import { es } from "date-fns/locale";
 import { CalendarDays, ChevronLeft, ChevronRight, KanbanSquare, LayoutList } from "lucide-react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 
+import { useRouter } from "@/components/layout/navigation-progress";
 import { OptionSelect, type SelectOption } from "@/components/shared/option-select";
 import { ExportCsvButton } from "@/components/shared/export-csv-button";
 import { Button } from "@/components/ui/button";
@@ -57,7 +58,9 @@ export function AgendaFilters({
     <div className="flex flex-wrap items-center gap-2">
       <ToggleGroup
         type="single"
-        variant="outline"
+        variant="pill"
+        spacing={1}
+        className="[&_[data-slot=toggle-group-item]]:h-10 [&_[data-slot=toggle-group-item]]:px-5 [&_[data-slot=toggle-group-item]]:text-base"
         value={view}
         onValueChange={(v) => v && setParams({ view: v === "list" ? null : v })}
         aria-label="Vista"
@@ -77,49 +80,51 @@ export function AgendaFilters({
       </ToggleGroup>
 
       {view === "week" ? (
-        <div className="flex items-center gap-1">
+        <div className="filter-rail flex items-center">
           <Button
             variant="outline"
             size="icon-sm"
+            className="size-10 border-transparent"
             aria-label="Semana anterior"
             onClick={() => setParams({ date: format(addWeeks(weekStart, -1), "yyyy-MM-dd") })}
           >
             <ChevronLeft />
           </Button>
-          <span className="min-w-[160px] text-center text-sm tabular-nums">{weekLabel}</span>
+          <span className="min-w-[180px] text-center tabular-nums">{weekLabel}</span>
           <Button
             variant="outline"
             size="icon-sm"
+            className="size-10 border-transparent"
             aria-label="Semana siguiente"
             onClick={() => setParams({ date: format(addWeeks(weekStart, 1), "yyyy-MM-dd") })}
           >
             <ChevronRight />
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => setParams({ date: null })}>
+          <Button variant="ghost" className="h-10" onClick={() => setParams({ date: null })}>
             Hoy
           </Button>
         </div>
       ) : null}
 
-      <OptionSelect
-        ariaLabel="Estado"
-        value={status}
-        onChange={(v) => setParams({ status: v === "pending" ? null : v })}
-        options={STATUS_OPTIONS}
-        size="sm"
-        className="w-[150px]"
-      />
-      {users.length > 0 ? (
+      <div className="filter-rail flex flex-wrap items-center">
         <OptionSelect
-          ariaLabel="Responsable"
-          value={assignedUserId ?? ""}
-          onChange={(v) => setParams({ assignedUserId: v || null })}
-          options={users}
-          emptyLabel="Todos los responsables"
-          size="sm"
-          className="w-[200px]"
+          ariaLabel="Estado"
+          value={status}
+          onChange={(v) => setParams({ status: v === "pending" ? null : v })}
+          options={STATUS_OPTIONS}
+          className="w-[170px]"
         />
-      ) : null}
+        {users.length > 0 ? (
+          <OptionSelect
+            ariaLabel="Responsable"
+            value={assignedUserId ?? ""}
+            onChange={(v) => setParams({ assignedUserId: v || null })}
+            options={users}
+            emptyLabel="Todos los responsables"
+            className="w-[250px]"
+          />
+        ) : null}
+      </div>
       {canExport ? <ExportCsvButton path="/api/follow-ups/export" /> : null}
     </div>
   );

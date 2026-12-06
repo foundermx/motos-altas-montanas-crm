@@ -16,6 +16,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    branches: [main] # PRs into dev do not spend the org's shared Actions minutes
 
 concurrency:
   group: deploy-${{ github.ref }}

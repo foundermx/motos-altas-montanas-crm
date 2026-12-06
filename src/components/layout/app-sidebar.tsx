@@ -47,7 +47,7 @@ export async function AppSidebar({ ctx }: { ctx: TenantContext }) {
   };
 
   return (
-    <Sidebar collapsible="icon">
+    <Sidebar collapsible="icon" className="py-3 pl-3 group-data-[side=left]:border-r-0">
       <SidebarHeader className="pb-2">
         <TenantSwitcher
           tenant={{ id: ctx.tenant.id, name: ctx.tenant.name }}
@@ -62,7 +62,7 @@ export async function AppSidebar({ ctx }: { ctx: TenantContext }) {
           <SidebarGroup key={section.label ?? i} className="gap-1 px-2 py-1">
             {section.label ? <SidebarGroupLabel>{section.label}</SidebarGroupLabel> : null}
             <SidebarGroupContent>
-              <SidebarMenu>
+              <SidebarMenu className="group-data-[collapsible=icon]:gap-1">
                 {section.items.map((item) => (
                   <SidebarNavItem
                     key={item.href}

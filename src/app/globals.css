@@ -40,13 +40,20 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  /* Concentric scale on a 2px grid: inner radius = outer radius - the gap between them.
+     Window 44 -8-> panel 36 -16-> card 20 -6-> menu item 14; dialog 36 -24-> control 12;
+     group 28 -8-> card 20. `--corner` turns these visual radii into continuous curves. */
+  --radius-xs: calc(0.375rem * var(--corner));
+  --radius-sm: calc(0.5rem * var(--corner));
+  --radius-md: calc(0.625rem * var(--corner));
+  --radius-lg: calc(0.75rem * var(--corner));
+  --radius-xl: calc(0.875rem * var(--corner));
+  --radius-2xl: calc(1.25rem * var(--corner));
+  --radius-group: calc(1.75rem * var(--corner));
+  --radius-3xl: calc(2.25rem * var(--corner));
+  --radius-4xl: calc(2.75rem * var(--corner));
+  /* Capsule around 40px pills with 6px of padding: stays circular, like the pills inside it. */
+  --radius-rail: 1.625rem;
 }
 
 /* Brand theme — derived from the Motos de las Altas Montañas emblem:
@@ -76,18 +83,51 @@
   --ring: oklch(0.728 0.186 52.3);
   --chart-1: oklch(0.728 0.186 52.3);
   --chart-2: oklch(0.3 0.004 60);
-  --chart-3: oklch(0.83 0.13 72);
-  --chart-4: oklch(0.62 0.012 60);
+  --chart-3: oklch(0.675 0.164 301.3);
+  --chart-4: oklch(0.505 0.209 290.5);
   --chart-5: oklch(0.55 0.16 40);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.16 0.004 60);
-  --sidebar-foreground: oklch(0.93 0.008 70);
+  --corner: 1;
+  --radius: calc(1.25rem * var(--corner));
+  --sidebar: oklch(1 0 0);
+  --sidebar-foreground: oklch(0.205 0 0);
   --sidebar-primary: oklch(0.728 0.186 52.3);
   --sidebar-primary-foreground: oklch(0.13 0 0);
-  --sidebar-accent: oklch(0.235 0.008 60);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 8%);
+  --sidebar-accent: oklch(0.97 0.014 60);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.93 0.008 70);
   --sidebar-ring: oklch(0.728 0.186 52.3);
+  /* Active nav item: glass pill, cream to lilac, with a warm light leaking from its corner. */
+  --sidebar-active: linear-gradient(
+    95deg,
+    oklch(0.991 0.014 93),
+    oklch(0.975 0.022 70) 48%,
+    oklch(0.892 0.068 308)
+  );
+  --sidebar-active-ring: oklch(0.87 0.06 55);
+  --sidebar-active-glow: -0.5rem -0.375rem 1.25rem -0.5rem oklch(0.8 0.14 55 / 60%);
+  /* Warm surfaces: frame around the app window (also the login and error backdrop) and the panel
+     the cards sit on, salmon on top fading to cream. */
+  --shell: linear-gradient(
+    100deg,
+    oklch(0.887 0.098 77.5),
+    oklch(0.878 0.091 68.3) 50%,
+    oklch(0.822 0.122 61.2)
+  );
+  --panel: linear-gradient(
+    oklch(0.899 0.054 38),
+    oklch(0.935 0.031 40) 11rem,
+    oklch(0.951 0.027 49.6) 28rem,
+    oklch(0.971 0.018 59.5) 48rem,
+    oklch(0.98 0.016 73.7) 60rem
+  );
+  /* Text placed straight on the panel: gray reads washed out on salmon, so it goes warm and dark.
+     White surfaces inside the panel keep a softer gray, which holds the hierarchy. */
+  --panel-muted-foreground: oklch(0.32 0.025 45);
+  --surface-muted-foreground: oklch(0.45 0.012 60);
+  --panel-destructive: oklch(0.52 0.21 27);
+  /* Brand orange for text: the logo orange is only 2.6:1 on white, this is the brightest at AA. */
+  --primary-text: oklch(0.58 0.17 50);
+  --card-shadow: 0 1px 2px oklch(0.55 0.1 45 / 6%), 0 18px 36px -24px oklch(0.55 0.12 45 / 28%);
 }
 
 .dark {
@@ -111,8 +151,8 @@
   --ring: oklch(0.728 0.186 52.3);
   --chart-1: oklch(0.728 0.186 52.3);
   --chart-2: oklch(0.78 0.006 70);
-  --chart-3: oklch(0.83 0.13 72);
-  --chart-4: oklch(0.55 0.012 60);
+  --chart-3: oklch(0.7 0.14 301);
+  --chart-4: oklch(0.622 0.182 293.3);
   --chart-5: oklch(0.58 0.16 40);
   --sidebar: oklch(0.11 0.004 60);
   --sidebar-foreground: oklch(0.93 0.008 70);
@@ -122,6 +162,36 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 8%);
   --sidebar-ring: oklch(0.728 0.186 52.3);
+  --sidebar-active: linear-gradient(95deg, oklch(0.24 0.04 55), oklch(0.28 0.07 305));
+  --sidebar-active-ring: oklch(0.4 0.08 55);
+  --sidebar-active-glow: none;
+  --shell: linear-gradient(115deg, oklch(0.24 0.045 62), oklch(0.17 0.03 40));
+  --panel:
+    radial-gradient(75% 30rem at 0 0, oklch(0.29 0.06 38 / 60%), transparent),
+    radial-gradient(75% 30rem at 100% 0, oklch(0.27 0.06 300 / 40%), transparent),
+    linear-gradient(oklch(0.155 0.006 60), oklch(0.155 0.006 60));
+  --panel-muted-foreground: oklch(0.82 0.012 65);
+  --surface-muted-foreground: oklch(0.7 0.01 65);
+  --panel-destructive: oklch(0.704 0.191 22.216);
+  --primary-text: oklch(0.78 0.15 58);
+  --card-shadow: 0 1px 2px oklch(0 0 0 / 40%);
+}
+
+/* Top navigation bar (components/layout/navigation-progress.tsx): a segment sweeping across. */
+@keyframes nav-progress {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+
+/* Outside any layer: a layered rule would lose to the `--corner` in the unlayered `:root` above. */
+@supports (corner-shape: superellipse(2)) {
+  :root {
+    --corner: 1.53;
+  }
 }
 
 @layer base {
@@ -135,7 +205,133 @@
   [role="button"]:not(:disabled) {
     cursor: pointer;
   }
+  /* Apple's continuous corners. Its curve starts 1.53r from the corner and crosses the diagonal
+     where a circle of radius r would, which is superellipse(1.7) at 1.53x the radius. Browsers
+     without `corner-shape` keep the same visual radii as circular arcs. Circles and capsules stay
+     round, as Apple draws them. */
+  @supports (corner-shape: superellipse(2)) {
+    *,
+    ::before,
+    ::after {
+      corner-shape: superellipse(1.7);
+    }
+    [class~="rounded-full"],
+    [class~="after:rounded-full"]::after,
+    [class*="rounded-rail"] {
+      corner-shape: round;
+    }
+  }
   html {
     @apply font-sans;
+  }
+}
+
+@layer components {
+  /* Warm frame around the app window. A fixed ring instead of an inner scroll area because scroll
+     has to stay on `window` (`IdleGuard` counts it as activity). The negative inset pushes the
+     ring's own outer corners off-screen, so only its rounded inner edge shows. */
+  .app-frame {
+    --frame: --spacing(3);
+    --bleed: --spacing(12);
+    position: fixed;
+    inset: calc(var(--bleed) * -1);
+    z-index: 30;
+    padding: calc(var(--bleed) + var(--frame));
+    border-radius: calc(var(--bleed) + var(--frame) + --spacing(11) * var(--corner));
+    background: var(--shell);
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+    pointer-events: none;
+  }
+
+  /* Body of every dashboard page (`<AppHeader />` + its wrapper div): the warm panel the white
+     cards sit on. Targeted here so the page files keep their plain wrapper. */
+  [data-slot="sidebar-inset"] > header + div {
+    --muted-foreground: var(--panel-muted-foreground);
+    --destructive: var(--panel-destructive);
+    @apply rounded-t-3xl bg-(image:--panel) md:mr-2 md:mb-2 md:ml-1 md:rounded-3xl md:p-4!;
+
+    & .bg-card,
+    & .data-rows tbody,
+    & .form-cards > [data-slot="field-set"] {
+      --muted-foreground: var(--surface-muted-foreground);
+    }
+  }
+
+  /* Tables read as rounded rows on the panel, like the dashboard lists. They stay real tables. */
+  .data-rows table {
+    @apply border-separate border-spacing-y-2;
+  }
+  .data-rows tbody td {
+    @apply bg-card border-foreground/5 border-y transition-colors;
+  }
+  .data-rows tbody td:first-child {
+    @apply rounded-l-2xl border-l;
+  }
+  .data-rows tbody td:last-child {
+    @apply rounded-r-2xl border-r;
+  }
+  .data-rows tbody tr:hover td {
+    background-color: color-mix(in oklch, var(--primary) 4%, var(--card));
+  }
+
+  /* Translucent rail of filters on the panel; its controls read as white pills, as on the
+     dashboard. The layout (flex or grid) comes from the element that uses it. */
+  .filter-rail {
+    @apply bg-card/45 ring-card/70 rounded-rail gap-1.5 p-1.5 ring-1;
+    corner-shape: round;
+
+    & [data-slot="input"],
+    & [data-slot="select-trigger"],
+    & [data-slot="button"][data-variant="outline"]:not([data-size^="icon"]) {
+      @apply h-10! rounded-full! border-transparent!;
+      corner-shape: round;
+    }
+
+    /* On phones the frame goes away so two selects fit side by side. */
+    @variant max-sm {
+      @apply bg-transparent p-0 ring-0;
+
+      & [data-slot="select-trigger"] {
+        @apply gap-1! pr-2! pl-3!;
+      }
+    }
+  }
+
+  /* Page forms: every section is a white card on the panel; `data-pair` sections share a row. */
+  .form-cards {
+    @apply grid gap-4 xl:grid-cols-2;
+
+    & > * {
+      grid-column: 1 / -1;
+    }
+    & > [data-slot="field-set"] {
+      @apply bg-card ring-foreground/5 rounded-2xl p-6 shadow-(--card-shadow) ring-1;
+    }
+    /* Floated, a legend is a normal item in the card instead of sitting on the border. */
+    & > [data-slot="field-set"] > legend {
+      float: left;
+    }
+    & > [data-pair] {
+      @apply xl:col-span-1;
+    }
+  }
+
+  /* Soft colored light behind a stat tile: a blob on the top edge and a rim on the bottom-right
+     corner, like frosted glass over color. `--tone` is set by `StatCard`. */
+  .stat-glow {
+    --stat-rim: -0.2rem -0.2rem 0.5rem -0.35rem color-mix(in oklch, var(--tone) 26%, transparent);
+    background-image:
+      radial-gradient(
+        32% 3.25rem at 52% -0.75rem,
+        color-mix(in oklch, var(--tone) 30%, transparent),
+        transparent
+      ),
+      radial-gradient(
+        30% 2.5rem at 102% 104%,
+        color-mix(in oklch, var(--tone) 22%, transparent),
+        transparent
+      );
   }
 }

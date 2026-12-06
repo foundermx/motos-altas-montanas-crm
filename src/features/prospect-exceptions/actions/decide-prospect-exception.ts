@@ -11,6 +11,7 @@ import { notify } from "@/features/notifications/services/notify";
 import { runAction } from "@/lib/actions/run-action";
 import { recordActivity } from "@/lib/audit";
 import { AppError } from "@/lib/errors/app-error";
+import { memberCoversBranch } from "@/lib/permissions/scope";
 import { inZone, tenantTimeZone } from "@/lib/utils/time-zone";
 
 import { decideProspectExceptionSchema } from "../schemas/exception-schema";
@@ -39,7 +40,10 @@ export async function decideProspectException(input: unknown) {
             ),
           )
           .limit(1);
-        if (!request) throw AppError.notFound("Solicitud");
+        // Out of scope ⇒ NOT_FOUND: a branch manager can't decide (or detect) another branch's.
+        if (!request || !memberCoversBranch(ctx, request.branchId)) {
+          throw AppError.notFound("Solicitud");
+        }
         if (request.status !== "pending") {
           throw AppError.businessRule("La solicitud ya fue resuelta");
         }

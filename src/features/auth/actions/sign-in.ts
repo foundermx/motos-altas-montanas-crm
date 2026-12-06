@@ -10,13 +10,32 @@ import type { ActionResult } from "@/lib/actions/action-result";
 import { signInSchema } from "../schemas/sign-in-schema";
 
 /**
+ * The result plus the email that was typed. If the form is sent before the page hydrates
+ * (a slow phone, "Go" on the keyboard), the browser posts it natively and the page comes back
+ * re-rendered from scratch: without this the error showed up over an empty form. The password
+ * is never echoed back. "Recordarme" comes back too: React also resets uncontrolled fields after
+ * each attempt, and an unchecked box must not quietly turn checked again.
+ */
+export type SignInState = ActionResult<{ redirectTo: string }> & {
+  email?: string;
+  rememberMe?: boolean;
+};
+
+/**
  * Email + password sign-in. Runs outside `runAction` because there is no tenant context yet.
  * Cookies are set by Better Auth's `nextCookies` plugin.
  */
-export async function signIn(
-  _prev: ActionResult<{ redirectTo: string }> | null,
+export async function signIn(_prev: SignInState | null, formData: FormData): Promise<SignInState> {
+  const email = String(formData.get("email") ?? "").slice(0, 320);
+  // Unchecked "Recordarme": browser-session cookie (Better Auth caps that session at 1 day).
+  const rememberMe = formData.get("rememberMe") === "on";
+  return { ...(await attempt(formData, rememberMe)), email, rememberMe };
+}
+
+async function attempt(
   formData: FormData,
-) {
+  rememberMe: boolean,
+): Promise<ActionResult<{ redirectTo: string }>> {
   const parsed = signInSchema.safeParse({
     email: formData.get("email"),
     password: formData.get("password"),
@@ -31,7 +50,7 @@ export async function signIn(
 
   try {
     await auth.api.signInEmail({
-      body: { email: parsed.data.email, password: parsed.data.password },
+      body: { email: parsed.data.email, password: parsed.data.password, rememberMe },
       headers: await headers(),
     });
     return { status: "success", data: { redirectTo: "/" } } satisfies ActionResult<{

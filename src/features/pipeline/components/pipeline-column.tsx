@@ -57,15 +57,15 @@ export function PipelineColumn({ column, stages, canMove, canReorder, onMove }: 
       style={{ transform: CSS.Translate.toString(transform), transition }}
       aria-label={`${column.name} (${column.total})`}
       className={cn(
-        "bg-muted/40 flex max-h-full w-[280px] shrink-0 snap-start flex-col rounded-xl border",
-        terminal && "bg-muted/20 border-dashed",
+        "bg-card/45 ring-card/70 rounded-group flex max-h-full w-[320px] shrink-0 snap-start flex-col ring-1",
+        terminal && "bg-card/25",
         isOver && !fromHere && !draggingColumn && "ring-primary/50 bg-primary/5 ring-2",
         isDragging && "opacity-40",
       )}
     >
       <header
         className={cn(
-          "flex items-center justify-between gap-2 px-3 py-2",
+          "flex items-center justify-between gap-2 px-4 py-3",
           terminal && "opacity-70",
         )}
       >
@@ -79,19 +79,17 @@ export function PipelineColumn({ column, stages, canMove, canReorder, onMove }: 
               aria-label={`Reordenar etapa ${column.name}`}
               className="text-muted-foreground hover:text-foreground focus-visible:ring-ring -ml-1 cursor-grab rounded p-0.5 focus-visible:ring-2 focus-visible:outline-none"
             >
-              <GripVertical className="size-4" aria-hidden />
+              <GripVertical className="size-5" aria-hidden />
             </button>
           ) : null}
           <StatusBadge label={column.name} color={column.color} />
         </div>
-        <span className="text-muted-foreground text-xs font-medium tabular-nums">
-          {column.total}
-        </span>
+        <span className="text-xl font-bold tabular-nums">{column.total}</span>
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2">
         {column.prospects.length === 0 ? (
-          <p className="text-muted-foreground rounded-lg border border-dashed px-2 py-6 text-center text-xs">
+          <p className="text-muted-foreground rounded-2xl border border-dashed px-3 py-8 text-center text-sm">
             {isOver && !fromHere ? "Suelta aquí" : "Sin prospectos"}
           </p>
         ) : (
@@ -109,10 +107,10 @@ export function PipelineColumn({ column, stages, canMove, canReorder, onMove }: 
         {showAll ? (
           <Link
             href={`/prospects?stageId=${column.id}`}
-            className="text-primary hover:bg-muted inline-flex items-center justify-center gap-1 rounded-md px-2 py-1.5 text-xs font-medium"
+            className="hover:bg-card inline-flex items-center justify-center gap-1 rounded-full px-3 py-2 text-sm font-medium text-(--primary-text)"
           >
             Ver todos ({column.total})
-            <ArrowRight className="size-3" aria-hidden />
+            <ArrowRight className="size-4" aria-hidden />
           </Link>
         ) : null}
       </div>

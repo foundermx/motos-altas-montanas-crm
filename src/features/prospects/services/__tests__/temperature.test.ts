@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { forcedTemperature, suggestTemperature, temperatureIssues } from "../temperature";
+import {
+  forcedTemperature,
+  suggestTemperature,
+  temperatureAfterCreditChange,
+  temperatureIssues,
+} from "../temperature";
 
 const WARM = {
   email: "a@b.mx",
@@ -75,5 +80,45 @@ describe("forcedTemperature()", () => {
     expect(forcedTemperature({ paymentMethod: "financed", creditStatus: "pending" })).toBeNull();
     expect(forcedTemperature({ paymentMethod: "cash", creditStatus: "approved" })).toBeNull();
     expect(forcedTemperature({})).toBeNull();
+  });
+});
+
+describe("temperatureAfterCreditChange()", () => {
+  const financed = { ...WARM, paymentMethod: "financed" as const, financingCompanyId: "f1" };
+
+  it("approving the credit raises the lead to hot", () => {
+    expect(temperatureAfterCreditChange("warm", { ...financed, creditStatus: "approved" })).toBe(
+      "hot",
+    );
+    expect(
+      temperatureAfterCreditChange("hot", { ...financed, creditStatus: "approved" }),
+    ).toBeNull();
+  });
+
+  it("losing the approval drops hot to what the data supports", () => {
+    expect(temperatureAfterCreditChange("hot", { ...financed, creditStatus: "pending" })).toBe(
+      "warm",
+    );
+    expect(temperatureAfterCreditChange("hot", { ...financed, creditStatus: "rejected" })).toBe(
+      "warm",
+    );
+    expect(temperatureAfterCreditChange("hot", { ...financed, creditStatus: null })).toBe("cold");
+    expect(temperatureAfterCreditChange("hot", { ...WARM, creditStatus: "approved" })).toBe("warm");
+  });
+
+  it("keeps hot backed by a down payment and never touches lower temperatures", () => {
+    expect(
+      temperatureAfterCreditChange("hot", {
+        ...financed,
+        creditStatus: "pending",
+        hasDownPayment: true,
+      }),
+    ).toBeNull();
+    expect(
+      temperatureAfterCreditChange("warm", { ...financed, creditStatus: "rejected" }),
+    ).toBeNull();
+    expect(
+      temperatureAfterCreditChange("cold", { ...financed, creditStatus: "pending" }),
+    ).toBeNull();
   });
 });

@@ -33,7 +33,7 @@ function SectionSkeleton({ title }: { title: string }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">{title}</CardTitle>
+        <CardTitle>{title}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-2">
         <Skeleton className="h-10 w-full" />
@@ -85,6 +85,9 @@ export default async function ProspectDetailPage(props: PageProps<"/prospects/[i
       </AppHeader>
       <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">
         <PageHeader
+          leading={
+            <UserAvatar name={name} className="size-14 [&_[data-slot=avatar-fallback]]:text-lg" />
+          }
           title={`${formatFolio(prospect.folio)} · ${name}`}
           description={`${prospect.branch.name}${prospect.assignedUser ? ` · ${prospect.assignedUser.name}` : " · Sin asignar"}`}
           actions={
@@ -133,17 +136,6 @@ export default async function ProspectDetailPage(props: PageProps<"/prospects/[i
             )
           }
         />
-        {prospect.assignedUser ? (
-          <div className="text-muted-foreground flex items-center gap-2 text-sm">
-            <UserAvatar
-              name={prospect.assignedUser.name}
-              image={prospect.assignedUser.image}
-              className="size-6"
-            />
-            Responsable: {prospect.assignedUser.name}
-          </div>
-        ) : null}
-
         <ProspectInfoCards prospect={prospect} />
 
         <div className="grid gap-4 xl:grid-cols-2">
@@ -158,7 +150,7 @@ export default async function ProspectDetailPage(props: PageProps<"/prospects/[i
         {can(ctx, "activity_log:view") ? (
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Historial de cambios</CardTitle>
+              <CardTitle>Historial de cambios</CardTitle>
             </CardHeader>
             <CardContent>
               <Suspense fallback={<Skeleton className="h-24 w-full" />}>

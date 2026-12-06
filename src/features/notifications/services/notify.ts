@@ -16,7 +16,6 @@ export type NotificationKind =
   | "exception_requested"
   | "exception_approved"
   | "exception_rejected"
-  | "prospect_blocked"
   | "stale_lead";
 
 export type NewNotification = {

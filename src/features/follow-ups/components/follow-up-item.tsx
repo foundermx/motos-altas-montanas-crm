@@ -105,118 +105,130 @@ export function FollowUpItem({ item, formContext, compact = false }: Props) {
   return (
     <li
       className={cn(
-        "flex items-start gap-3 rounded-md border px-3 py-2",
+        "bg-card @container rounded-2xl border",
+        compact ? "px-2.5 py-2 text-sm" : "px-4 py-3",
         !isPending && "opacity-70",
-        item.isOverdue && "border-destructive/40 bg-destructive/5",
+        item.isOverdue &&
+          "border-destructive/40 bg-[color-mix(in_oklch,var(--destructive)_6%,var(--card))]",
       )}
     >
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className={cn("font-medium", item.status === "cancelled" && "line-through")}>
-            {item.title}
-          </span>
-          {item.typeLabel ? (
-            <Badge variant="outline" className="text-xs">
-              {item.typeLabel}
-            </Badge>
-          ) : null}
-          {!isPending ? (
-            <Badge variant="secondary" className="text-xs">
-              {STATUS_LABEL[item.status]}
-            </Badge>
-          ) : null}
-        </div>
-        {item.prospect ? (
-          <Link href={`/prospects/${item.prospect.id}`} className="text-sm hover:underline">
-            {item.prospect.name}
-            {item.prospect.phone ? (
-              <span className="text-muted-foreground"> · {item.prospect.phone}</span>
-            ) : null}
-          </Link>
-        ) : null}
-        <div className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        {!compact ? (
           <span
             className={cn(
-              "inline-flex items-center gap-1",
-              item.isOverdue && "text-destructive font-medium",
+              "bg-card hidden size-10 shrink-0 items-center justify-center rounded-full border @sm:flex",
+              item.isOverdue ? "text-destructive" : "text-primary",
             )}
+            aria-hidden
           >
-            <CalendarClock className="size-3.5" />
-            {item.isOverdue
-              ? `Vencido · ${formatRelative(item.dueAt)}`
-              : formatDateTime(item.dueAt)}
+            <CalendarClock className="size-5" />
           </span>
-          <span className="inline-flex items-center gap-1">
-            <UserAvatar
-              name={item.assignedUserName}
-              image={item.assignedUserImage}
-              className="size-4"
-            />
-            {item.assignedUserName}
-          </span>
-          {item.completedAt ? <span>Completado {formatRelative(item.completedAt)}</span> : null}
+        ) : null}
+        <div className="min-w-0 flex-[1_1_11rem]">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={cn("font-medium", item.status === "cancelled" && "line-through")}>
+              {item.title}
+            </span>
+            {item.typeLabel ? <Badge variant="outline">{item.typeLabel}</Badge> : null}
+            {!isPending ? <Badge variant="secondary">{STATUS_LABEL[item.status]}</Badge> : null}
+          </div>
+          {item.prospect ? (
+            <Link href={`/prospects/${item.prospect.id}`} className="block hover:underline">
+              {item.prospect.name}
+              {item.prospect.phone ? (
+                <span className="text-muted-foreground"> · {item.prospect.phone}</span>
+              ) : null}
+            </Link>
+          ) : null}
+          <div className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+            <span
+              className={cn(
+                "inline-flex items-center gap-1",
+                item.isOverdue && "text-destructive font-medium",
+              )}
+            >
+              <CalendarClock className="size-4" />
+              {item.isOverdue
+                ? `Vencido · ${formatRelative(item.dueAt)}`
+                : formatDateTime(item.dueAt)}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <UserAvatar
+                name={item.assignedUserName}
+                image={item.assignedUserImage}
+                className="size-5"
+              />
+              {item.assignedUserName}
+            </span>
+            {item.completedAt ? <span>Completado {formatRelative(item.completedAt)}</span> : null}
+          </div>
+          {item.notes && !compact ? (
+            <p className="text-muted-foreground mt-1 text-sm whitespace-pre-wrap">{item.notes}</p>
+          ) : null}
         </div>
-        {item.notes && !compact ? (
-          <p className="text-muted-foreground mt-1 text-xs whitespace-pre-wrap">{item.notes}</p>
+
+        {item.canManage ? (
+          <div className="ms-auto flex shrink-0 items-center gap-1">
+            {isPending ? (
+              <Button
+                size="icon-sm"
+                variant="outline"
+                aria-label="Completar"
+                title="Completar"
+                disabled={pending}
+                onClick={() => setCompleteOpen(true)}
+              >
+                <Check />
+              </Button>
+            ) : null}
+            {item.overdueLocked && item.overdueReschedulesLeft === 0 ? null : (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label="Más acciones"
+                    disabled={pending}
+                  >
+                    <MoreHorizontal />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {isPending ? (
+                    <>
+                      <DropdownMenuItem onSelect={() => setRescheduleOpen(true)}>
+                        <CalendarClock />
+                        Reprogramar
+                      </DropdownMenuItem>
+                      {formContext && !item.overdueLocked ? (
+                        <DropdownMenuItem onSelect={() => setEditOpen(true)}>
+                          <Pencil />
+                          Editar
+                        </DropdownMenuItem>
+                      ) : null}
+                      {!item.overdueLocked ? (
+                        <DropdownMenuItem onSelect={() => setCancelOpen(true)}>
+                          <X />
+                          Cancelar
+                        </DropdownMenuItem>
+                      ) : null}
+                    </>
+                  ) : null}
+                  {item.canDelete && !item.overdueLocked ? (
+                    <>
+                      {isPending ? <DropdownMenuSeparator /> : null}
+                      <DropdownMenuItem variant="destructive" onSelect={() => setDeleteOpen(true)}>
+                        <Trash2 />
+                        Eliminar
+                      </DropdownMenuItem>
+                    </>
+                  ) : null}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </div>
         ) : null}
       </div>
-
-      {item.canManage ? (
-        <div className="flex shrink-0 items-center gap-1">
-          {isPending ? (
-            <Button
-              size="icon-sm"
-              variant="outline"
-              aria-label="Completar"
-              title="Completar"
-              disabled={pending}
-              onClick={() => setCompleteOpen(true)}
-            >
-              <Check />
-            </Button>
-          ) : null}
-          {item.overdueLocked && item.overdueReschedulesLeft === 0 ? null : (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button size="icon-sm" variant="ghost" aria-label="Más acciones" disabled={pending}>
-                  <MoreHorizontal />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                {isPending ? (
-                  <>
-                    <DropdownMenuItem onSelect={() => setRescheduleOpen(true)}>
-                      <CalendarClock />
-                      Reprogramar
-                    </DropdownMenuItem>
-                    {formContext && !item.overdueLocked ? (
-                      <DropdownMenuItem onSelect={() => setEditOpen(true)}>
-                        <Pencil />
-                        Editar
-                      </DropdownMenuItem>
-                    ) : null}
-                    {!item.overdueLocked ? (
-                      <DropdownMenuItem onSelect={() => setCancelOpen(true)}>
-                        <X />
-                        Cancelar
-                      </DropdownMenuItem>
-                    ) : null}
-                  </>
-                ) : null}
-                {item.canDelete && !item.overdueLocked ? (
-                  <>
-                    {isPending ? <DropdownMenuSeparator /> : null}
-                    <DropdownMenuItem variant="destructive" onSelect={() => setDeleteOpen(true)}>
-                      <Trash2 />
-                      Eliminar
-                    </DropdownMenuItem>
-                  </>
-                ) : null}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-        </div>
-      ) : null}
 
       {formContext ? (
         <FollowUpFormDialog
@@ -322,7 +334,7 @@ function CompleteDialog({
   const noteOk = !noteRequired || notes.trim().length >= MIN_OVERDUE_NOTE_LENGTH;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Completar seguimiento</DialogTitle>
           <DialogDescription>
@@ -383,7 +395,7 @@ function RescheduleDialog({
   const reasonOk = !locked || reason.trim().length >= MIN_OVERDUE_NOTE_LENGTH;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-sm">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Reprogramar</DialogTitle>
           <DialogDescription>

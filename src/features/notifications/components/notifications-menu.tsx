@@ -1,9 +1,9 @@
 "use client";
 
 import { Bell, CheckCheck } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 
+import { useRouter } from "@/components/layout/navigation-progress";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -58,18 +58,18 @@ export function NotificationsMenu({
         <Button
           variant="ghost"
           size="icon"
-          className="relative size-8"
+          className="relative size-10"
           aria-label={unread > 0 ? `Notificaciones (${unread} sin leer)` : "Notificaciones"}
         >
           <Bell />
           {unread > 0 ? (
-            <span className="bg-destructive absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold text-white">
+            <span className="bg-destructive absolute -top-0.5 -right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs font-semibold text-white">
               {unread > 99 ? "99+" : unread}
             </span>
           ) : null}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-80">
+      <DropdownMenuContent align="end" className="w-96">
         <div className="flex items-center justify-between gap-2 pr-1">
           <DropdownMenuLabel>Notificaciones</DropdownMenuLabel>
           {unread > 0 ? (
@@ -92,18 +92,16 @@ export function NotificationsMenu({
                 onSelect={() => open(n)}
                 className="flex flex-col items-start gap-0.5"
               >
-                <span className={cn("text-sm", !n.read && "font-semibold")}>
+                <span className={cn(!n.read && "font-semibold")}>
                   {!n.read ? (
                     <span className="bg-primary mr-1.5 inline-block size-2 rounded-full" />
                   ) : null}
                   {n.title}
                 </span>
                 {n.body ? (
-                  <span className="text-muted-foreground line-clamp-3 text-xs">{n.body}</span>
+                  <span className="text-muted-foreground line-clamp-3 text-sm">{n.body}</span>
                 ) : null}
-                <span className="text-muted-foreground text-[11px]">
-                  {formatDateTime(n.createdAt)}
-                </span>
+                <span className="text-muted-foreground text-xs">{formatDateTime(n.createdAt)}</span>
               </DropdownMenuItem>
             ))}
           </div>

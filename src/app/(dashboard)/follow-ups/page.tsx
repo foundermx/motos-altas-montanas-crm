@@ -77,10 +77,9 @@ export default async function FollowUpsPage(props: PageProps<"/follow-ups">) {
 
   return (
     <>
-      <AppHeader />
+      <AppHeader title="Seguimientos" />
       <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">
         <PageHeader
-          title="Seguimientos"
           description={isSeller ? "¿Qué tengo que hacer hoy?" : "Agenda comercial del equipo."}
         />
         <AgendaSummary counts={result.summary} />

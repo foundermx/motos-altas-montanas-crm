@@ -1,8 +1,9 @@
 "use client";
 
 import { X } from "lucide-react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 
+import { useRouter } from "@/components/layout/navigation-progress";
 import { SearchInput } from "@/components/shared/search-input";
 import { Button } from "@/components/ui/button";
 import {
@@ -44,11 +45,14 @@ export function PipelineFilters({ branches = [], sellers = [] }: Props) {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <SearchInput placeholder="Buscar por nombre o teléfono…" className="w-full sm:w-64" />
+    <div className="filter-rail flex w-fit max-w-full flex-wrap items-center max-sm:w-full">
+      <SearchInput placeholder="Buscar por nombre o teléfono…" className="w-full sm:w-64 xl:w-80" />
       {branches.length > 0 ? (
         <Select value={branchId} onValueChange={(v) => setParam("branchId", v)}>
-          <SelectTrigger className="w-[calc(50%-0.25rem)] sm:w-44" aria-label="Sucursal">
+          <SelectTrigger
+            className="w-[calc(50%-0.1875rem)] max-sm:text-[0.8125rem] max-sm:tracking-tight sm:w-48 xl:w-56"
+            aria-label="Sucursal"
+          >
             <SelectValue placeholder="Sucursal" />
           </SelectTrigger>
           <SelectContent>
@@ -63,7 +67,10 @@ export function PipelineFilters({ branches = [], sellers = [] }: Props) {
       ) : null}
       {sellers.length > 1 ? (
         <Select value={assignedUserId} onValueChange={(v) => setParam("assignedUserId", v)}>
-          <SelectTrigger className="w-[calc(50%-0.25rem)] sm:w-44" aria-label="Vendedor">
+          <SelectTrigger
+            className="w-[calc(50%-0.1875rem)] max-sm:text-[0.8125rem] max-sm:tracking-tight sm:w-48 xl:w-56"
+            aria-label="Vendedor"
+          >
             <SelectValue placeholder="Vendedor" />
           </SelectTrigger>
           <SelectContent>
@@ -77,7 +84,7 @@ export function PipelineFilters({ branches = [], sellers = [] }: Props) {
         </Select>
       ) : null}
       {hasFilters ? (
-        <Button variant="ghost" size="sm" onClick={() => router.replace(pathname)}>
+        <Button variant="ghost" className="h-10" onClick={() => router.replace(pathname)}>
           <X data-icon="inline-start" />
           Limpiar
         </Button>
