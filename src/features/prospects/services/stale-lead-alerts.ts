@@ -129,5 +129,5 @@ async function notifyTenant(
       });
     }
   }
-  return { leads: stale.length, notified: await notify(db, tenantId, items) };
+  return { leads: stale.length, notified: (await notify(db, tenantId, items)).length };
 }

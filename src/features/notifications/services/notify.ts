@@ -30,14 +30,14 @@ export type NewNotification = {
 
 /**
  * Inserts notifications for members of one tenant; duplicates by `dedupeKey` are skipped.
- * Returns how many were actually inserted.
+ * Returns the user id of each notification actually inserted (one entry per new row).
  */
 export async function notify(
   executor: DbExecutor,
   tenantId: string,
   items: NewNotification[],
-): Promise<number> {
-  if (items.length === 0) return 0;
+): Promise<string[]> {
+  if (items.length === 0) return [];
   const inserted = await executor
     .insert(notifications)
     .values(
@@ -54,8 +54,8 @@ export async function notify(
     .onConflictDoNothing({
       target: [notifications.tenantId, notifications.userId, notifications.dedupeKey],
     })
-    .returning({ id: notifications.id });
-  return inserted.length;
+    .returning({ userId: notifications.userId });
+  return inserted.map((r) => r.userId);
 }
 
 /** Roles holding a permission, derived from the matrix (never hardcoded role names). */
