@@ -219,18 +219,25 @@ async function remindTenant(
     }
   }
 
-  const notified = await notify(db, tenantId, items);
-  const whatsapp = await sendWhatsAppDigests(tenantId, digests);
-  return { notified, ...whatsapp };
+  const fresh = await notify(db, tenantId, items);
+  // ponytail: Motos opens Monday to Saturday; make it a tenant setting if a tenant opens on Sundays.
+  const whatsapp =
+    local.getDay() === 0
+      ? { whatsappSent: 0, whatsappFailed: 0 }
+      : await sendWhatsAppDigests(tenantId, digests, new Set(fresh));
+  return { notified: fresh.length, ...whatsapp };
 }
 
 /**
  * WhatsApp digest for sellers, branch managers and supervisors with a WhatsApp number
  * (administrators excluded, per the client). No-op until a provider and template exist.
+ * Each message is paid, so only users whose reminder was inserted in this run (`fresh`) get one:
+ * a second run on the same day (cron retry, manual call) inserts nothing and sends nothing.
  */
 async function sendWhatsAppDigests(
   tenantId: string,
   digests: Map<string, DigestInput>,
+  fresh: Set<string>,
 ): Promise<{ whatsappSent: number; whatsappFailed: number }> {
   const provider = getWhatsAppProvider();
   const template = whatsAppDigestTemplate();
@@ -259,7 +266,8 @@ async function sendWhatsAppDigests(
   for (const r of recipients) {
     const digest = digests.get(r.userId);
     // Administrators (tenant configuration holders) do not receive the WhatsApp digest.
-    if (!digest || !r.phone || can({ role: r.role }, "tenant:settings")) continue;
+    if (!digest || !r.phone || !fresh.has(r.userId) || can({ role: r.role }, "tenant:settings"))
+      continue;
     const content = { ...digest, name: digest.name || r.name };
     if (!hasDigestContent(content)) continue;
     const result = await provider.send(buildDailyDigest(content, r.phone, template));

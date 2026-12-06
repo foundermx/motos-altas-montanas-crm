@@ -1,7 +1,7 @@
 # Despliegue (Vercel + Supabase)
 
-**Estado actual (2026-09-17)**: producción en https://motos-altas-montanas-crm.vercel.app (proyecto Vercel
-`motos-altas-montanas-crm`, team `soyymartinez`), base Supabase Free (`ptngnetkotwixvfwdtqs`, us-east-1),
+**Estado actual (2026-11-06)**: producción en https://motosdelasaltasmontanas.com (proyecto Vercel
+`motos-altas-montanas-crm`, team `motosdelasaltasmontanas`), base Supabase Free (`ptngnetkotwixvfwdtqs`, us-east-1),
 tenant `motos-altas-montanas` provisionado con su primer admin. Repo: github.com/foundermx/motos-altas-montanas-crm.
 
 ## 1. Base de datos (Supabase)
