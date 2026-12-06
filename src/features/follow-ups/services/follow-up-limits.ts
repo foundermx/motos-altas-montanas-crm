@@ -10,13 +10,20 @@ import { inZone } from "@/lib/utils/time-zone";
  *    activity until its due date, so a far-future one would make the lead undeletable;
  *  - an overdue follow-up blocks its seller from registering prospects, so the seller may not make
  *    it disappear: no cancelling or deleting, completing needs a note saying what happened, and
- *    rescheduling needs a written reason and stays within the tenant's `followUpRescheduleDays`.
+ *    rescheduling needs a written reason, stays within the tenant's `followUpRescheduleDays` and
+ *    happens at most `MAX_OVERDUE_RESCHEDULES` times, or the day limit could be renewed forever.
+ *    These rules stay on after a reschedule, or moving it to tomorrow would lift them all.
  *    Managers (never blocked) are exempt.
  */
 export const MAX_FOLLOW_UP_MONTHS_AHEAD = 12;
 export const FOLLOW_UP_RESCHEDULE_DAYS_OPTIONS = [1, 3, 7, 15, 30, 60, 90] as const;
 export const DEFAULT_FOLLOW_UP_RESCHEDULE_DAYS = 7;
 export const MIN_OVERDUE_NOTE_LENGTH = 5;
+export const MAX_OVERDUE_RESCHEDULES = 2;
+
+export function overdueReschedulesLeft(usedCount: number): number {
+  return Math.max(0, MAX_OVERDUE_RESCHEDULES - usedCount);
+}
 
 export function tenantFollowUpRescheduleDays(
   settings: Pick<TenantSettings, "followUpRescheduleDays">,
@@ -39,12 +46,12 @@ export function latestRescheduleDueAt(now: Date, days: number, timeZone: string)
 /** Whether the actor is under the overdue restrictions for this follow-up. */
 export function isOverdueLocked(
   actor: Actor,
-  followUp: { status: string; dueAt: Date },
+  followUp: { status: string; dueAt: Date; overdueRescheduleCount: number },
   overdueCutoff: Date,
 ): boolean {
   return (
     followUp.status === "pending" &&
-    followUp.dueAt.getTime() < overdueCutoff.getTime() &&
+    (followUp.dueAt.getTime() < overdueCutoff.getTime() || followUp.overdueRescheduleCount > 0) &&
     !can(actor, "prospects:bypass_overdue_block")
   );
 }

@@ -30,7 +30,7 @@ export async function deleteFollowUp(input: unknown) {
         }
         if (isOverdueLocked(ctx, followUp, overdueCutoff(ctx))) {
           throw AppError.forbidden(
-            "Un seguimiento vencido solo lo elimina un gerente; complétalo o reprográmalo",
+            "Un seguimiento que ya venció solo lo elimina un gerente; complétalo o reprográmalo",
           );
         }
         await db.transaction(async (tx) => {

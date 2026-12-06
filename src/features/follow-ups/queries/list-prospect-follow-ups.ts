@@ -15,6 +15,7 @@ export type FollowUpListItem = {
   title: string;
   status: FollowUpStatus;
   dueAt: Date;
+  overdueRescheduleCount: number;
   completedAt: Date | null;
   notes: string | null;
   typeId: string | null;
@@ -41,6 +42,7 @@ export async function listProspectFollowUps(
       title: followUps.title,
       status: followUps.status,
       dueAt: followUps.dueAt,
+      overdueRescheduleCount: followUps.overdueRescheduleCount,
       completedAt: followUps.completedAt,
       notes: followUps.notes,
       typeId: followUps.typeId,
