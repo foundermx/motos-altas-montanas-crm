@@ -6,8 +6,8 @@ export default function UsersLoading() {
     <>
       <AppHeader title="Usuarios" />
       <div className="flex flex-1 flex-col gap-4 p-4 md:gap-6 md:p-6">
-        <div className="flex items-start justify-between gap-3">
-          <div className="space-y-2">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-h-11 flex-col justify-center gap-2 px-5">
             <Skeleton className="h-4 w-72" />
           </div>
           <Skeleton className="h-11 w-36 rounded-full" />

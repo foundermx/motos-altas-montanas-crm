@@ -94,7 +94,7 @@ export function AgendaList({
     <div className="flex flex-col gap-6">
       {AGENDA_BUCKETS.filter((b) => buckets[b].length > 0).map((b) => (
         <section key={b} className="flex flex-col gap-2.5">
-          <h2 className={cn("text-xl font-semibold", BUCKET_STYLES[b])}>
+          <h2 className={cn("px-5 text-xl font-semibold", BUCKET_STYLES[b])}>
             {AGENDA_BUCKET_LABELS[b]}{" "}
             <span className="text-muted-foreground font-normal tabular-nums">
               ({buckets[b].length})

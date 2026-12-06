@@ -177,6 +177,16 @@
   --card-shadow: 0 1px 2px oklch(0 0 0 / 40%);
 }
 
+/* Top navigation bar (components/layout/navigation-progress.tsx): a segment sweeping across. */
+@keyframes nav-progress {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+
 /* Outside any layer: a layered rule would lose to the `--corner` in the unlayered `:root` above. */
 @supports (corner-shape: superellipse(2)) {
   :root {

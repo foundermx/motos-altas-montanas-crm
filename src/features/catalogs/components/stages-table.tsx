@@ -55,7 +55,7 @@ export function StagesTable({ stages }: { stages: StageWithUsage[] }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-muted-foreground text-sm">
+        <p className="text-muted-foreground px-5 text-sm">
           El orden define el embudo. Las etapas se desactivan, nunca se borran.
         </p>
         <Button

@@ -1,9 +1,9 @@
 "use client";
 
 import { Bell, CheckCheck } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 
+import { useRouter } from "@/components/layout/navigation-progress";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,

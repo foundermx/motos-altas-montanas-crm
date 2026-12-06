@@ -59,7 +59,7 @@ test.describe("perfil propio", () => {
     await page.context().clearCookies();
     await page.goto("/login");
     await page.getByLabel("Correo electrónico").fill(email);
-    await page.getByLabel("Contraseña").fill(newPassword);
+    await page.getByLabel("Contraseña", { exact: true }).fill(newPassword);
     await page.getByRole("button", { name: "Iniciar sesión" }).click();
     await page.waitForURL((url) => url.pathname === "/");
     await expect(page.getByText("Vendedor · Sucursal Centro")).toBeVisible();
