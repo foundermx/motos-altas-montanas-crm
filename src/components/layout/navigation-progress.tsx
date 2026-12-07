@@ -1,11 +1,23 @@
 "use client";
 
 import { usePathname, useRouter as useNextRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { cn } from "@/lib/utils";
 
 const START_EVENT = "app:navigation-start";
+
+/**
+ * A skeleton on screen means content is still loading: Next commits the URL with the route's
+ * `loading.tsx` within ~100ms, while the page itself can take seconds. No page keeps a skeleton
+ * once it has loaded, so its presence is a reliable signal.
+ */
+function subscribeToSkeletons(onChange: () => void) {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.body, { childList: true, subtree: true });
+  return () => observer.disconnect();
+}
+const hasSkeleton = () => document.querySelector('[data-slot="skeleton"]') !== null;
 
 /** Shows the bar unless `href` leaves the app, is a file/API route, or is the page already shown. */
 function startProgress(href: string) {
@@ -40,8 +52,8 @@ export function useRouter(): AppRouter {
 }
 
 /**
- * Thin top bar shown while a navigation is in flight (link click or `push`/`replace`), until the
- * URL changes, which is when Next commits the new page or its `loading.tsx` skeleton.
+ * Thin top bar shown while a screen loads: from the click (or `push`/`replace`) until Next commits
+ * the new URL, and then for as long as its loading skeletons are on screen.
  * Must sit inside a `<Suspense>` (it reads the search params).
  */
 export function NavigationProgress() {
@@ -51,7 +63,8 @@ export function NavigationProgress() {
   const urlRef = useRef(url);
   // URL the navigation started from: the bar is visible while we are still on it.
   const [from, setFrom] = useState<string | null>(null);
-  const loading = from === url;
+  const skeleton = useSyncExternalStore(subscribeToSkeletons, hasSkeleton, () => false);
+  const loading = from === url || skeleton;
 
   useEffect(() => {
     urlRef.current = url;
@@ -89,13 +102,16 @@ export function NavigationProgress() {
       aria-hidden={!loading}
       className={cn(
         "pointer-events-none fixed inset-x-0 top-0 z-[100] h-[3px] overflow-hidden transition-opacity",
+        // Desktop: along the top edge of the white app window, inside the 12px warm frame, where
+        // orange stands out (over the frame it blended in), and clear of the window's rounded corners.
+        "md:inset-x-20 md:top-3",
         // Wait a beat before showing so instant (prefetched) navigations don't flash it.
-        loading ? "opacity-100 delay-150 duration-200" : "opacity-0 duration-300",
+        loading ? "opacity-100 delay-100 duration-200" : "opacity-0 duration-300",
       )}
     >
       <div
         className={cn(
-          "bg-primary h-full w-1/3 rounded-full shadow-[0_0_8px_var(--primary)] motion-reduce:w-full",
+          "bg-primary h-full w-1/3 rounded-full motion-reduce:w-full",
           loading && "animate-[nav-progress_1.1s_ease-in-out_infinite] motion-reduce:animate-none",
         )}
       />
