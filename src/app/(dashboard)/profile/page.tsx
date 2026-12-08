@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChangePasswordForm } from "@/features/profile/components/change-password-form";
 import { ProfileForm } from "@/features/profile/components/profile-form";
+import { getOwnWhatsappPhone } from "@/features/profile/queries/get-own-whatsapp-phone";
 import { ROLE_LABELS } from "@/lib/permissions/roles";
 import { requireTenantContextOrRedirect } from "@/lib/tenant/get-tenant-context";
 
@@ -13,6 +14,7 @@ export const metadata: Metadata = { title: "Mi perfil" };
 /** Own profile: available to every active member, no extra permission required. */
 export default async function ProfilePage() {
   const ctx = await requireTenantContextOrRedirect();
+  const whatsappPhone = await getOwnWhatsappPhone(ctx);
 
   return (
     <>
@@ -24,12 +26,17 @@ export default async function ProfilePage() {
             <CardHeader>
               <CardTitle>Datos personales</CardTitle>
               <CardDescription>
-                Tu nombre se muestra en prospectos, seguimientos y en la bitácora de actividad.
+                Tu nombre se muestra en prospectos, seguimientos y en la bitácora de actividad. Tu
+                WhatsApp es para recibir avisos del CRM.
               </CardDescription>
             </CardHeader>
             <CardContent>
               <ProfileForm
-                user={{ name: ctx.user.name, email: ctx.user.email }}
+                user={{
+                  name: ctx.user.name,
+                  email: ctx.user.email,
+                  whatsappPhone,
+                }}
                 roleLabel={ROLE_LABELS[ctx.role]}
                 branchName={ctx.branchName}
               />

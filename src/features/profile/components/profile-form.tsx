@@ -17,7 +17,7 @@ import { updateProfile } from "../actions/update-profile";
 import { updateProfileFormSchema, type UpdateProfileFormValues } from "../schemas/profile-schema";
 
 type Props = {
-  user: { name: string; email: string };
+  user: { name: string; email: string; whatsappPhone: string | null };
   roleLabel: string;
   branchName: string | null;
 };
@@ -29,7 +29,7 @@ export function ProfileForm({ user, roleLabel, branchName }: Props) {
 
   const form = useForm<UpdateProfileFormValues>({
     resolver: zodResolver(updateProfileFormSchema),
-    defaultValues: { name: user.name },
+    defaultValues: { name: user.name, whatsappPhone: user.whatsappPhone ?? "" },
   });
 
   function onSubmit(values: UpdateProfileFormValues) {
@@ -44,7 +44,7 @@ export function ProfileForm({ user, roleLabel, branchName }: Props) {
         return;
       }
       toast.success("Perfil actualizado");
-      form.reset({ name: values.name.trim() });
+      form.reset({ name: values.name.trim(), whatsappPhone: values.whatsappPhone?.trim() ?? "" });
       router.refresh();
     });
   }
@@ -64,6 +64,28 @@ export function ProfileForm({ user, roleLabel, branchName }: Props) {
                 {...field}
                 aria-invalid={fieldState.invalid}
               />
+              {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
+            </Field>
+          )}
+        />
+        <Controller
+          control={form.control}
+          name="whatsappPhone"
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor="profile-whatsapp">WhatsApp</FieldLabel>
+              <Input
+                id="profile-whatsapp"
+                inputMode="tel"
+                autoComplete="tel"
+                placeholder="271 123 4567"
+                {...field}
+                aria-invalid={fieldState.invalid}
+              />
+              <FieldDescription>
+                Aquí te llega el aviso diario de seguimientos pendientes a las 8:00. Déjalo vacío
+                para no recibirlo.
+              </FieldDescription>
               {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
             </Field>
           )}
