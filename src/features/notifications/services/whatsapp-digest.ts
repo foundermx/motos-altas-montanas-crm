@@ -21,19 +21,19 @@ export function hasDigestContent(d: DigestInput): boolean {
 /**
  * Daily 8:00 WhatsApp digest. Meta only delivers business-initiated messages through an
  * approved template, so the content travels as ordered body params:
- *   {{1}} first name · {{2}} due today · {{3}} overdue · {{4}} detail (names / team)
+ *   {{1}} first name · {{2}} due today · {{3}} overdue · {{4}} detail (names / team; the template's 👤 line, no label)
  * plus a URL button whose suffix opens the agenda. `text` is the same content for logs/tests.
  */
 export function buildDailyDigest(d: DigestInput, to: string, templateId: string): WhatsAppMessage {
   const firstName = d.name.split(" ")[0] ?? d.name;
   const detail =
     [
-      d.todayNames.length ? `Hoy: ${d.todayNames.join(", ")}` : null,
-      d.teamLate.length ? `Equipo con vencidos: ${d.teamLate.join(", ")}` : null,
+      d.todayNames.join(", "),
+      d.teamLate.length ? `Equipo con vencidos: ${d.teamLate.join(", ")}` : "",
     ]
       .filter(Boolean)
-      .join(". ") || "Sin detalle";
-  const text = `Hola ${firstName}. Hoy tienes ${d.dueToday} seguimiento(s) y ${d.overdue} vencido(s). ${detail}.`;
+      .join(" · ") || "Sin clientes para hoy";
+  const text = `Hola ${firstName}. Para hoy: ${d.dueToday}. Vencidos: ${d.overdue}. ${detail}.`;
   return {
     to,
     text,
