@@ -28,6 +28,10 @@ const serverEnvSchema = z.object({
     .string()
     .regex(/^\d{1,3}$/)
     .default("52"),
+  /** Resend (transactional email, e.g. password reset codes). Both keys needed to send. */
+  RESEND_API_KEY: z.preprocess(emptyToUndefined, z.string().optional()),
+  /** Sender on a domain verified in Resend, e.g. `Mi CRM <no-reply@midominio.com>`. */
+  EMAIL_FROM: z.preprocess(emptyToUndefined, z.string().trim().max(200).optional()),
   /** Vercel-injected: which environment this deployment runs in (used for preview auth URLs). */
   VERCEL_ENV: z.enum(["production", "preview", "development"]).optional(),
   /** Vercel-injected: this deployment's unique host, e.g. `motos-xxx.vercel.app` (no protocol). */

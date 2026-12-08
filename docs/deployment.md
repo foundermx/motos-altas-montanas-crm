@@ -38,6 +38,8 @@ vercel env add NEXT_PUBLIC_APP_NAME production    # nombre mostrado en login/tí
 vercel env add NEXT_PUBLIC_BRAND_LOGO production  # /logo.png
 vercel env add NEXT_PUBLIC_DEFAULT_TIMEZONE production  # America/Mexico_City
 vercel env add CRON_SECRET production             # openssl rand -hex 24 (protege /api/cron/*; +secreto en GitHub Actions)
+vercel env add RESEND_API_KEY production          # Resend (o la integración del Marketplace): código de recuperar contraseña
+vercel env add EMAIL_FROM production              # "Nombre <no-reply@tu-dominio>" (dominio verificado en Resend)
 vercel --prod
 ```
 

@@ -5,6 +5,7 @@ import { BrandLogo } from "@/components/shared/brand-logo";
 import { LoginForm } from "@/features/auth/components/login-form";
 import { getSession } from "@/lib/auth/get-session";
 import { branding } from "@/lib/branding";
+import { isEmailDeliveryAvailable } from "@/lib/integrations/email";
 
 export const metadata: Metadata = { title: "Iniciar sesión" };
 
@@ -43,7 +44,7 @@ export default async function LoginPage() {
           <p className="text-muted-foreground mt-2 text-center lg:text-left">
             Ingresa tus datos para continuar.
           </p>
-          <LoginForm className="mt-8" />
+          <LoginForm className="mt-8" passwordResetEnabled={isEmailDeliveryAvailable()} />
         </div>
       </section>
     </div>

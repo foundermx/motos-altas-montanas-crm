@@ -1,4 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
+import { config as loadEnv } from "dotenv";
+
+// The password reset spec reads the emailed code from the DB (`DATABASE_URL`). Inline env wins.
+loadEnv({ path: ".env.local", quiet: true });
 
 /**
  * End-to-end tests against the running app + seeded local database.
