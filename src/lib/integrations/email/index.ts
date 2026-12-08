@@ -26,6 +26,7 @@ const noneEmailProvider: EmailProvider = {
 
 /** Resend when `RESEND_API_KEY` + `EMAIL_FROM` are set; otherwise console (dev) or none (prod). */
 export function getEmailProvider(): EmailProvider {
+  if (env.EMAIL_PROVIDER === "console") return consoleEmailProvider;
   if (env.RESEND_API_KEY && env.EMAIL_FROM) {
     return createResendProvider({ apiKey: env.RESEND_API_KEY, from: env.EMAIL_FROM });
   }
