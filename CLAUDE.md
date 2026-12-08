@@ -286,4 +286,8 @@ seguimientos a máximo 12 meses; eliminar pide motivo; datos de otra sucursal oc
 - `cacheComponents` desactivado (todo es por usuario/tenant); `experimental.authInterrupts` activo para `forbidden()`.
 - Etapas de pipeline = catálogo editable con `category` semántica para métricas estables.
 - WhatsApp: solo interfaz de proveedor + deep link manual `wa.me` hasta tener proveedor/credenciales/plantillas.
+- Recuperar contraseña (ADR 014): código de 6 dígitos por correo vía plugin `emailOTP` de Better Auth, solo desde las
+  Server Actions de `features/auth/actions/*password-reset*` (endpoints HTTP del plugin bloqueados en
+  `lib/auth/blocked-paths.ts`). Correo con Resend (`RESEND_API_KEY` + `EMAIL_FROM`, `lib/integrations/email`); sin
+  ellas, en dev el código sale en la terminal y en producción el login vuelve a "pide a un administrador".
 - Bitácora: una sola tabla; retención por clase de acción (operativa vs permanente) configurable por tenant, purga con Vercel Cron.

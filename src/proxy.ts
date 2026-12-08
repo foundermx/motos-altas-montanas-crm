@@ -1,11 +1,14 @@
 import { getSessionCookie } from "better-auth/cookies";
 import { NextResponse, type NextRequest } from "next/server";
 
+import { HTTP_BLOCKED_AUTH_PATHS } from "@/lib/auth/blocked-paths";
+
 /**
  * Optimistic, cookie-only checks (no DB access here — see Next.js auth guidance).
  * Real authorization happens in the data access layer (`requireTenantContext`, `runAction`).
  *
- *  - Blocks public self sign-up: users are created by tenant admins server-side.
+ *  - Blocks public self sign-up and the other auth endpoints that only run server-side
+ *    (`lib/auth/blocked-paths.ts`): users are created by tenant admins server-side.
  *  - Redirects unauthenticated visitors of app pages to /login.
  */
 const PUBLIC_PATHS = new Set(["/login", "/no-access"]);
@@ -13,8 +16,8 @@ const PUBLIC_PATHS = new Set(["/login", "/no-access"]);
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // Sign-up and self-service profile edits are admin-only flows (see `lib/auth/auth.ts`).
-  if (pathname.startsWith("/api/auth/sign-up") || pathname.startsWith("/api/auth/update-user")) {
+  // Sign-up, profile edits and password reset run only through server actions (`lib/auth/auth.ts`).
+  if (HTTP_BLOCKED_AUTH_PATHS.some((p) => pathname.startsWith(`/api/auth${p}`))) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 

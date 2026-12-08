@@ -41,27 +41,47 @@ export async function runAction<TSchema extends z.ZodType, TOutput>(
     if (config.permission) assertCan(ctx, config.permission);
 
     const parsed = config.schema.safeParse(rawInput);
-    if (!parsed.success) {
-      const flat = z.flattenError(parsed.error) as {
-        formErrors: string[];
-        fieldErrors: Record<string, string[] | undefined>;
-      };
-      const fieldErrors: Record<string, string[]> = {};
-      for (const [key, msgs] of Object.entries(flat.fieldErrors)) {
-        if (msgs && msgs.length) fieldErrors[key] = msgs;
-      }
-      return fail({
-        code: "VALIDATION",
-        message: flat.formErrors[0] ?? "Revisa los campos marcados",
-        fieldErrors,
-      });
-    }
+    if (!parsed.success) return validationFailure(parsed.error);
 
     const data = await config.handler({ input: parsed.data as z.output<TSchema>, ctx });
     return ok(data);
   } catch (error) {
     return handleActionError(error);
   }
+}
+
+/**
+ * Same pipeline for the few actions that run WITHOUT a session (password reset from the login
+ * screen): Zod validation → handler → ActionResult. No tenant context exists, so the handler
+ * must never trust the input to pick a tenant or user beyond what it verifies itself.
+ */
+export async function runPublicAction<TSchema extends z.ZodType, TOutput>(
+  config: { schema: TSchema; handler: (input: z.output<TSchema>) => Promise<TOutput> },
+  rawInput: unknown,
+): Promise<ActionResult<TOutput>> {
+  try {
+    const parsed = config.schema.safeParse(rawInput);
+    if (!parsed.success) return validationFailure(parsed.error);
+    return ok(await config.handler(parsed.data as z.output<TSchema>));
+  } catch (error) {
+    return handleActionError(error);
+  }
+}
+
+function validationFailure<T>(error: z.ZodError): ActionResult<T> {
+  const flat = z.flattenError(error) as {
+    formErrors: string[];
+    fieldErrors: Record<string, string[] | undefined>;
+  };
+  const fieldErrors: Record<string, string[]> = {};
+  for (const [key, msgs] of Object.entries(flat.fieldErrors)) {
+    if (msgs && msgs.length) fieldErrors[key] = msgs;
+  }
+  return fail({
+    code: "VALIDATION",
+    message: flat.formErrors[0] ?? "Revisa los campos marcados",
+    fieldErrors,
+  });
 }
 
 /** Maps any thrown error to an ActionResult without leaking internals. */

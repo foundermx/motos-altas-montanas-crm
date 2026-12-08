@@ -2,10 +2,19 @@ import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
+import { emailOTP } from "better-auth/plugins/email-otp";
 
 import { db } from "@/db/client";
 import { accounts, sessions, users, verifications } from "@/db/schema/auth";
 import { env } from "@/lib/env";
+
+import { HTTP_BLOCKED_AUTH_PATHS } from "./blocked-paths";
+import {
+  PASSWORD_RESET_CODE_LENGTH,
+  PASSWORD_RESET_CODE_TTL_SECONDS,
+  PASSWORD_RESET_MAX_ATTEMPTS,
+} from "./password-reset";
+import { sendPasswordResetEmail } from "./password-reset-email";
 
 /**
  * Better Auth = identity only (who is this user?).
@@ -19,10 +28,11 @@ import { env } from "@/lib/env";
  * name, `features/users` for admins), so the self-service `/update-user` endpoint is blocked too:
  * it would let any member bypass that validation or point `image` at an arbitrary URL that other
  * users' browsers load, outside Zod and the audit log.
+ *
+ * Forgotten passwords: the `emailOTP` plugin emails a one-time code ("forget-password" type
+ * only). It is driven server-side by `features/auth/actions/*`; its HTTP endpoints stay blocked
+ * (see `blocked-paths.ts`).
  */
-
-/** Better Auth endpoints that must not be reachable over HTTP (server-side `auth.api.*` still works). */
-const HTTP_BLOCKED_PATHS = ["/sign-up", "/update-user"];
 
 /**
  * Every Vercel preview deployment gets a unique URL, so Better Auth's `baseURL` (and the origins
@@ -59,6 +69,8 @@ export const auth = betterAuth({
     autoSignIn: false,
     minPasswordLength: 8,
     requireEmailVerification: false,
+    // A reset with an emailed code signs the account out of every device.
+    revokeSessionsOnPasswordReset: true,
   },
   session: {
     expiresIn: 60 * 60 * 24 * 7, // 7 days
@@ -72,12 +84,27 @@ export const auth = betterAuth({
     // rejected inside Better Auth too. Server-side calls (`auth.api.signUpEmail` from user
     // management, seed, tenant:create) have no `ctx.request` and pass.
     before: createAuthMiddleware(async (ctx) => {
-      if (ctx.request && HTTP_BLOCKED_PATHS.some((p) => ctx.path.startsWith(p))) {
+      if (ctx.request && HTTP_BLOCKED_AUTH_PATHS.some((p) => ctx.path.startsWith(p))) {
         throw new APIError("NOT_FOUND", { message: "Not found" });
       }
     }),
   },
-  plugins: [nextCookies()],
+  plugins: [
+    emailOTP({
+      otpLength: PASSWORD_RESET_CODE_LENGTH,
+      expiresIn: PASSWORD_RESET_CODE_TTL_SECONDS,
+      allowedAttempts: PASSWORD_RESET_MAX_ATTEMPTS,
+      // Never create users from an email code (users are created by tenant admins only).
+      disableSignUp: true,
+      async sendVerificationOTP({ email, otp, type }) {
+        // Only password reset is a product flow; other OTP types are never emailed.
+        if (type !== "forget-password") return;
+        await sendPasswordResetEmail(email, otp);
+      },
+    }),
+    // Must stay last so cookies set by the other plugins reach the response.
+    nextCookies(),
+  ],
 });
 
 export type AuthSession = typeof auth.$Infer.Session;

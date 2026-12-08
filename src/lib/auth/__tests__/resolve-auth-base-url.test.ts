@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// auth.ts pulls in the (server-only) password reset email sender.
+vi.mock("server-only", () => ({}));
 
 import { resolveAuthBaseURL } from "../auth";
 
@@ -7,7 +10,11 @@ const PROD = "https://motos-altas-montanas-crm.vercel.app";
 describe("resolveAuthBaseURL()", () => {
   it("uses the fixed URL in production and locally", () => {
     expect(
-      resolveAuthBaseURL({ vercelEnv: "production", vercelUrl: "x.vercel.app", betterAuthUrl: PROD }),
+      resolveAuthBaseURL({
+        vercelEnv: "production",
+        vercelUrl: "x.vercel.app",
+        betterAuthUrl: PROD,
+      }),
     ).toBe(PROD);
     expect(resolveAuthBaseURL({ betterAuthUrl: PROD })).toBe(PROD);
     expect(
