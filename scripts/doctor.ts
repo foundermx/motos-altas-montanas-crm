@@ -50,6 +50,17 @@ for (const key of [
 }
 
 {
+  const resend = Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
+  push({
+    name: "RESEND_API_KEY + EMAIL_FROM",
+    ok: true,
+    detail: resend
+      ? undefined
+      : "(opcional en local: el código de recuperar contraseña sale en la terminal; en producción sin ellas no hay recuperación por correo)",
+  });
+}
+
+{
   const cronSecret = process.env.CRON_SECRET ?? "";
   push({
     name: "CRON_SECRET",

@@ -12,6 +12,17 @@ describe("updateProfileSchema", () => {
     expect(updateProfileSchema.safeParse({ name: "   " }).success).toBe(false);
     expect(updateProfileSchema.safeParse({ name: "a".repeat(121) }).success).toBe(false);
   });
+
+  it("keeps a valid WhatsApp number, clears an empty one and rejects letters", () => {
+    expect(updateProfileSchema.parse({ name: "Ana", whatsappPhone: " 271 123 4567 " })).toEqual({
+      name: "Ana",
+      whatsappPhone: "271 123 4567",
+    });
+    expect(updateProfileSchema.parse({ name: "Ana", whatsappPhone: "" }).whatsappPhone).toBeNull();
+    expect(updateProfileSchema.safeParse({ name: "Ana", whatsappPhone: "abc" }).success).toBe(
+      false,
+    );
+  });
 });
 
 describe("changePasswordSchema", () => {

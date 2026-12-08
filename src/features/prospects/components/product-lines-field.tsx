@@ -28,7 +28,7 @@ export function ProductLinesField({ control, errors, options, allowMultiple }: P
   const listError = errors.products?.root?.message ?? errors.products?.message;
 
   return (
-    <Field data-invalid={Boolean(listError)} className="sm:col-span-2">
+    <Field data-invalid={Boolean(listError)} className="min-w-0 sm:col-span-2">
       <FieldLabel htmlFor="p-product-0">
         {fields.length > 1 ? "Motos de interés" : "Moto de interés"}
       </FieldLabel>

@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import postgres from "postgres";
 
 export const PASSWORD = "Password123!";
 export const USERS = {
@@ -42,4 +43,25 @@ export async function fillProspectForm(
   await page.getByRole("option", { name: "Facebook" }).click();
   await page.getByLabel("Moto de interés").click();
   await page.getByRole("option", { name: /Urbana 150/ }).click();
+}
+
+/**
+ * The password reset code Better Auth stored for `email` (no inbox in tests: in development the
+ * email only goes to the server console). Reads `DATABASE_URL`, which must be the database of the
+ * app under test (playwright.config loads `.env.local`; an inline env var wins).
+ */
+export async function passwordResetCode(email: string): Promise<string | null> {
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error("DATABASE_URL is required to read the password reset code");
+  const sql = postgres(url, { prepare: false, max: 1 });
+  try {
+    const rows = await sql<{ value: string }[]>`
+      select value from verifications
+      where identifier = ${`forget-password-otp-${email.toLowerCase()}`}
+      order by created_at desc limit 1`;
+    const value = rows[0]?.value;
+    return value ? value.slice(0, value.lastIndexOf(":")) : null;
+  } finally {
+    await sql.end();
+  }
 }

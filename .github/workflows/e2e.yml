@@ -29,6 +29,7 @@ jobs:
       NEXT_PUBLIC_APP_URL: http://localhost:3000
       NEXT_PUBLIC_DEFAULT_TIMEZONE: America/Mexico_City
       E2E_BASE_URL: http://localhost:3000
+      EMAIL_PROVIDER: console # password reset e2e on a production build (no Resend in CI)
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

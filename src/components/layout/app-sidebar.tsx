@@ -59,7 +59,7 @@ export async function AppSidebar({ ctx }: { ctx: TenantContext }) {
       </SidebarHeader>
       <SidebarContent>
         {sections.map((section, i) => (
-          <SidebarGroup key={section.label ?? i} className="gap-1 px-2 py-1">
+          <SidebarGroup key={section.label ?? i} className="short:py-0 gap-1 px-2 py-1">
             {section.label ? <SidebarGroupLabel>{section.label}</SidebarGroupLabel> : null}
             <SidebarGroupContent>
               <SidebarMenu className="group-data-[collapsible=icon]:gap-1">

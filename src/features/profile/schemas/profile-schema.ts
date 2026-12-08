@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { passwordSchema } from "@/features/users/schemas/user-schema";
-import { requiredTrimmed } from "@/lib/validation/common";
+import { optionalPhoneSchema, requiredTrimmed } from "@/lib/validation/common";
 
 // ---------------------------------------------------------------------------------------------
 // Server schemas (the only validation that counts)
@@ -9,6 +9,8 @@ import { requiredTrimmed } from "@/lib/validation/common";
 
 export const updateProfileSchema = z.object({
   name: requiredTrimmed(120, "Nombre"),
+  /** Own membership's number for the daily WhatsApp digest; `""` clears it. */
+  whatsappPhone: optionalPhoneSchema,
 });
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 
@@ -29,6 +31,13 @@ export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 
 export const updateProfileFormSchema = z.object({
   name: z.string().trim().min(1, "Nombre es requerido").max(120, "Máximo 120 caracteres"),
+  whatsappPhone: z
+    .string()
+    .trim()
+    .max(30, "Máximo 30 caracteres")
+    .regex(/^[0-9+()\-\s.]*$/, "Teléfono inválido")
+    .optional()
+    .default(""),
 });
 export type UpdateProfileFormValues = z.input<typeof updateProfileFormSchema>;
 
