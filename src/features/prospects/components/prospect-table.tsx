@@ -57,7 +57,8 @@ export function ProspectTable({ result, hasFilters, createAction }: Props) {
               <TableHead>Prospecto</TableHead>
               <TableHead>Temperatura</TableHead>
               <TableHead className="hidden sm:table-cell">Etapa</TableHead>
-              <TableHead className="hidden md:table-cell">Vendedor</TableHead>
+              {/* Needs the room of a desktop window; a tablet (with or without sidebar) gets ~700px. */}
+              <TableHead className="hidden @min-[52rem]:table-cell">Vendedor</TableHead>
               <TableHead className="hidden min-[1400px]:table-cell">Moto de interés</TableHead>
               <TableHead className="hidden sm:table-cell">Último contacto</TableHead>
               <TableHead className="w-10" aria-label="Seguimientos pendientes" />
@@ -69,11 +70,12 @@ export function ProspectTable({ result, hasFilters, createAction }: Props) {
               const name = fullName(p.firstName, p.lastName);
               return (
                 <TableRow key={p.id}>
-                  <TableCell>
+                  {/* The only column that wraps: a long name used to push the rest off-screen. */}
+                  <TableCell className="whitespace-normal">
                     <div className="flex items-center gap-3">
                       <UserAvatar
                         name={name}
-                        className="size-10 [&_[data-slot=avatar-fallback]]:text-sm"
+                        className="size-10 @max-sm:hidden [&_[data-slot=avatar-fallback]]:text-sm"
                       />
                       <div className="min-w-0">
                         <Link href={`/prospects/${p.id}`} className="font-medium hover:underline">
@@ -91,7 +93,7 @@ export function ProspectTable({ result, hasFilters, createAction }: Props) {
                   <TableCell className="hidden sm:table-cell">
                     <StatusBadge label={p.stage.name} color={p.stage.color} size="sm" />
                   </TableCell>
-                  <TableCell className="hidden md:table-cell">
+                  <TableCell className="hidden @min-[52rem]:table-cell">
                     {p.assignedUserName ?? (
                       <span className="text-muted-foreground">Sin asignar</span>
                     )}

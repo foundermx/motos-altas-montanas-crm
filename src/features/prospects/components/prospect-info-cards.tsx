@@ -82,10 +82,11 @@ export function ProspectInfoCards({ prospect }: { prospect: ProspectDetail }) {
               {prospect.email ? (
                 <a
                   href={`mailto:${prospect.email}`}
-                  className="inline-flex items-center gap-1 hover:underline"
+                  title={prospect.email}
+                  className="flex min-w-0 items-center gap-1 hover:underline"
                 >
-                  <Mail className="size-4" />
-                  {prospect.email}
+                  <Mail className="size-4 shrink-0" />
+                  <span className="truncate">{prospect.email}</span>
                 </a>
               ) : (
                 "—"
