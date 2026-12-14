@@ -93,6 +93,8 @@ export async function getPipelineBoard(
       temperature: prospects.temperature,
       productId: prospects.productId,
       stageChangedAt: prospects.stageChangedAt,
+      hasDownPayment: prospects.hasDownPayment,
+      paymentInstrument: prospects.paymentInstrument,
       rn: sql<number>`row_number() over (partition by ${prospects.stageId} order by ${prospects.stageChangedAt} desc, ${prospects.id})`.as(
         "rn",
       ),
@@ -133,6 +135,8 @@ export async function getPipelineBoard(
         assignedUserName: users.name,
         folio: ranked.folio,
         temperature: ranked.temperature,
+        hasDownPayment: ranked.hasDownPayment,
+        paymentInstrument: ranked.paymentInstrument,
         primaryProductName: productSummarySql(products.name, ranked.id),
         nextFollowUpAt: pendingFollowUps.nextDueAt,
         hasOverdueFollowUp: pendingFollowUps.hasOverdue,
@@ -170,6 +174,8 @@ export async function getPipelineBoard(
       daysInStage: computeDaysInStage(stageChangedAt, now),
       hasOverdueFollowUp: r.hasOverdueFollowUp ?? false,
       nextFollowUpAt: toDate(r.nextFollowUpAt),
+      hasDownPayment: r.hasDownPayment,
+      paymentInstrument: r.paymentInstrument,
     };
     const list = cardsByStage.get(r.stageId) ?? [];
     list.push(card);

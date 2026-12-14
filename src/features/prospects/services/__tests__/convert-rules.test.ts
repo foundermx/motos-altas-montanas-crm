@@ -1,0 +1,34 @@
+import { describe, expect, it } from "vitest";
+
+import { conversionBlocker, isConversion, isReopening } from "../convert-rules";
+
+describe("conversionBlocker()", () => {
+  it("asks for the down payment and the forma de pago", () => {
+    expect(conversionBlocker({ hasDownPayment: false, paymentInstrument: null })).toBe(
+      "Para convertir el prospecto registra el enganche y la forma de pago",
+    );
+    expect(conversionBlocker({ hasDownPayment: true, paymentInstrument: null })).toBe(
+      "Para convertir el prospecto registra la forma de pago",
+    );
+    expect(conversionBlocker({ hasDownPayment: false, paymentInstrument: "card" })).toBe(
+      "Para convertir el prospecto registra el enganche",
+    );
+  });
+
+  it("lets a lead with both convert", () => {
+    expect(conversionBlocker({ hasDownPayment: true, paymentInstrument: "cash" })).toBeNull();
+  });
+});
+
+describe("isConversion() / isReopening()", () => {
+  it("entering Convertido converts; moving inside it does not", () => {
+    expect(isConversion("interested", "converted")).toBe(true);
+    expect(isConversion("converted", "converted")).toBe(false);
+  });
+
+  it("leaving Convertido reopens the sale", () => {
+    expect(isReopening("converted", "follow_up")).toBe(true);
+    expect(isReopening("converted", "converted")).toBe(false);
+    expect(isReopening("new", "contacted")).toBe(false);
+  });
+});

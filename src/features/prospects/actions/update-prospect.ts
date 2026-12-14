@@ -9,6 +9,7 @@ import { assertCatalogItem } from "@/features/catalogs/queries/get-catalog-optio
 import { assertProductsOfTenant } from "@/features/products/queries/get-product-options";
 import { diffChanges, recordActivity } from "@/lib/audit";
 import { runAction } from "@/lib/actions/run-action";
+import { AppError } from "@/lib/errors/app-error";
 import { fullName } from "@/lib/utils/format";
 import { normalizePhone } from "@/lib/utils/phone";
 import { tenantTimeZone } from "@/lib/utils/time-zone";
@@ -16,6 +17,7 @@ import { tenantTimeZone } from "@/lib/utils/time-zone";
 import { getProspectOrThrow } from "../queries/get-prospect-or-throw";
 import { updateProspectSchema } from "../schemas/prospect-schema";
 import { assertNoDuplicateProspect } from "../services/assert-no-duplicates";
+import { conversionBlocker } from "../services/convert-rules";
 import { commercialColumns } from "../services/prospect-fields";
 import { assertPurchaseDateNotPast } from "../services/purchase-date";
 import {
@@ -78,6 +80,11 @@ export async function updateProspect(input: unknown) {
           },
         );
         const commercial = commercialColumns(input);
+        // `convertedAt` is set exactly while the lead sits in a converted stage (ADR 005). No field
+        // errors: the forma de pago field is hidden once the payment method is cleared.
+        if (before.convertedAt && conversionBlocker(commercial)) {
+          throw AppError.businessRule("Una venta debe conservar el enganche y la forma de pago");
+        }
         if (commercial.financingCompanyId) {
           await assertCatalogItem(ctx, "financing_company", commercial.financingCompanyId);
         }

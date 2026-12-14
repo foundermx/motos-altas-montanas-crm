@@ -268,7 +268,8 @@ async function main() {
                   ? ("approved" as const)
                   : pick(rng, ["pending", "rejected"] as const)
                 : null,
-              hasDownPayment: temperature === "hot" && !financed,
+              // A sale always has its down payment (convert-rules.ts).
+              hasDownPayment: converted || (temperature === "hot" && !financed),
             };
       const phone = `55${String(Math.floor(rng() * 1e8)).padStart(8, "0")}`;
       prospectCount++;
