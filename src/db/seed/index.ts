@@ -239,10 +239,12 @@ async function main() {
   // History never lands in the future: a lead created yesterday plus "a few days" read as
   // "Último contacto: en 6 días".
   const past = (d: Date) => (d > now ? now : d);
+  // `SEED_PROSPECTS=2000 pnpm db:seed` loads a volume to measure the queries; 44 by default.
+  const perBranch = Math.ceil((Number(process.env.SEED_PROSPECTS) || 44) / 2);
   let prospectCount = 0;
   for (const branch of [centro, norte]) {
     const sellers = sellersByBranch.get(branch.id) ?? [];
-    for (let i = 0; i < 22; i++) {
+    for (let i = 0; i < perBranch; i++) {
       const createdAt = subHours(subDays(now, Math.floor(rng() * 60)), Math.floor(rng() * 12));
       const stage = pick(rng, stages);
       const assignedUserId = rng() < 0.9 ? pick(rng, sellers) : null;
