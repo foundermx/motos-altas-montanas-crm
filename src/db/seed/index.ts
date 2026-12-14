@@ -236,6 +236,9 @@ async function main() {
   const alwaysOverdue = userIds.get(`vendedor2@${domain}`);
 
   const now = new Date();
+  // History never lands in the future: a lead created yesterday plus "a few days" read as
+  // "Último contacto: en 6 días".
+  const past = (d: Date) => (d > now ? now : d);
   let prospectCount = 0;
   for (const branch of [centro, norte]) {
     const sellers = sellersByBranch.get(branch.id) ?? [];
@@ -294,9 +297,9 @@ async function main() {
           notes: rng() < 0.4 ? "Interesado en financiamiento." : null,
           createdAt,
           updatedAt: createdAt,
-          stageChangedAt: addDays(createdAt, Math.floor(rng() * 5)),
-          convertedAt: converted ? addDays(createdAt, 3 + Math.floor(rng() * 10)) : null,
-          lastContactAt: rng() < 0.7 ? addDays(createdAt, Math.floor(rng() * 7)) : null,
+          stageChangedAt: past(addDays(createdAt, Math.floor(rng() * 5))),
+          convertedAt: converted ? past(addDays(createdAt, 3 + Math.floor(rng() * 10))) : null,
+          lastContactAt: rng() < 0.7 ? past(addDays(createdAt, Math.floor(rng() * 7))) : null,
         })
         .returning();
       if (!p) continue;
@@ -329,7 +332,7 @@ async function main() {
             userId: assignedUserId,
             typeId: pick(rng, interactionTypes).id,
             outcomeId: pick(rng, outcomes).id,
-            occurredAt: addDays(createdAt, k + 1),
+            occurredAt: past(addDays(createdAt, k + 1)),
             notes: rng() < 0.5 ? "Se envió información del modelo." : null,
           });
         }

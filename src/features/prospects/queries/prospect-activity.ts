@@ -24,3 +24,20 @@ export const prospectLastActivityAt = sql<Date>`${sql`greatest(
     where ${followUps.prospectId} = ${prospects.id} and ${followUps.tenantId} = ${prospects.tenantId}
   ), ${prospects.createdAt})
 )`}`;
+
+/**
+ * "Última actividad" shown on the detail: only what already happened (edits and stage changes,
+ * interactions, follow-up changes such as completing one), capped at now. Never a scheduled date:
+ * a follow-up due tomorrow said "en 17 horas". Retention keeps `prospectLastActivityAt`.
+ */
+export const prospectPastActivityAt = sql<Date>`${sql`least(now(), greatest(
+  ${prospects.createdAt},
+  ${prospects.updatedAt},
+  ${prospects.stageChangedAt},
+  coalesce(${prospects.lastContactAt}, ${prospects.createdAt}),
+  coalesce((
+    select max(${followUps.updatedAt})
+    from ${followUps}
+    where ${followUps.prospectId} = ${prospects.id} and ${followUps.tenantId} = ${prospects.tenantId}
+  ), ${prospects.createdAt})
+))`}`;
