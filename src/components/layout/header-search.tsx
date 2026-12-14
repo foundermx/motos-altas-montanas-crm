@@ -24,7 +24,7 @@ export function HeaderSearch() {
   }, []);
 
   return (
-    <Form action="/prospects" role="search" className="relative hidden w-full max-w-md lg:block">
+    <Form action="/prospects" role="search" className="relative hidden w-full max-w-md md:block">
       <Search
         className="text-muted-foreground pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2"
         aria-hidden

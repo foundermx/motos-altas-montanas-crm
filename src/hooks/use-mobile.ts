@@ -1,6 +1,8 @@
 import * as React from "react";
 
-const MOBILE_BREAKPOINT = 768;
+// Tablets get the phone menu too: the expanded sidebar left a portrait iPad without search and
+// with a scrolling table (QA, 2026-12).
+const MOBILE_BREAKPOINT = 1024;
 
 function subscribe(onChange: () => void) {
   const mql = window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`);
