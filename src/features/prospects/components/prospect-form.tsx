@@ -663,9 +663,9 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
                   </FieldDescription>
                 ) : null}
                 <FieldDescription>
-                  {temperatureLabels.cold.label}: solo datos básicos. {temperatureLabels.warm.label}
-                  : fecha de compra, correo y método de pago. {temperatureLabels.hot.label}: crédito
-                  aprobado o enganche, listo para cerrar.
+                  {temperatureLabels.cold.label}: teléfono, correo, origen y moto (todo lead los
+                  pide). {temperatureLabels.warm.label}: además fecha de compra y método de pago.{" "}
+                  {temperatureLabels.hot.label}: crédito aprobado o enganche, listo para cerrar.
                 </FieldDescription>
                 {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
               </Field>

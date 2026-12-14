@@ -25,7 +25,7 @@ import { ColorField } from "./color-field";
 
 /** What each fixed level means (the rules never change, only names/colors). */
 const MEANING: Record<LeadTemperature, string> = {
-  cold: "Nivel 1 — solo datos básicos.",
+  cold: "Nivel 1 — teléfono, correo, origen y moto (todo lead los pide).",
   warm: "Nivel 2 — fecha de compra, correo, moto y método de pago (financiado: financiera y crédito).",
   hot: "Nivel 3 — además crédito aprobado o enganche apartado.",
 };
