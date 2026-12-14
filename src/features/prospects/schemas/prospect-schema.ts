@@ -90,21 +90,26 @@ const productLinesSchema = z
   })
   .min(1, "Moto de interés es requerida");
 
-/** Email is required for every lead (client requirement), whatever its temperature. */
-const requiredEmailSchema = z
-  .string({ error: "Correo es requerido" })
+/**
+ * Optional for a Frío lead; Tibio and Caliente require it (`temperatureIssues`). When present it
+ * must be well formed. "" ⇒ null.
+ */
+const prospectEmailSchema = z
+  .string()
   .trim()
   .toLowerCase()
-  .min(1, "Correo es requerido")
   .max(160, "Máximo 160 caracteres")
-  .pipe(z.email({ error: "Correo inválido" }));
+  .transform((v) => (v === "" ? null : v))
+  .pipe(z.email({ error: "Correo inválido" }).nullable())
+  .nullable()
+  .optional();
 
 /** Contact + commercial fields editable by users (shared by create/update). */
 export const prospectFieldsSchema = z.object({
   firstName: requiredTrimmed(80, "Nombre"),
   lastName: optionalTrimmed(80),
   phone: requiredPhoneSchema,
-  email: requiredEmailSchema,
+  email: prospectEmailSchema,
   contactMethodId: optionalUuid,
   sourceId: requiredUuid("Origen del lead"),
   /** One moto by default; several models / units only for cash (`product-lines.ts`). */
@@ -221,8 +226,10 @@ export const prospectFormSchema = z
     email: z
       .string()
       .trim()
-      .min(1, "Correo es requerido")
-      .refine((v) => z.email().safeParse(v).success, "Correo inválido"),
+      .max(160, "Máximo 160 caracteres")
+      .refine((v) => v === "" || z.email().safeParse(v).success, "Correo inválido")
+      .optional()
+      .default(""),
     contactMethodId: z.string().optional().default(""),
     sourceId: z.string().min(1, "Origen del lead es requerido"),
     branchId: z.string().optional().default(""),

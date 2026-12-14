@@ -271,7 +271,7 @@ Temperaturas, `TemperatureLabelsProvider`); cierre de sesión por inactividad (`
 `sessions.last_active_at` + `IdleGuard`); baja de usuario con transferencia de leads/pendientes; tablero de
 seguimientos; desempeño por vendedor, cambios de temperatura y cancelados en el dashboard; WhatsApp vía Meta Cloud
 API listo sin envío (`WHATSAPP_PROVIDER=meta` + `META_*`), cron diario a las 8:00 CDMX. Varias motos por lead
-con cantidad, solo de contado (ADR 011). Parte 3 (ADR 012): correo obligatorio; la auto-eliminación por
+con cantidad, solo de contado (ADR 011). Parte 3 (ADR 012): correo obligatorio en Tibio y Caliente (opcional en Frío desde 2026-12); la auto-eliminación por
 inactividad solo aplica a Fríos y de Tibios/Calientes se notifica a vendedor y gerente (`stale-lead-alerts.ts`);
 leads activos por vendedor/sucursal en el dashboard; crédito aprobado ⇒ Caliente automático; forma de pago
 tarjeta/efectivo; actividad de usuarios 3 meses por defecto. Revisión (ADR 013): vencidos del vendedor solo se completan con nota o se reprograman con motivo, hasta N días
