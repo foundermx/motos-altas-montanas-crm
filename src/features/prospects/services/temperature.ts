@@ -1,8 +1,13 @@
-import type { CreditStatus, LeadTemperature, PaymentMethod } from "@/db/schema/prospects";
+import type {
+  CreditStatus,
+  LeadTemperature,
+  PaymentInstrument,
+  PaymentMethod,
+} from "@/db/schema/prospects";
 
 /**
  * Lead temperature rules (pure; shared by the form and the server):
- *  - Frío: basic data only.
+ *  - Frío: basic data (name, phone, email, source, motorcycle — the form requires them for every lead).
  *  - Tibio: purchase date and product defined, email captured, payment method chosen
  *    (financed ⇒ financing company + credit status).
  *  - Caliente: Tibio + credit approved or down payment made — ready to close.
@@ -78,4 +83,31 @@ export function temperatureAfterCreditChange(
     forcedTemperature(p) ??
     (current === "hot" && temperatureIssues("hot", p).length > 0 ? suggestTemperature(p) : null);
   return next === current ? null : next;
+}
+
+const CONVERSION_LABELS: Record<keyof TemperatureProfile | "paymentInstrument", string> = {
+  email: "correo",
+  productId: "moto de interés",
+  expectedPurchaseDate: "fecha estimada de compra",
+  paymentMethod: "método de pago",
+  financingCompanyId: "financiera",
+  creditStatus: "crédito aprobado o enganche",
+  hasDownPayment: "enganche / apartado",
+  paymentInstrument: "forma de pago",
+};
+
+/**
+ * Why a lead cannot be Convertido (a sale) yet: it needs the Caliente data plus the forma de pago,
+ * whatever temperature it is in now. `null` = it can convert.
+ */
+export function conversionError(
+  p: TemperatureProfile & { paymentInstrument?: PaymentInstrument | null },
+): string | null {
+  const fields: (keyof typeof CONVERSION_LABELS)[] = temperatureIssues("hot", p).map(
+    (i) => i.field,
+  );
+  if (p.paymentMethod === "cash" && !p.paymentInstrument) fields.push("paymentInstrument");
+  if (fields.length === 0) return null;
+  const missing = [...new Set(fields.map((f) => CONVERSION_LABELS[f]))];
+  return `Para convertir el prospecto falta: ${missing.join(", ")}`;
 }

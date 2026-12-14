@@ -11,6 +11,7 @@ import { fullName } from "@/lib/utils/format";
 import { getStageOrThrow, type StageOption } from "@/features/catalogs/queries/get-catalog-options";
 
 import { assertCanCancel, CANCELLED_CATEGORY, isCancellation } from "./cancel-rules";
+import { conversionError } from "./temperature";
 
 /**
  * Single implementation of a pipeline stage transition (used by the prospect detail, the
@@ -28,6 +29,10 @@ export async function applyStageChange(
   if (prospect.stageId === toStage.id) return { changed: false, convertedAt: prospect.convertedAt };
 
   const fromStage = opts.fromStage ?? (await getStageOrThrow(ctx, prospect.stageId));
+  if (toStage.category === "converted" && fromStage.category !== "converted") {
+    const notReady = conversionError(prospect);
+    if (notReady) throw AppError.businessRule(notReady);
+  }
   const now = new Date();
   const convertedAt = toStage.category === "converted" ? (prospect.convertedAt ?? now) : null;
   // Cancelling requires the responsible seller + a written reason; leaving the cancelled

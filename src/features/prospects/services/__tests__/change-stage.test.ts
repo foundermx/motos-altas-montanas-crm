@@ -68,6 +68,15 @@ function prospect(overrides: Partial<Prospect> = {}): Prospect {
   };
 }
 
+const READY_TO_CONVERT: Partial<Prospect> = {
+  email: "ana@prueba.mx",
+  productId: "m1",
+  expectedPurchaseDate: "2026-12-20",
+  paymentMethod: "cash",
+  paymentInstrument: "cash",
+  hasDownPayment: true,
+};
+
 /** Minimal transaction double capturing update payloads and audit inserts. */
 function fakeTx() {
   const updates: Record<string, unknown>[] = [];
@@ -106,12 +115,22 @@ describe("applyStageChange()", () => {
     ).rejects.toMatchObject({ code: "BUSINESS_RULE" } satisfies Partial<AppError>);
   });
 
+  it("rejects converting a lead without the sale data", async () => {
+    const { tx, updates } = fakeTx();
+    await expect(
+      applyStageChange(tx, ctx, prospect(), stage("s-won", "converted"), {
+        fromStage: stage("s-new", "new"),
+      }),
+    ).rejects.toMatchObject({ code: "BUSINESS_RULE" } satisfies Partial<AppError>);
+    expect(updates).toHaveLength(0);
+  });
+
   it("sets convertedAt once when entering a converted stage and records an audit row", async () => {
     const { tx, updates, inserts } = fakeTx();
     const result = await applyStageChange(
       tx,
       ctx,
-      prospect(),
+      prospect(READY_TO_CONVERT),
       stage("s-won", "converted", "Convertido"),
       {
         fromStage: stage("s-new", "new", "Nuevo"),

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  conversionError,
   forcedTemperature,
   suggestTemperature,
   temperatureAfterCreditChange,
@@ -120,5 +121,30 @@ describe("temperatureAfterCreditChange()", () => {
     expect(
       temperatureAfterCreditChange("cold", { ...financed, creditStatus: "pending" }),
     ).toBeNull();
+  });
+});
+
+describe("conversionError()", () => {
+  it("a cold lead with only basic data cannot convert", () => {
+    expect(conversionError({ email: "a@b.mx" })).toBe(
+      "Para convertir el prospecto falta: moto de interés, fecha estimada de compra, método de pago, enganche / apartado",
+    );
+  });
+
+  it("cash needs the down payment and the forma de pago", () => {
+    expect(conversionError({ ...WARM, hasDownPayment: true })).toBe(
+      "Para convertir el prospecto falta: forma de pago",
+    );
+    expect(
+      conversionError({ ...WARM, hasDownPayment: true, paymentInstrument: "cash" }),
+    ).toBeNull();
+  });
+
+  it("financed converts with an approved credit, without down payment", () => {
+    const financed = { ...WARM, paymentMethod: "financed" as const, financingCompanyId: "f1" };
+    expect(conversionError({ ...financed, creditStatus: "pending" })).toBe(
+      "Para convertir el prospecto falta: crédito aprobado o enganche",
+    );
+    expect(conversionError({ ...financed, creditStatus: "approved" })).toBeNull();
   });
 });

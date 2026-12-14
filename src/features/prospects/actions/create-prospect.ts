@@ -33,6 +33,7 @@ import { CANCELLED_CATEGORY } from "../services/cancel-rules";
 import { commercialColumns } from "../services/prospect-fields";
 import { assertPurchaseDateNotPast } from "../services/purchase-date";
 import { replaceProductLines } from "../services/save-product-lines";
+import { conversionError } from "../services/temperature";
 
 export async function createProspect(input: unknown) {
   return runAction(
@@ -103,6 +104,10 @@ export async function createProspect(input: unknown) {
           input.products.map((l) => l.productId),
         );
         const commercial = commercialColumns(input);
+        if (stage.category === "converted") {
+          const notReady = conversionError({ ...commercial, email: input.email });
+          if (notReady) throw AppError.businessRule(notReady);
+        }
         if (commercial.financingCompanyId) {
           await assertCatalogItem(ctx, "financing_company", commercial.financingCompanyId);
         }
