@@ -15,7 +15,7 @@ import {
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 
-import { MIN_DELETION_NOTE_LENGTH } from "../services/prospect-retention";
+import { DELETION_NOTE_TOO_SHORT, MIN_DELETION_NOTE_LENGTH } from "../services/prospect-retention";
 
 type Props = {
   open: boolean;
@@ -92,7 +92,7 @@ function DeleteForm({
         <FieldDescription>
           Mínimo {MIN_DELETION_NOTE_LENGTH} caracteres. Queda en la bitácora.
         </FieldDescription>
-        {touched && tooShort ? <FieldError>Describe el motivo</FieldError> : null}
+        {touched && tooShort ? <FieldError>{DELETION_NOTE_TOO_SHORT}</FieldError> : null}
       </Field>
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onCancel} disabled={pending}>

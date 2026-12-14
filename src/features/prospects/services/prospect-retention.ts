@@ -41,6 +41,7 @@ export function tenantProspectAutoDeleteMonths(
 }
 
 export const MIN_DELETION_NOTE_LENGTH = 10;
+export const DELETION_NOTE_TOO_SHORT = `Escribe al menos ${MIN_DELETION_NOTE_LENGTH} caracteres`;
 
 /** First instant a manager may delete a prospect whose last activity was `lastActivityAt`. */
 export function manualDeleteAvailableAt(lastActivityAt: Date, months: number): Date {

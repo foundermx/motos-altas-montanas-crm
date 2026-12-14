@@ -18,7 +18,7 @@ import {
 } from "@/lib/validation/common";
 
 import { MAX_PRODUCT_QUANTITY, productLinesIssues } from "../services/product-lines";
-import { MIN_DELETION_NOTE_LENGTH } from "../services/prospect-retention";
+import { DELETION_NOTE_TOO_SHORT, MIN_DELETION_NOTE_LENGTH } from "../services/prospect-retention";
 import {
   forcedTemperature,
   temperatureIssues,
@@ -210,9 +210,9 @@ export const deleteProspectSchema = z.object({
   id: uuidSchema,
   /** Why it is deleted, kept in the activity log and on the row. */
   note: z
-    .string({ error: "Describe el motivo" })
+    .string({ error: DELETION_NOTE_TOO_SHORT })
     .trim()
-    .min(MIN_DELETION_NOTE_LENGTH, "Describe el motivo")
+    .min(MIN_DELETION_NOTE_LENGTH, DELETION_NOTE_TOO_SHORT)
     .max(1000, "Máximo 1000 caracteres"),
 });
 export type DeleteProspectInput = z.infer<typeof deleteProspectSchema>;
