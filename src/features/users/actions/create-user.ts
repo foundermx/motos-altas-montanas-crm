@@ -16,6 +16,7 @@ import { AppError } from "@/lib/errors/app-error";
 
 import { createUserSchema } from "../schemas/user-schema";
 import { assertCanManageUsers, assertRoleAssignment } from "../services/membership-rules";
+import { sendWelcomeEmail } from "../services/welcome-email";
 
 /**
  * Creates a member of the current tenant.
@@ -25,6 +26,8 @@ import { assertCanManageUsers, assertRoleAssignment } from "../services/membersh
  *    membership is created; the password is ignored.
  *  - Identity that belongs to another tenant ⇒ opaque CONFLICT (see identity-ownership.ts).
  *  - Already a member of this tenant ⇒ CONFLICT.
+ * After the membership exists a welcome email goes out (no password); if it fails the user is
+ * still created and the UI says so.
  */
 export async function createUser(input: unknown) {
   return runAction(
@@ -135,9 +138,15 @@ export async function createUser(input: unknown) {
           throw error;
         }
 
+        const welcomeEmailSent = await sendWelcomeEmail({
+          to: input.email,
+          name: displayName,
+          tenantName: ctx.tenant.name,
+        });
+
         revalidatePath("/users");
         revalidatePath("/branches");
-        return { id: membershipId };
+        return { id: membershipId, welcomeEmailSent };
       },
     },
     input,
