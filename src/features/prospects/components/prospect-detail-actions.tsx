@@ -31,6 +31,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import type { PaymentInstrument } from "@/db/schema/prospects";
 import { formatDate } from "@/lib/utils/format";
 
 import { assignProspect } from "../actions/assign-prospect";
@@ -38,6 +39,7 @@ import { changeProspectStage } from "../actions/change-prospect-stage";
 import { DeleteProspectDialog } from "./delete-prospect-dialog";
 import { deleteProspect } from "../actions/delete-prospect";
 import { transferProspectBranch } from "../actions/transfer-prospect-branch";
+import { conversionBlocker, REOPEN_FORBIDDEN_MESSAGE } from "../services/convert-rules";
 import { CancelProspectDialog } from "./cancel-prospect-dialog";
 import { ProspectForm, type ProspectFormInitial, type ProspectFormOptions } from "./prospect-form";
 
@@ -56,7 +58,13 @@ type Props = {
   initial: ProspectFormInitial;
   options: ProspectFormOptions;
   currentUserId: string;
-  capabilities: { canEdit: boolean; canAssign: boolean; canTransfer: boolean; canDelete: boolean };
+  capabilities: {
+    canEdit: boolean;
+    canAssign: boolean;
+    canTransfer: boolean;
+    canDelete: boolean;
+    canReopenConverted: boolean;
+  };
 };
 
 function assigneesFor(options: ProspectFormOptions, branchId: string): SelectOption[] {
@@ -112,6 +120,23 @@ export function ProspectDetailActions({
           className="w-[180px]"
           onChange={(stageId) => {
             if (!stageId || stageId === prospect.stageId) return;
+            // Same rules as `applyStageChange`: a sale needs its down payment and forma de pago,
+            // and only managers may undo one.
+            const toConverted = options.convertedStageIds.includes(stageId);
+            const blocker =
+              toConverted && !prospect.isConverted
+                ? conversionBlocker({
+                    hasDownPayment: initial.hasDownPayment ?? false,
+                    paymentInstrument: (initial.paymentInstrument ||
+                      null) as PaymentInstrument | null,
+                  })
+                : prospect.isConverted && !toConverted && !capabilities.canReopenConverted
+                  ? REOPEN_FORBIDDEN_MESSAGE
+                  : null;
+            if (blocker) {
+              toast.error(blocker);
+              return;
+            }
             const cancels =
               options.cancelStageIds.includes(stageId) &&
               !options.cancelStageIds.includes(prospect.stageId);

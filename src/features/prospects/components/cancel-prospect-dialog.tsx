@@ -15,7 +15,7 @@ import {
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 
-import { MIN_LOST_REASON_LENGTH } from "../services/cancel-rules";
+import { LOST_REASON_TOO_SHORT, MIN_LOST_REASON_LENGTH } from "../services/cancel-rules";
 
 type Props = {
   open: boolean;
@@ -93,7 +93,7 @@ function CancelForm({
           autoFocus
         />
         <FieldDescription>Mínimo {MIN_LOST_REASON_LENGTH} caracteres.</FieldDescription>
-        {touched && tooShort ? <FieldError>Describe el motivo</FieldError> : null}
+        {touched && tooShort ? <FieldError>{LOST_REASON_TOO_SHORT}</FieldError> : null}
       </Field>
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onCancel} disabled={pending}>

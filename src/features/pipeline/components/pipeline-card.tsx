@@ -83,7 +83,7 @@ export function PipelineCardBody({
                   onSelect={() => onMove(card.id, s.id)}
                 >
                   <span
-                    className="size-2 rounded-full"
+                    className="size-2 shrink-0 rounded-full"
                     style={{ backgroundColor: s.color }}
                     aria-hidden
                   />

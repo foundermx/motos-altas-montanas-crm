@@ -4,6 +4,8 @@ import { AppError } from "@/lib/errors/app-error";
 /** Category that means "lead cancelled / lost". Moving into it is a cancellation. */
 export const CANCELLED_CATEGORY: PipelineStageCategory = "not_interested";
 export const MIN_LOST_REASON_LENGTH = 10;
+/** Shared by the dialog and the server: name the rule, a bare "Describe el motivo" did not. */
+export const LOST_REASON_TOO_SHORT = `Escribe al menos ${MIN_LOST_REASON_LENGTH} caracteres`;
 
 export function isCancellation(from: PipelineStageCategory, to: PipelineStageCategory): boolean {
   return to === CANCELLED_CATEGORY && from !== CANCELLED_CATEGORY;
@@ -24,8 +26,8 @@ export function assertCanCancel(
   }
   const text = (reason ?? "").trim();
   if (text.length < MIN_LOST_REASON_LENGTH) {
-    throw AppError.validation("Escribe el motivo de la cancelación", {
-      lostReason: [`Describe el motivo (mínimo ${MIN_LOST_REASON_LENGTH} caracteres)`],
+    throw AppError.validation(`${LOST_REASON_TOO_SHORT} en el motivo de la cancelación`, {
+      lostReason: [LOST_REASON_TOO_SHORT],
     });
   }
   return text;

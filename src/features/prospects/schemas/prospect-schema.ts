@@ -18,7 +18,7 @@ import {
 } from "@/lib/validation/common";
 
 import { MAX_PRODUCT_QUANTITY, productLinesIssues } from "../services/product-lines";
-import { MIN_DELETION_NOTE_LENGTH } from "../services/prospect-retention";
+import { DELETION_NOTE_TOO_SHORT, MIN_DELETION_NOTE_LENGTH } from "../services/prospect-retention";
 import {
   forcedTemperature,
   temperatureIssues,
@@ -90,21 +90,26 @@ const productLinesSchema = z
   })
   .min(1, "Moto de interés es requerida");
 
-/** Email is required for every lead (client requirement), whatever its temperature. */
-const requiredEmailSchema = z
-  .string({ error: "Correo es requerido" })
+/**
+ * Optional for a Frío lead; Tibio and Caliente require it (`temperatureIssues`). When present it
+ * must be well formed. "" ⇒ null.
+ */
+const prospectEmailSchema = z
+  .string()
   .trim()
   .toLowerCase()
-  .min(1, "Correo es requerido")
   .max(160, "Máximo 160 caracteres")
-  .pipe(z.email({ error: "Correo inválido" }));
+  .transform((v) => (v === "" ? null : v))
+  .pipe(z.email({ error: "Correo inválido" }).nullable())
+  .nullable()
+  .optional();
 
 /** Contact + commercial fields editable by users (shared by create/update). */
 export const prospectFieldsSchema = z.object({
   firstName: requiredTrimmed(80, "Nombre"),
   lastName: optionalTrimmed(80),
   phone: requiredPhoneSchema,
-  email: requiredEmailSchema,
+  email: prospectEmailSchema,
   contactMethodId: optionalUuid,
   sourceId: requiredUuid("Origen del lead"),
   /** One moto by default; several models / units only for cash (`product-lines.ts`). */
@@ -205,9 +210,9 @@ export const deleteProspectSchema = z.object({
   id: uuidSchema,
   /** Why it is deleted, kept in the activity log and on the row. */
   note: z
-    .string({ error: "Describe el motivo" })
+    .string({ error: DELETION_NOTE_TOO_SHORT })
     .trim()
-    .min(MIN_DELETION_NOTE_LENGTH, "Describe el motivo")
+    .min(MIN_DELETION_NOTE_LENGTH, DELETION_NOTE_TOO_SHORT)
     .max(1000, "Máximo 1000 caracteres"),
 });
 export type DeleteProspectInput = z.infer<typeof deleteProspectSchema>;
@@ -221,8 +226,10 @@ export const prospectFormSchema = z
     email: z
       .string()
       .trim()
-      .min(1, "Correo es requerido")
-      .refine((v) => z.email().safeParse(v).success, "Correo inválido"),
+      .max(160, "Máximo 160 caracteres")
+      .refine((v) => v === "" || z.email().safeParse(v).success, "Correo inválido")
+      .optional()
+      .default(""),
     contactMethodId: z.string().optional().default(""),
     sourceId: z.string().min(1, "Origen del lead es requerido"),
     branchId: z.string().optional().default(""),

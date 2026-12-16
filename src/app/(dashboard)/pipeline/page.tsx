@@ -66,6 +66,7 @@ export default async function PipelinePage(props: PageProps<"/pipeline">) {
             <PipelineBoard
               stages={board.stages}
               canMove={canMove}
+              canReopenConverted={can(ctx, "prospects:reopen_converted")}
               canReorder={canManageCatalogs}
               inactiveStageIds={inactiveStageIds}
               currentUserId={ctx.userId}

@@ -18,7 +18,7 @@ test.describe("requerimientos del cliente (parte 2)", () => {
     // Too short → refused.
     await dialog.getByLabel("Motivo de la cancelación").fill("no");
     await dialog.getByRole("button", { name: "Cancelar prospecto" }).click();
-    await expect(dialog.getByText("Describe el motivo")).toBeVisible();
+    await expect(dialog.getByText("Escribe al menos 10 caracteres")).toBeVisible();
 
     await dialog.getByLabel("Motivo de la cancelación").fill("No contestó en cinco intentos (E2E)");
     await dialog.getByRole("button", { name: "Cancelar prospecto" }).click();

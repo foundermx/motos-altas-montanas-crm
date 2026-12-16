@@ -1,5 +1,5 @@
 import type { PipelineStageCategory } from "@/db/schema/catalogs";
-import type { LeadTemperature } from "@/db/schema/prospects";
+import type { LeadTemperature, PaymentInstrument } from "@/db/schema/prospects";
 
 /** Pure, serializable board model shared by the query (server) and the Kanban (client). */
 export type PipelineCard = {
@@ -16,6 +16,9 @@ export type PipelineCard = {
   daysInStage: number;
   hasOverdueFollowUp: boolean;
   nextFollowUpAt: Date | null;
+  /** Sale data, so the board can explain a blocked conversion without a round-trip. */
+  hasDownPayment: boolean;
+  paymentInstrument: PaymentInstrument | null;
 };
 
 export type PipelineColumn = {

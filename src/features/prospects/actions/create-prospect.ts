@@ -30,6 +30,7 @@ import { createProspectSchema } from "../schemas/prospect-schema";
 import { allocateProspectFolio } from "../services/allocate-folio";
 import { assertNoDuplicateProspect } from "../services/assert-no-duplicates";
 import { CANCELLED_CATEGORY } from "../services/cancel-rules";
+import { conversionBlocker, CONVERTED_CATEGORY } from "../services/convert-rules";
 import { commercialColumns } from "../services/prospect-fields";
 import { assertPurchaseDateNotPast } from "../services/purchase-date";
 import { replaceProductLines } from "../services/save-product-lines";
@@ -103,6 +104,9 @@ export async function createProspect(input: unknown) {
           input.products.map((l) => l.productId),
         );
         const commercial = commercialColumns(input);
+        const saleBlocker =
+          stage.category === CONVERTED_CATEGORY ? conversionBlocker(commercial) : null;
+        if (saleBlocker) throw AppError.businessRule(saleBlocker, { stageId: [saleBlocker] });
         if (commercial.financingCompanyId) {
           await assertCatalogItem(ctx, "financing_company", commercial.financingCompanyId);
         }
@@ -133,13 +137,13 @@ export async function createProspect(input: unknown) {
               lastName: input.lastName ?? null,
               phone: input.phone,
               phoneNormalized,
-              email: input.email,
+              email: input.email ?? null,
               contactMethodId: input.contactMethodId ?? null,
               sourceId: input.sourceId,
               ...commercial,
               notes: input.notes ?? null,
               stageChangedAt: now,
-              convertedAt: stage.category === "converted" ? now : null,
+              convertedAt: stage.category === CONVERTED_CATEGORY ? now : null,
               createdByUserId: ctx.userId,
             })
             .returning({ id: prospects.id });

@@ -236,10 +236,15 @@ async function main() {
   const alwaysOverdue = userIds.get(`vendedor2@${domain}`);
 
   const now = new Date();
+  // History never lands in the future: a lead created yesterday plus "a few days" read as
+  // "Último contacto: en 6 días".
+  const past = (d: Date) => (d > now ? now : d);
+  // `SEED_PROSPECTS=2000 pnpm db:seed` loads a volume to measure the queries; 44 by default.
+  const perBranch = Math.ceil((Number(process.env.SEED_PROSPECTS) || 44) / 2);
   let prospectCount = 0;
   for (const branch of [centro, norte]) {
     const sellers = sellersByBranch.get(branch.id) ?? [];
-    for (let i = 0; i < 22; i++) {
+    for (let i = 0; i < perBranch; i++) {
       const createdAt = subHours(subDays(now, Math.floor(rng() * 60)), Math.floor(rng() * 12));
       const stage = pick(rng, stages);
       const assignedUserId = rng() < 0.9 ? pick(rng, sellers) : null;
@@ -268,7 +273,8 @@ async function main() {
                   ? ("approved" as const)
                   : pick(rng, ["pending", "rejected"] as const)
                 : null,
-              hasDownPayment: temperature === "hot" && !financed,
+              // A sale always has its down payment (convert-rules.ts).
+              hasDownPayment: converted || (temperature === "hot" && !financed),
             };
       const phone = `55${String(Math.floor(rng() * 1e8)).padStart(8, "0")}`;
       prospectCount++;
@@ -293,9 +299,9 @@ async function main() {
           notes: rng() < 0.4 ? "Interesado en financiamiento." : null,
           createdAt,
           updatedAt: createdAt,
-          stageChangedAt: addDays(createdAt, Math.floor(rng() * 5)),
-          convertedAt: converted ? addDays(createdAt, 3 + Math.floor(rng() * 10)) : null,
-          lastContactAt: rng() < 0.7 ? addDays(createdAt, Math.floor(rng() * 7)) : null,
+          stageChangedAt: past(addDays(createdAt, Math.floor(rng() * 5))),
+          convertedAt: converted ? past(addDays(createdAt, 3 + Math.floor(rng() * 10))) : null,
+          lastContactAt: rng() < 0.7 ? past(addDays(createdAt, Math.floor(rng() * 7))) : null,
         })
         .returning();
       if (!p) continue;
@@ -328,7 +334,7 @@ async function main() {
             userId: assignedUserId,
             typeId: pick(rng, interactionTypes).id,
             outcomeId: pick(rng, outcomes).id,
-            occurredAt: addDays(createdAt, k + 1),
+            occurredAt: past(addDays(createdAt, k + 1)),
             notes: rng() < 0.5 ? "Se envió información del modelo." : null,
           });
         }

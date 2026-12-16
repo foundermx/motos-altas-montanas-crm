@@ -6,11 +6,19 @@ import type { DbExecutor } from "@/db/client";
 import { prospects, type Prospect } from "@/db/schema/prospects";
 import { recordActivity } from "@/lib/audit/record-activity";
 import { AppError } from "@/lib/errors/app-error";
+import { can } from "@/lib/permissions/can";
 import type { TenantContext } from "@/lib/tenant/types";
 import { fullName } from "@/lib/utils/format";
 import { getStageOrThrow, type StageOption } from "@/features/catalogs/queries/get-catalog-options";
 
 import { assertCanCancel, CANCELLED_CATEGORY, isCancellation } from "./cancel-rules";
+import {
+  conversionBlocker,
+  CONVERTED_CATEGORY,
+  isConversion,
+  isReopening,
+  REOPEN_FORBIDDEN_MESSAGE,
+} from "./convert-rules";
 
 /**
  * Single implementation of a pipeline stage transition (used by the prospect detail, the
@@ -28,8 +36,20 @@ export async function applyStageChange(
   if (prospect.stageId === toStage.id) return { changed: false, convertedAt: prospect.convertedAt };
 
   const fromStage = opts.fromStage ?? (await getStageOrThrow(ctx, prospect.stageId));
+  // A sale needs its down payment and forma de pago, and only managers may undo one.
+  if (isConversion(fromStage.category, toStage.category)) {
+    const blocker = conversionBlocker(prospect);
+    if (blocker) throw AppError.businessRule(blocker);
+  }
+  if (
+    isReopening(fromStage.category, toStage.category) &&
+    !can(ctx, "prospects:reopen_converted")
+  ) {
+    throw AppError.forbidden(REOPEN_FORBIDDEN_MESSAGE);
+  }
   const now = new Date();
-  const convertedAt = toStage.category === "converted" ? (prospect.convertedAt ?? now) : null;
+  const convertedAt =
+    toStage.category === CONVERTED_CATEGORY ? (prospect.convertedAt ?? now) : null;
   // Cancelling requires the responsible seller + a written reason; leaving the cancelled
   // category clears it (the reason stays in the audit trail).
   const cancelling = isCancellation(fromStage.category, toStage.category);
