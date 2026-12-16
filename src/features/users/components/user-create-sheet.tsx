@@ -137,7 +137,13 @@ function UserCreateForm({
         }
         return;
       }
-      toast.success("Usuario creado");
+      if (result.data.welcomeEmailSent) {
+        toast.success("Usuario creado. Le enviamos un correo de bienvenida.");
+      } else {
+        toast.warning(
+          "Usuario creado, pero no se pudo enviar el correo de bienvenida. Avísale tú.",
+        );
+      }
       onDone();
       router.refresh();
     });
