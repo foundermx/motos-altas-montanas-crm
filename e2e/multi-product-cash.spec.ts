@@ -24,6 +24,8 @@ test.describe("varias motos por lead (solo de contado)", () => {
 
     await page.getByLabel("Método de pago").click();
     await page.getByRole("option", { name: "Contado" }).click();
+    // Fixed by switching to cash: the error goes away right then.
+    await expect(page.getByText(/solo se permite de contado/)).toBeHidden();
     // Cash may be paid by card or in cash; the choice is required.
     await page.getByLabel("Forma de pago").click();
     await page.getByRole("option", { name: "Efectivo" }).click();

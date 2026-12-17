@@ -140,7 +140,9 @@ function InteractionForm({ prospectId, types, outcomes, onDone }: Props & { onDo
             name="typeId"
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="interaction-type">Tipo</FieldLabel>
+                <FieldLabel htmlFor="interaction-type" data-required>
+                  Tipo
+                </FieldLabel>
                 <Select value={field.value} onValueChange={field.onChange}>
                   <SelectTrigger
                     id="interaction-type"
@@ -211,7 +213,9 @@ function InteractionForm({ prospectId, types, outcomes, onDone }: Props & { onDo
           name="occurredAt"
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="interaction-occurred-at">Fecha y hora</FieldLabel>
+              <FieldLabel htmlFor="interaction-occurred-at" data-required>
+                Fecha y hora
+              </FieldLabel>
               <Input
                 id="interaction-occurred-at"
                 type="datetime-local"

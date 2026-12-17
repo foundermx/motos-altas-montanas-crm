@@ -7,9 +7,11 @@ import {
   paymentMethodEnum,
   type CreditStatus,
   type LeadTemperature,
+  type PaymentInstrument,
   type PaymentMethod,
 } from "@/db/schema/prospects";
-import { isValidPhone } from "@/lib/utils/phone";
+import { DISPLAY_TIME_ZONE } from "@/lib/utils/format";
+import { isValidPhone, normalizePhone } from "@/lib/utils/phone";
 import {
   optionalTrimmed,
   requiredTrimmed,
@@ -17,7 +19,9 @@ import {
   uuidSchema,
 } from "@/lib/validation/common";
 
+import { conversionBlocker } from "../services/convert-rules";
 import { MAX_PRODUCT_QUANTITY, productLinesIssues } from "../services/product-lines";
+import { isPurchaseDatePast, PURCHASE_DATE_PAST_MESSAGE } from "../services/purchase-date";
 import { DELETION_NOTE_TOO_SHORT, MIN_DELETION_NOTE_LENGTH } from "../services/prospect-retention";
 import {
   forcedTemperature,
@@ -108,7 +112,8 @@ const prospectEmailSchema = z
 export const prospectFieldsSchema = z.object({
   firstName: requiredTrimmed(80, "Nombre"),
   lastName: optionalTrimmed(80),
-  phone: requiredPhoneSchema,
+  /** Stored as digits only: the 10-digit national number ("555-555-0104" → "5555550104"). */
+  phone: requiredPhoneSchema.transform((v) => normalizePhone(v) ?? v),
   email: prospectEmailSchema,
   contactMethodId: optionalUuid,
   sourceId: requiredUuid("Origen del lead"),
@@ -264,3 +269,37 @@ export const prospectFormSchema = z
     ),
   );
 export type ProspectFormValues = z.input<typeof prospectFormSchema>;
+
+/**
+ * The client form plus the create checks the server runs with tenant data (purchase date not in the
+ * past, sale data when the initial stage is Convertido), so the first submit shows every error at
+ * once instead of one more after each round trip. The server still runs them all.
+ */
+export function prospectFormSchemaFor(opts: {
+  /** Initial stages that make the lead a sale (create mode; empty when editing). */
+  convertedStageIds: readonly string[];
+  /** The saved date: an old date that did not change is not an error. */
+  previousPurchaseDate: string | null;
+}) {
+  return prospectFormSchema.superRefine((v, ctx) => {
+    if (isPurchaseDatePast(v.expectedPurchaseDate, opts.previousPurchaseDate, DISPLAY_TIME_ZONE)) {
+      ctx.addIssue({
+        code: "custom",
+        message: PURCHASE_DATE_PAST_MESSAGE,
+        path: ["expectedPurchaseDate"],
+      });
+    }
+    if (v.stageId && opts.convertedStageIds.includes(v.stageId)) {
+      const blocker = conversionBlocker({
+        hasDownPayment: v.hasDownPayment ?? false,
+        paymentInstrument:
+          v.paymentMethod === "financed"
+            ? "card"
+            : v.paymentMethod === "cash" && v.paymentInstrument
+              ? (v.paymentInstrument as PaymentInstrument)
+              : null,
+      });
+      if (blocker) ctx.addIssue({ code: "custom", message: blocker, path: ["stageId"] });
+    }
+  });
+}

@@ -136,3 +136,39 @@ test.describe("dashboard y último contacto", () => {
     ).toBeVisible();
   });
 });
+
+test.describe("captura del prospecto", () => {
+  test("todos los errores en el primer envío, foco en el primero y teléfono en dígitos", async ({
+    page,
+  }) => {
+    await login(page, USERS.sellerCentro1);
+    await page.goto("/prospects/new");
+    await expect(page.locator('label[for="p-first"][data-required]')).toBeVisible();
+    const phone = uniquePhone();
+    await fillProspectForm(page, { firstName: `E2E${uniqueSuffix()}`, phone });
+    await page
+      .getByLabel("Teléfono")
+      .fill(`${phone.slice(0, 2)}-${phone.slice(2, 6)}-${phone.slice(6)}`);
+
+    // A field error at the top plus two rules the server used to report one per round trip.
+    await page.getByLabel("Nombre", { exact: true }).fill("");
+    await page.getByLabel("Fecha estimada de compra").fill("2020-01-01");
+    await page.getByLabel("Etapa inicial").click();
+    await page.getByRole("option", { name: "Convertido", exact: true }).click();
+    await page.getByRole("button", { name: "Crear prospecto" }).click();
+    await expect(page.getByText("Nombre es requerido")).toBeVisible();
+    await expect(page.getByText("no puede estar en el pasado")).toBeVisible();
+    await expect(page.getByText(/Para convertir el prospecto registra el enganche/)).toBeVisible();
+    await expect(page.getByLabel("Nombre", { exact: true })).toBeFocused();
+    await expect(page.getByLabel("Nombre", { exact: true })).toBeInViewport();
+
+    await page.getByLabel("Nombre", { exact: true }).fill(`E2E${uniqueSuffix()}`);
+    await page.getByLabel("Fecha estimada de compra").fill("");
+    await page.getByLabel("Etapa inicial").click();
+    await page.getByRole("option", { name: "Nuevo", exact: true }).click();
+    await page.getByRole("button", { name: "Crear prospecto" }).click();
+    await page.waitForURL(/\/prospects\/[0-9a-f-]{36}$/);
+    // Saved as digits only, whatever was typed.
+    await expect(page.locator(`a[href="tel:${phone}"]`).first()).toBeVisible();
+  });
+});

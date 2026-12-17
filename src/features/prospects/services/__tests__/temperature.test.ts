@@ -9,6 +9,7 @@ import {
   temperatureAfterCreditChange,
   temperatureHelp,
   temperatureIssues,
+  temperatureRequiredFields,
   type TemperatureProfile,
 } from "../temperature";
 
@@ -216,5 +217,20 @@ describe("validation, help and suggestion agree", () => {
     expect(isBelowSuggestion("cold", "hot")).toBe(true);
     expect(isBelowSuggestion("hot", "hot")).toBe(false);
     expect(isBelowSuggestion("hot", "warm")).toBe(false);
+  });
+});
+
+describe("temperatureRequiredFields() — the asterisks follow the same rules", () => {
+  it("Frío asks for nothing extra; Tibio and Caliente for the Tibio data", () => {
+    expect([...temperatureRequiredFields("cold", {})]).toEqual([]);
+    expect([...temperatureRequiredFields("warm", { paymentMethod: "cash" })]).toEqual([
+      "email",
+      "productId",
+      "expectedPurchaseDate",
+      "paymentMethod",
+    ]);
+    expect(temperatureRequiredFields("hot", { paymentMethod: "financed" })).toContain(
+      "financingCompanyId",
+    );
   });
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 
@@ -42,7 +42,7 @@ import {
   PAYMENT_METHOD_LABELS,
   TEMPERATURES,
 } from "../prospect-labels";
-import { prospectFormSchema, type ProspectFormValues } from "../schemas/prospect-schema";
+import { prospectFormSchemaFor, type ProspectFormValues } from "../schemas/prospect-schema";
 import { allowsMultipleProducts } from "../services/product-lines";
 import {
   forcedTemperature,
@@ -50,6 +50,7 @@ import {
   suggestTemperature,
   temperatureAfterCreditChange,
   temperatureHelp,
+  temperatureRequiredFields,
   type TemperatureProfile,
 } from "../services/temperature";
 import { ProductLinesField } from "./product-lines-field";
@@ -145,8 +146,36 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
 
   const initialBranch =
     initial?.branchId || options.pinnedBranch?.id || options.branches?.[0]?.value || "";
+  // The server's create checks run here too, so every error shows on the first submit.
+  const [resolver] = useState(() =>
+    zodResolver(
+      prospectFormSchemaFor({
+        convertedStageIds: mode === "create" ? options.convertedStageIds : [],
+        previousPurchaseDate: initial?.expectedPurchaseDate || null,
+      }),
+    ),
+  );
+  const formRef = useRef<HTMLFormElement>(null);
+  /** Bumped after each failed submit: the effect brings the first error into view. */
+  const [errorTick, setErrorTick] = useState(0);
+  useEffect(() => {
+    if (errorTick === 0) return;
+    // Next frame: the fields mark themselves invalid in a render after this one.
+    const frame = requestAnimationFrame(() => {
+      const first = formRef.current?.querySelector<HTMLElement>(
+        '[data-invalid="true"], [role="alert"]',
+      );
+      first?.scrollIntoView({ behavior: "smooth", block: "center" });
+      first
+        ?.querySelector<HTMLElement>("input:not([disabled]), button:not([disabled]), textarea")
+        ?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [errorTick]);
+
   const form = useForm<ProspectFormValues>({
-    resolver: zodResolver(prospectFormSchema),
+    resolver,
+    shouldFocusError: false,
     defaultValues: {
       firstName: initial?.firstName ?? "",
       lastName: initial?.lastName ?? "",
@@ -177,6 +206,13 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
   const suggested = suggestTemperature(temperatureProfile(watched));
   /** Approved credit ⇒ Caliente, whatever the seller picks (the server applies it too). */
   const forced = forcedTemperature(temperatureProfile(watched));
+  /** Fields the chosen temperature requires (marked with *, same rules as the validation). */
+  const required = temperatureRequiredFields(forced ?? temperature, temperatureProfile(watched));
+
+  /** A cleared error on the moto lines stays until they are validated again. */
+  function revalidateProducts() {
+    if (form.getFieldState("products").invalid) void form.trigger("products");
+  }
 
   /** Approving the credit raises the lead to Caliente; losing the approval lowers it. */
   function syncTemperatureWithCredit() {
@@ -229,6 +265,7 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
           ? await updateProspect({ ...payload, id: initial.id })
           : await createProspect(payload);
       if (result.status === "error") {
+        setErrorTick((t) => t + 1);
         if (result.error.code === "CONFLICT" && result.error.fieldErrors?.firstName) {
           // Same-name warning: show the matches and let the user confirm.
           setNameMatches(result.error.fieldErrors.firstName);
@@ -252,10 +289,14 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
 
   return (
     <form
-      onSubmit={form.handleSubmit(onSubmit)}
+      ref={formRef}
+      onSubmit={form.handleSubmit(onSubmit, () => setErrorTick((t) => t + 1))}
       className={mode === "create" ? "form-cards" : "flex flex-col gap-6"}
       noValidate
     >
+      <p className="text-muted-foreground text-sm">
+        Los campos con <span className="text-destructive">*</span> son obligatorios.
+      </p>
       <FieldSet data-pair={mode === "create" ? "" : undefined}>
         <FieldLegend>Contacto</FieldLegend>
         <FieldGroup>
@@ -265,7 +306,9 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
               name="firstName"
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="p-first">Nombre</FieldLabel>
+                  <FieldLabel htmlFor="p-first" data-required>
+                    Nombre
+                  </FieldLabel>
                   <Input
                     id="p-first"
                     {...field}
@@ -304,7 +347,9 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
               name="phone"
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="p-phone">Teléfono</FieldLabel>
+                  <FieldLabel htmlFor="p-phone" data-required>
+                    Teléfono
+                  </FieldLabel>
                   <Input
                     id="p-phone"
                     {...field}
@@ -328,7 +373,9 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
               name="email"
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="p-email">Correo</FieldLabel>
+                  <FieldLabel htmlFor="p-email" data-required={required.has("email") || undefined}>
+                    Correo
+                  </FieldLabel>
                   <Input id="p-email" {...field} type="email" aria-invalid={fieldState.invalid} />
                   {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
                 </Field>
@@ -357,7 +404,9 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
               name="sourceId"
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="p-source">Origen del lead</FieldLabel>
+                  <FieldLabel htmlFor="p-source" data-required>
+                    Origen del lead
+                  </FieldLabel>
                   <OptionSelect
                     id="p-source"
                     value={field.value ?? ""}
@@ -485,13 +534,19 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
               allowMultiple={allowsMultipleProducts(
                 (paymentMethod || null) as PaymentMethod | null,
               )}
+              onLinesChange={revalidateProducts}
             />
             <Controller
               control={form.control}
               name="expectedPurchaseDate"
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="p-purchase">Fecha estimada de compra</FieldLabel>
+                  <FieldLabel
+                    htmlFor="p-purchase"
+                    data-required={required.has("expectedPurchaseDate") || undefined}
+                  >
+                    Fecha estimada de compra
+                  </FieldLabel>
                   <Input
                     id="p-purchase"
                     type="date"
@@ -508,13 +563,19 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
               name="paymentMethod"
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="p-payment">Método de pago</FieldLabel>
+                  <FieldLabel
+                    htmlFor="p-payment"
+                    data-required={required.has("paymentMethod") || undefined}
+                  >
+                    Método de pago
+                  </FieldLabel>
                   <OptionSelect
                     id="p-payment"
                     value={field.value ?? ""}
                     onChange={(value) => {
                       field.onChange(value);
                       syncTemperatureWithCredit();
+                      revalidateProducts();
                     }}
                     options={PAYMENT_OPTIONS}
                     emptyLabel="Sin definir"
@@ -536,7 +597,9 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
                 name="paymentInstrument"
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="p-instrument">Forma de pago</FieldLabel>
+                    <FieldLabel htmlFor="p-instrument" data-required>
+                      Forma de pago
+                    </FieldLabel>
                     <OptionSelect
                       id="p-instrument"
                       value={field.value ?? ""}
@@ -575,7 +638,12 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
                   name="financingCompanyId"
                   render={({ field, fieldState }) => (
                     <Field data-invalid={fieldState.invalid}>
-                      <FieldLabel htmlFor="p-financing">Financiera</FieldLabel>
+                      <FieldLabel
+                        htmlFor="p-financing"
+                        data-required={required.has("financingCompanyId") || undefined}
+                      >
+                        Financiera
+                      </FieldLabel>
                       <OptionSelect
                         id="p-financing"
                         value={field.value ?? ""}
@@ -598,7 +666,12 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
                   name="creditStatus"
                   render={({ field, fieldState }) => (
                     <Field data-invalid={fieldState.invalid}>
-                      <FieldLabel htmlFor="p-credit">Estatus del crédito</FieldLabel>
+                      <FieldLabel
+                        htmlFor="p-credit"
+                        data-required={required.has("creditStatus") || undefined}
+                      >
+                        Estatus del crédito
+                      </FieldLabel>
                       <OptionSelect
                         id="p-credit"
                         value={field.value ?? ""}

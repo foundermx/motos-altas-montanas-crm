@@ -159,7 +159,9 @@ function FollowUpForm({
           name="title"
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="fu-title">Título</FieldLabel>
+              <FieldLabel htmlFor="fu-title" data-required>
+                Título
+              </FieldLabel>
               <Input
                 id="fu-title"
                 {...field}
@@ -195,7 +197,9 @@ function FollowUpForm({
             name="dueAt"
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="fu-due">Fecha y hora</FieldLabel>
+                <FieldLabel htmlFor="fu-due" data-required>
+                  Fecha y hora
+                </FieldLabel>
                 <Input
                   id="fu-due"
                   type="datetime-local"
@@ -213,7 +217,9 @@ function FollowUpForm({
           name="assignedUserId"
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="fu-assignee">Responsable</FieldLabel>
+              <FieldLabel htmlFor="fu-assignee" data-required>
+                Responsable
+              </FieldLabel>
               <OptionSelect
                 id="fu-assignee"
                 value={field.value}

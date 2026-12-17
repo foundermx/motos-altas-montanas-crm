@@ -71,6 +71,13 @@
       "when": 1797471819053,
       "tag": "0009_interaction_soft_delete",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797473286570,
+      "tag": "0010_normalize_prospect_phones",
+      "breakpoints": true
     }
   ]
 }

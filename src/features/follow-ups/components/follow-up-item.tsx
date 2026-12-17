@@ -27,7 +27,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Field, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { ActionResult } from "@/lib/actions/action-result";
@@ -317,6 +317,15 @@ export function FollowUpItem({ item, formContext, compact = false }: Props) {
   );
 }
 
+/** Why the button is still disabled: the note needs a few characters. */
+function MinLengthHint({ length, min }: { length: number; min: number }) {
+  return (
+    <FieldDescription aria-live="polite">
+      {length >= min ? "Listo." : `Escribe al menos ${min} caracteres (llevas ${length}).`}
+    </FieldDescription>
+  );
+}
+
 function CompleteDialog({
   open,
   onOpenChange,
@@ -344,13 +353,18 @@ function CompleteDialog({
           </DialogDescription>
         </DialogHeader>
         <Field>
-          <FieldLabel htmlFor="complete-notes">{noteRequired ? "Qué pasó" : "Notas"}</FieldLabel>
+          <FieldLabel htmlFor="complete-notes" data-required={noteRequired || undefined}>
+            {noteRequired ? "Qué pasó" : "Notas"}
+          </FieldLabel>
           <Textarea
             id="complete-notes"
             rows={3}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
           />
+          {noteRequired ? (
+            <MinLengthHint length={notes.trim().length} min={MIN_OVERDUE_NOTE_LENGTH} />
+          ) : null}
         </Field>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>
@@ -418,7 +432,9 @@ function RescheduleDialog({
         </Field>
         {locked ? (
           <Field>
-            <FieldLabel htmlFor="reschedule-reason">Motivo</FieldLabel>
+            <FieldLabel htmlFor="reschedule-reason" data-required>
+              Motivo
+            </FieldLabel>
             <Textarea
               id="reschedule-reason"
               rows={3}
@@ -427,6 +443,7 @@ function RescheduleDialog({
               onChange={(e) => setReason(e.target.value)}
               placeholder="Ej. el cliente pidió que le llame la próxima semana"
             />
+            <MinLengthHint length={reason.trim().length} min={MIN_OVERDUE_NOTE_LENGTH} />
           </Field>
         ) : null}
         <DialogFooter>

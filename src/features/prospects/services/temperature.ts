@@ -88,6 +88,15 @@ export function temperatureHelp(labels: Record<LeadTemperature, { label: string 
   );
 }
 
+/** Fields the temperature makes required (the form marks them with *). */
+export function temperatureRequiredFields(
+  temperature: LeadTemperature,
+  p: TemperatureProfile,
+): Set<keyof TemperatureProfile> {
+  if (temperature === "cold") return new Set();
+  return new Set(WARM_REQUIREMENTS.filter((r) => r.when?.(p) ?? true).map((r) => r.field));
+}
+
 const RANK: Record<LeadTemperature, number> = { cold: 0, warm: 1, hot: 2 };
 
 /** The seller kept a lower temperature than the data meets: allowed, the form only warns. */
