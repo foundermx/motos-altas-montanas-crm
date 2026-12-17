@@ -1,0 +1,3 @@
+ALTER TABLE "interactions" ADD COLUMN "deleted_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "interactions" ADD COLUMN "deleted_by_user_id" text;--> statement-breakpoint
+ALTER TABLE "interactions" ADD CONSTRAINT "interactions_tenant_deleted_by_fk" FOREIGN KEY ("tenant_id","deleted_by_user_id") REFERENCES "public"."memberships"("tenant_id","user_id") ON DELETE restrict ON UPDATE no action;

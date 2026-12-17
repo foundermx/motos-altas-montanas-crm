@@ -11,8 +11,8 @@ import { StatusBadge } from "@/components/shared/status-badge";
 import { SubmitButton } from "@/components/shared/submit-button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import type { LeadTemperature } from "@/db/schema/prospects";
 import { TEMPERATURES, type TemperatureLabels } from "@/features/prospects/prospect-labels";
+import { temperatureRequirements } from "@/features/prospects/services/temperature";
 import type { ActionError } from "@/lib/actions/action-result";
 import { applyFieldErrors } from "@/lib/forms/apply-field-errors";
 
@@ -23,14 +23,9 @@ import {
 } from "../schemas/temperature-labels-schema";
 import { ColorField } from "./color-field";
 
-/** What each fixed level means (the rules never change, only names/colors). */
-const MEANING: Record<LeadTemperature, string> = {
-  cold: "Nivel 1 — solo datos básicos.",
-  warm: "Nivel 2 — fecha de compra, correo, moto y método de pago (financiado: financiera y crédito).",
-  hot: "Nivel 3 — además crédito aprobado o enganche apartado.",
-};
-
 export function TemperatureLabelsForm({ labels }: { labels: TemperatureLabels }) {
+  /** What each fixed level means (the rules never change, only names/colors). */
+  const meaning = temperatureRequirements(labels);
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [serverError, setServerError] = useState<ActionError | null>(null);
@@ -77,7 +72,9 @@ export function TemperatureLabelsForm({ labels }: { labels: TemperatureLabels })
               <Field data-invalid={fieldState.invalid}>
                 <FieldLabel htmlFor={`temp-${t}`}>Nombre</FieldLabel>
                 <Input id={`temp-${t}`} {...field} aria-invalid={fieldState.invalid} />
-                <FieldDescription>{MEANING[t]}</FieldDescription>
+                <FieldDescription>
+                  Nivel {TEMPERATURES.indexOf(t) + 1} — {meaning[t]}.
+                </FieldDescription>
                 {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
               </Field>
             )}

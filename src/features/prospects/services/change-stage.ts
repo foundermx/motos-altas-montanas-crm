@@ -1,8 +1,9 @@
 import "server-only";
 
-import { and, eq } from "drizzle-orm";
+import { and, count, eq, isNull } from "drizzle-orm";
 
 import type { DbExecutor } from "@/db/client";
+import { interactions } from "@/db/schema/interactions";
 import { prospects, type Prospect } from "@/db/schema/prospects";
 import { recordActivity } from "@/lib/audit/record-activity";
 import { AppError } from "@/lib/errors/app-error";
@@ -19,6 +20,11 @@ import {
   isReopening,
   REOPEN_FORBIDDEN_MESSAGE,
 } from "./convert-rules";
+import {
+  leavesNewWithoutHistory,
+  NEEDS_INTERACTION_MESSAGE,
+  NEW_CATEGORY,
+} from "./stage-history-rules";
 
 /**
  * Single implementation of a pipeline stage transition (used by the prospect detail, the
@@ -46,6 +52,21 @@ export async function applyStageChange(
     !can(ctx, "prospects:reopen_converted")
   ) {
     throw AppError.forbidden(REOPEN_FORBIDDEN_MESSAGE);
+  }
+  if (fromStage.category === NEW_CATEGORY && toStage.category !== NEW_CATEGORY) {
+    const [logged] = await tx
+      .select({ total: count() })
+      .from(interactions)
+      .where(
+        and(
+          eq(interactions.tenantId, ctx.tenantId),
+          eq(interactions.prospectId, prospect.id),
+          isNull(interactions.deletedAt),
+        ),
+      );
+    if (leavesNewWithoutHistory(fromStage.category, toStage.category, logged?.total ?? 0)) {
+      throw AppError.businessRule(NEEDS_INTERACTION_MESSAGE);
+    }
   }
   const now = new Date();
   const convertedAt =

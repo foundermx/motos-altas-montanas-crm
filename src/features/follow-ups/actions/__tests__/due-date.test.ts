@@ -1,0 +1,135 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * Calls the follow-up Server Actions directly (as a client skipping the UI would), with the
+ * session and the database replaced by doubles: a due date in the past must be refused on the
+ * server, while overdue follow-ups that already exist can still be edited and completed.
+ */
+const h = vi.hoisted(() => {
+  const tenantId = "11111111-1111-4111-8111-111111111111";
+  return {
+    ctx: {
+      tenantId,
+      userId: "u-seller",
+      role: "seller",
+      branchId: "b1",
+      tenant: { settings: { timezone: "America/Mexico_City" } },
+    },
+    prospect: {
+      id: "22222222-2222-4222-8222-222222222222",
+      tenantId,
+      branchId: "b1",
+      assignedUserId: "u-seller",
+      firstName: "Ana",
+      lastName: "Prueba",
+      deletedAt: null,
+    },
+    followUp: {} as Record<string, unknown>,
+  };
+});
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/tenant/get-tenant-context", () => ({ requireTenantContext: async () => h.ctx }));
+vi.mock("@/features/prospects/queries/get-prospect-or-throw", () => ({
+  getProspectOrThrow: async () => h.prospect,
+}));
+vi.mock("@/features/follow-ups/queries/get-follow-up-or-throw", () => ({
+  getFollowUpOrThrow: async () => ({ followUp: h.followUp, prospect: h.prospect }),
+}));
+vi.mock("@/features/users/queries/get-assignable-users", () => ({
+  assertAssignable: async (_ctx: unknown, id: string) => ({ id, name: "Vendedor" }),
+}));
+vi.mock("@/features/catalogs/queries/get-catalog-options", () => ({
+  assertCatalogItem: async () => undefined,
+}));
+vi.mock("@/lib/audit", () => ({
+  recordActivity: async () => undefined,
+  diffChanges: () => ({ x: 1 }),
+}));
+vi.mock("@/features/follow-ups/services/revalidate", () => ({ revalidateFollowUpPaths: () => {} }));
+vi.mock("@/db/client", () => {
+  const returning = async () => [{ id: "fu-1" }];
+  const tx = {
+    insert: () => ({ values: () => ({ returning }) }),
+    update: () => ({ set: () => ({ where: () => ({ returning }) }) }),
+  };
+  return { db: { transaction: async (fn: (t: typeof tx) => unknown) => fn(tx) } };
+});
+
+import { completeFollowUp } from "../complete-follow-up";
+import { createFollowUp } from "../create-follow-up";
+import { updateFollowUp } from "../update-follow-up";
+
+/** Wednesday 16 Dec 2026, 12:00 in Mexico City. */
+const NOW = new Date("2026-12-16T18:00:00.000Z");
+const YESTERDAY = "2026-12-15T18:00:00.000Z";
+const TOMORROW = "2026-12-17T16:00:00.000Z";
+
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(NOW);
+});
+afterAll(() => vi.useRealTimers());
+
+beforeEach(() => {
+  h.followUp = {
+    id: "33333333-3333-4333-8333-333333333333",
+    tenantId: h.ctx.tenantId,
+    prospectId: h.prospect.id,
+    assignedUserId: "u-seller",
+    title: "Llamar",
+    typeId: null,
+    status: "pending",
+    dueAt: new Date(TOMORROW),
+    notes: null,
+    overdueRescheduleCount: 0,
+  };
+});
+
+const pastField = {
+  status: "error",
+  error: { code: "VALIDATION", fieldErrors: { dueAt: [expect.stringMatching(/ya pas/)] } },
+};
+
+describe("createFollowUp() due date", () => {
+  const base = { prospectId: h.prospect.id, title: "Llamar" };
+
+  it("refuses yesterday, with the message on the date field", async () => {
+    expect(await createFollowUp({ ...base, dueAt: YESTERDAY })).toMatchObject(pastField);
+  });
+
+  it("refuses an earlier time today", async () => {
+    expect(await createFollowUp({ ...base, dueAt: "2026-12-16T17:00:00.000Z" })).toMatchObject(
+      pastField,
+    );
+  });
+
+  it("accepts tomorrow and the current minute", async () => {
+    expect(await createFollowUp({ ...base, dueAt: TOMORROW })).toMatchObject({ status: "success" });
+    expect(await createFollowUp({ ...base, dueAt: "2026-12-16T18:00:00.000Z" })).toMatchObject({
+      status: "success",
+    });
+  });
+});
+
+describe("updateFollowUp() due date", () => {
+  it("refuses moving a pending follow-up into the past", async () => {
+    expect(await updateFollowUp({ id: h.followUp.id, dueAt: YESTERDAY })).toMatchObject(pastField);
+  });
+
+  it("still edits an overdue follow-up whose date does not change", async () => {
+    h.followUp.dueAt = new Date(YESTERDAY);
+    expect(
+      await updateFollowUp({ id: h.followUp.id, title: "Llamar otra vez", dueAt: YESTERDAY }),
+    ).toMatchObject({ status: "success" });
+  });
+});
+
+describe("completeFollowUp() on an overdue follow-up", () => {
+  it("still completes it with a note", async () => {
+    h.followUp.dueAt = new Date(YESTERDAY);
+    expect(
+      await completeFollowUp({ id: h.followUp.id, notes: "Le llamé, quiere cotización" }),
+    ).toMatchObject({ status: "success" });
+  });
+});

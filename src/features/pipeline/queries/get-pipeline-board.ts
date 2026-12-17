@@ -6,6 +6,7 @@ import { db } from "@/db/client";
 import { users } from "@/db/schema/auth";
 import { branches } from "@/db/schema/branches";
 import { followUps } from "@/db/schema/follow-ups";
+import { interactions } from "@/db/schema/interactions";
 import { products } from "@/db/schema/products";
 import { prospects } from "@/db/schema/prospects";
 import { getActiveStages } from "@/features/catalogs/queries/get-catalog-options";
@@ -138,6 +139,7 @@ export async function getPipelineBoard(
         hasDownPayment: ranked.hasDownPayment,
         paymentInstrument: ranked.paymentInstrument,
         primaryProductName: productSummarySql(products.name, ranked.id),
+        hasInteractions: sql<boolean>`exists (select 1 from ${interactions} where ${interactions.tenantId} = ${ctx.tenantId} and ${interactions.prospectId} = ${ranked.id} and ${interactions.deletedAt} is null)`,
         nextFollowUpAt: pendingFollowUps.nextDueAt,
         hasOverdueFollowUp: pendingFollowUps.hasOverdue,
       })
@@ -176,6 +178,7 @@ export async function getPipelineBoard(
       nextFollowUpAt: toDate(r.nextFollowUpAt),
       hasDownPayment: r.hasDownPayment,
       paymentInstrument: r.paymentInstrument,
+      hasInteractions: r.hasInteractions,
     };
     const list = cardsByStage.get(r.stageId) ?? [];
     list.push(card);

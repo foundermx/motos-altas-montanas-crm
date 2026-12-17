@@ -21,7 +21,7 @@ const ctx = {
 
 function stage(
   id: string,
-  category: "new" | "contacted" | "converted",
+  category: "new" | "contacted" | "interested" | "converted",
   name = id,
   isActive = true,
 ) {
@@ -72,10 +72,12 @@ function prospect(overrides: Partial<Prospect> = {}): Prospect {
 const SALE: Partial<Prospect> = { hasDownPayment: true, paymentInstrument: "cash" };
 
 /** Minimal transaction double capturing update payloads and audit inserts. */
-function fakeTx() {
+function fakeTx({ interactions = 1 }: { interactions?: number } = {}) {
   const updates: Record<string, unknown>[] = [];
   const inserts: Record<string, unknown>[] = [];
   const tx = {
+    // The interaction count read before a lead leaves Nuevo.
+    select: () => ({ from: () => ({ where: async () => [{ total: interactions }] }) }),
     update: () => ({
       set: (v: Record<string, unknown>) => ({ where: async () => void updates.push(v) }),
     }),
@@ -119,6 +121,50 @@ describe("applyStageChange()", () => {
       ).rejects.toMatchObject({ code: "BUSINESS_RULE" } satisfies Partial<AppError>);
     }
     expect(updates).toHaveLength(0);
+  });
+
+  it("refuses to take a lead out of Nuevo without a logged interaction", async () => {
+    const { tx, updates } = fakeTx({ interactions: 0 });
+    await expect(
+      applyStageChange(tx, ctx, prospect(), stage("s-contacted", "contacted"), {
+        fromStage: stage("s-new", "new"),
+      }),
+    ).rejects.toMatchObject({
+      code: "BUSINESS_RULE",
+      message: expect.stringMatching(/interacción/),
+    });
+    expect(updates).toHaveLength(0);
+  });
+
+  it("lets a lead leave Nuevo once it has an interaction; later stages never need one", async () => {
+    await expect(
+      applyStageChange(fakeTx({ interactions: 1 }).tx, ctx, prospect(), stage("s-c", "contacted"), {
+        fromStage: stage("s-new", "new"),
+      }),
+    ).resolves.toMatchObject({ changed: true });
+    await expect(
+      applyStageChange(
+        fakeTx({ interactions: 0 }).tx,
+        ctx,
+        prospect({ stageId: "s-c" }),
+        stage("s-i", "interested"),
+        { fromStage: stage("s-c", "contacted") },
+      ),
+    ).resolves.toMatchObject({ changed: true });
+  });
+
+  it("still explains a missing down payment first when a new lead goes straight to a sale", async () => {
+    await expect(
+      applyStageChange(
+        fakeTx({ interactions: 0 }).tx,
+        ctx,
+        prospect(),
+        stage("s-won", "converted"),
+        {
+          fromStage: stage("s-new", "new"),
+        },
+      ),
+    ).rejects.toMatchObject({ message: expect.not.stringMatching(/interacción/) });
   });
 
   it("only managers and admins take a lead out of Convertido", async () => {

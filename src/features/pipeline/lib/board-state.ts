@@ -19,6 +19,8 @@ export type PipelineCard = {
   /** Sale data, so the board can explain a blocked conversion without a round-trip. */
   hasDownPayment: boolean;
   paymentInstrument: PaymentInstrument | null;
+  /** At least one logged interaction (leaving Nuevo needs one). */
+  hasInteractions: boolean;
 };
 
 export type PipelineColumn = {

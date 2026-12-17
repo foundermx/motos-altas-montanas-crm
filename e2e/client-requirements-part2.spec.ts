@@ -11,6 +11,14 @@ test.describe("requerimientos del cliente (parte 2)", () => {
     await page.getByRole("button", { name: "Crear prospecto" }).click();
     await page.waitForURL(/\/prospects\/[0-9a-f-]{36}$/);
 
+    // A lead leaves Nuevo (cancelling included) only with a logged interaction.
+    await page.getByRole("button", { name: "Registrar interacción" }).click();
+    const logDialog = page.getByRole("dialog");
+    await logDialog.getByLabel("Tipo").click();
+    await page.getByRole("option", { name: "Llamada" }).click();
+    await logDialog.getByRole("button", { name: "Registrar", exact: true }).click();
+    await expect(logDialog).toBeHidden();
+
     await page.getByRole("combobox", { name: "Etapa" }).click();
     await page.getByRole("option", { name: "No interesado" }).click();
     const dialog = page.getByRole("dialog");

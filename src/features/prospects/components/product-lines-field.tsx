@@ -17,19 +17,27 @@ type Props = {
   options: SelectOption[];
   /** Several motos / units are only allowed for cash purchases. */
   allowMultiple: boolean;
+  /** Called after a line changes, so a list error ("solo de contado") clears once fixed. */
+  onLinesChange?: () => void;
 };
 
 /**
  * Motos of interest: one moto (one unit) by default; for cash purchases the seller can add more
  * models and set the quantity of each (fleets). Rules live in `services/product-lines.ts`.
  */
-export function ProductLinesField({ control, errors, options, allowMultiple }: Props) {
+export function ProductLinesField({
+  control,
+  errors,
+  options,
+  allowMultiple,
+  onLinesChange,
+}: Props) {
   const { fields, append, remove } = useFieldArray({ control, name: "products" });
   const listError = errors.products?.root?.message ?? errors.products?.message;
 
   return (
     <Field data-invalid={Boolean(listError)} className="min-w-0 sm:col-span-2">
-      <FieldLabel htmlFor="p-product-0">
+      <FieldLabel htmlFor="p-product-0" data-required>
         {fields.length > 1 ? "Motos de interés" : "Moto de interés"}
       </FieldLabel>
       {options.length === 0 ? (
@@ -63,6 +71,10 @@ export function ProductLinesField({ control, errors, options, allowMultiple }: P
                   <div className="w-20 shrink-0">
                     <Input
                       {...field}
+                      onChange={(e) => {
+                        field.onChange(e);
+                        onLinesChange?.();
+                      }}
                       type="number"
                       inputMode="numeric"
                       min={1}
@@ -79,7 +91,10 @@ export function ProductLinesField({ control, errors, options, allowMultiple }: P
                   variant="ghost"
                   size="icon"
                   aria-label="Quitar moto"
-                  onClick={() => remove(index)}
+                  onClick={() => {
+                    remove(index);
+                    onLinesChange?.();
+                  }}
                 >
                   <Trash2 />
                 </Button>
@@ -92,7 +107,10 @@ export function ProductLinesField({ control, errors, options, allowMultiple }: P
               variant="outline"
               size="sm"
               disabled={!allowMultiple}
-              onClick={() => append({ productId: "", quantity: "1" })}
+              onClick={() => {
+                append({ productId: "", quantity: "1" });
+                onLinesChange?.();
+              }}
             >
               <Plus />
               Agregar otra moto

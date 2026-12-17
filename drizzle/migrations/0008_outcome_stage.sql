@@ -1,0 +1,2 @@
+ALTER TABLE "catalog_items" ADD COLUMN "stage_id" uuid;--> statement-breakpoint
+ALTER TABLE "catalog_items" ADD CONSTRAINT "catalog_items_tenant_stage_fk" FOREIGN KEY ("tenant_id","stage_id") REFERENCES "public"."pipeline_stages"("tenant_id","id") ON DELETE restrict ON UPDATE no action;

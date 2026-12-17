@@ -1,9 +1,9 @@
 import { can, type Actor } from "@/lib/permissions/can";
 
-/** Only the author or a `prospects:delete` holder (within scope) may remove an interaction. */
-export function canDeleteInteraction(
-  actor: Actor & { userId: string },
-  interaction: { userId: string },
-): boolean {
-  return interaction.userId === actor.userId || can(actor, "prospects:delete");
+/**
+ * Deleting history is for managers and admins (`interactions:delete`), within the scope that let
+ * them load the interaction. Sellers never delete, not even what they logged themselves.
+ */
+export function canDeleteInteraction(actor: Actor): boolean {
+  return can(actor, "interactions:delete");
 }

@@ -22,6 +22,7 @@ import { SalesByPeriodChart } from "./charts/sales-by-period-chart";
 import { SellerBarChart } from "./charts/seller-bar-chart";
 import { SourceTimelineChart } from "./charts/source-timeline-chart";
 import { ChartCard } from "./chart-card";
+import { conversionCaption } from "../lib/metrics";
 import { ConversionGauge } from "./conversion-gauge";
 import { PipelineStrip } from "./pipeline-strip";
 import { RecentProspects } from "./recent-prospects";
@@ -87,7 +88,10 @@ export async function DashboardChartsSection({
   return (
     <div className="flex flex-col gap-4" data-testid="dashboard-charts">
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <ConversionGauge value={metrics.conversionRate} />
+        <ConversionGauge
+          value={metrics.conversionRate}
+          caption={conversionCaption(metrics.convertedOfNew, metrics.newInPeriod)}
+        />
 
         <ChartCard
           title="Prospectos por fuente"

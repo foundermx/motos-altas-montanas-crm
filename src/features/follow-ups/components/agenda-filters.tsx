@@ -13,6 +13,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 const STATUS_OPTIONS: SelectOption[] = [
   { value: "pending", label: "Pendientes" },
+  { value: "overdue", label: "Vencidos" },
   { value: "completed", label: "Completados" },
   { value: "cancelled", label: "Cancelados" },
   { value: "all", label: "Todos" },

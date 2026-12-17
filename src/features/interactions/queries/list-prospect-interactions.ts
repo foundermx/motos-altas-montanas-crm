@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import { db } from "@/db/client";
@@ -57,7 +57,13 @@ export async function listProspectInteractions(
     .innerJoin(typeCatalog, eq(typeCatalog.id, interactions.typeId))
     .leftJoin(outcomeCatalog, eq(outcomeCatalog.id, interactions.outcomeId))
     .innerJoin(users, eq(users.id, interactions.userId))
-    .where(and(eq(interactions.tenantId, ctx.tenantId), eq(interactions.prospectId, prospect.id)))
+    .where(
+      and(
+        eq(interactions.tenantId, ctx.tenantId),
+        eq(interactions.prospectId, prospect.id),
+        isNull(interactions.deletedAt),
+      ),
+    )
     .orderBy(desc(interactions.occurredAt), desc(interactions.createdAt))
     .limit(INTERACTIONS_MAX_ITEMS);
 }

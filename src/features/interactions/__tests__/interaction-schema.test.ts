@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { toDateTimeLocalValue } from "@/components/shared/datetime-local";
+
 import {
   createInteractionSchema,
   interactionFormSchema,
@@ -55,9 +57,8 @@ describe("createInteractionSchema", () => {
 
 describe("interactionFormSchema (client)", () => {
   it("rejects a datetime-local value in the far future", () => {
-    const future = new Date(Date.now() + 2 * 60 * 60_000);
-    const pad = (n: number) => String(n).padStart(2, "0");
-    const local = `${future.getFullYear()}-${pad(future.getMonth() + 1)}-${pad(future.getDate())}T${pad(future.getHours())}:${pad(future.getMinutes())}`;
+    // What the form holds two hours from now (business time zone, like the input).
+    const local = toDateTimeLocalValue(new Date(Date.now() + 2 * 60 * 60_000));
     expect(interactionFormSchema.safeParse({ typeId: T, occurredAt: local }).success).toBe(false);
     expect(interactionFormSchema.safeParse({ typeId: T, occurredAt: "" }).success).toBe(false);
     expect(

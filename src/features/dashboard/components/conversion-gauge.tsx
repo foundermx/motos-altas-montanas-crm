@@ -1,8 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatPercent } from "@/lib/utils/format";
 
-import { CONVERSION_RATE_LABEL } from "../lib/metrics";
-
 const TICKS = 25;
 const SCALE = [0, 25, 50, 75, 100];
 const CENTER = { x: 200, y: 200 };
@@ -18,9 +16,8 @@ function dial(value: number, radius: number) {
 }
 
 /** Half dial of rounded ticks. The real number stays as text; the dial only draws it. */
-export function ConversionGauge({ value }: { value: number | null }) {
-  // More sales than new prospects in a period reads above 100%: the dial tops out, the text doesn't.
-  const filled = Math.round((Math.min(value ?? 0, 100) / 100) * TICKS);
+export function ConversionGauge({ value, caption }: { value: number | null; caption: string }) {
+  const filled = Math.round(((value ?? 0) / 100) * TICKS);
   const arcStart = dial(0, ARC_RADIUS);
   const arcEnd = dial(100, ARC_RADIUS);
 
@@ -75,9 +72,7 @@ export function ConversionGauge({ value }: { value: number | null }) {
             <p className="text-4xl leading-none font-bold tracking-tight md:text-5xl">
               {formatPercent(value)}
             </p>
-            <p className="text-muted-foreground text-xs leading-tight md:text-sm">
-              {CONVERSION_RATE_LABEL}
-            </p>
+            <p className="text-muted-foreground text-xs leading-tight md:text-sm">{caption}</p>
           </div>
         </div>
       </CardContent>

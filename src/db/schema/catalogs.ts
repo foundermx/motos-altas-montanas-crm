@@ -1,5 +1,6 @@
 import {
   boolean,
+  foreignKey,
   index,
   integer,
   pgEnum,
@@ -69,11 +70,21 @@ export const catalogItems = pgTable(
     type: catalogTypeEnum().notNull(),
     label: varchar({ length: 80 }).notNull(),
     color: varchar({ length: 32 }),
+    /**
+     * interaction_outcome only: stage the outcome leads to ("Lleva a la etapa"). The interaction
+     * form offers it when it is further along (`stage-history-rules.ts`). Null = no stage.
+     */
+    stageId: uuid(),
     sortOrder: integer().notNull().default(0),
     isActive: boolean().notNull().default(true),
     ...timestamps,
   },
   (t) => [
+    foreignKey({
+      columns: [t.tenantId, t.stageId],
+      foreignColumns: [pipelineStages.tenantId, pipelineStages.id],
+      name: "catalog_items_tenant_stage_fk",
+    }).onDelete("restrict"),
     unique("catalog_items_tenant_id_id_unique").on(t.tenantId, t.id),
     unique("catalog_items_tenant_id_type_label_unique").on(t.tenantId, t.type, t.label),
     index("catalog_items_tenant_id_type_idx").on(t.tenantId, t.type),

@@ -1,4 +1,8 @@
-import { getCatalogOptions } from "@/features/catalogs/queries/get-catalog-options";
+import {
+  getActiveStages,
+  getCatalogOptions,
+} from "@/features/catalogs/queries/get-catalog-options";
+import { outcomeStageOffer } from "@/features/prospects/services/stage-history-rules";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireTenantContext } from "@/lib/tenant/get-tenant-context";
@@ -14,17 +18,31 @@ import { InteractionsTimeline, type TimelineItem } from "./interactions-timeline
  */
 export async function ProspectInteractionsSection({
   prospectId,
+  stageId,
   canEdit,
 }: {
   prospectId: string;
+  /** Current stage: an outcome that leads further along offers "Mover a <etapa>". */
+  stageId: string;
   canEdit: boolean;
 }) {
   const ctx = await requireTenantContext();
-  const [rows, types, outcomes] = await Promise.all([
+  const [rows, types, outcomes, stages] = await Promise.all([
     listProspectInteractions(ctx, prospectId),
     canEdit ? getCatalogOptions(ctx, "interaction_type") : Promise.resolve([]),
     canEdit ? getCatalogOptions(ctx, "interaction_outcome") : Promise.resolve([]),
+    canEdit ? getActiveStages(ctx) : Promise.resolve([]),
   ]);
+  const current = stages.find((s) => s.id === stageId);
+  const offerFor = (outcomeStageId: string | null) => {
+    const to = current
+      ? outcomeStageOffer(
+          current,
+          stages.find((s) => s.id === outcomeStageId),
+        )
+      : null;
+    return to ? { id: to.id, name: to.name } : null;
+  };
 
   const items: TimelineItem[] = rows.map((r) => ({
     id: r.id,
@@ -35,7 +53,7 @@ export async function ProspectInteractionsSection({
     userImage: r.userImage,
     occurredAt: r.occurredAt,
     notes: r.notes,
-    canDelete: canEdit && canDeleteInteraction(ctx, r),
+    canDelete: canEdit && canDeleteInteraction(ctx),
   }));
 
   return (
@@ -52,7 +70,12 @@ export async function ProspectInteractionsSection({
             <InteractionFormDialog
               prospectId={prospectId}
               types={types.map((t) => ({ id: t.id, label: t.label }))}
-              outcomes={outcomes.map((o) => ({ id: o.id, label: o.label, color: o.color }))}
+              outcomes={outcomes.map((o) => ({
+                id: o.id,
+                label: o.label,
+                color: o.color,
+                offer: offerFor(o.stageId),
+              }))}
             />
           </CardAction>
         ) : null}

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 
 import { db, type DbExecutor } from "@/db/client";
 import { catalogItems } from "@/db/schema/catalogs";
@@ -12,7 +12,7 @@ import type { TenantContext } from "@/lib/tenant/types";
 
 /**
  * Loads an interaction of the current tenant and its prospect (scope enforced through
- * `getProspectOrThrow`). Anything out of tenant/scope is NOT_FOUND.
+ * `getProspectOrThrow`). Anything out of tenant/scope, or already deleted, is NOT_FOUND.
  */
 export async function getInteractionOrThrow(
   ctx: TenantContext,
@@ -22,7 +22,13 @@ export async function getInteractionOrThrow(
   const [row] = await executor
     .select()
     .from(interactions)
-    .where(and(eq(interactions.id, id), eq(interactions.tenantId, ctx.tenantId)))
+    .where(
+      and(
+        eq(interactions.id, id),
+        eq(interactions.tenantId, ctx.tenantId),
+        isNull(interactions.deletedAt),
+      ),
+    )
     .limit(1);
   if (!row) throw AppError.notFound("Interacción");
   const prospect = await getProspectOrThrow(ctx, row.prospectId, executor);

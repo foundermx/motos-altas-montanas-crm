@@ -34,6 +34,7 @@ import { conversionBlocker, CONVERTED_CATEGORY } from "../services/convert-rules
 import { commercialColumns } from "../services/prospect-fields";
 import { assertPurchaseDateNotPast } from "../services/purchase-date";
 import { replaceProductLines } from "../services/save-product-lines";
+import { initialLastContactAt } from "../services/stage-history-rules";
 
 export async function createProspect(input: unknown) {
   return runAction(
@@ -144,6 +145,7 @@ export async function createProspect(input: unknown) {
               notes: input.notes ?? null,
               stageChangedAt: now,
               convertedAt: stage.category === CONVERTED_CATEGORY ? now : null,
+              lastContactAt: initialLastContactAt(stage.category, now),
               createdByUserId: ctx.userId,
             })
             .returning({ id: prospects.id });

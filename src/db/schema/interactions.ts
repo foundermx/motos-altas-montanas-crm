@@ -24,6 +24,9 @@ export const interactions = pgTable(
     occurredAt: timestamp({ withTimezone: true, mode: "date" }).notNull().defaultNow(),
     notes: text(),
     createdAt: timestamp({ withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    /** Soft delete by a manager (`interactions:delete`): the row stays, hidden from the app. */
+    deletedAt: timestamp({ withTimezone: true, mode: "date" }),
+    deletedByUserId: text(),
   },
   (t) => [
     foreignKey({
@@ -40,6 +43,11 @@ export const interactions = pgTable(
       columns: [t.tenantId, t.typeId],
       foreignColumns: [catalogItems.tenantId, catalogItems.id],
       name: "interactions_tenant_type_fk",
+    }).onDelete("restrict"),
+    foreignKey({
+      columns: [t.tenantId, t.deletedByUserId],
+      foreignColumns: [memberships.tenantId, memberships.userId],
+      name: "interactions_tenant_deleted_by_fk",
     }).onDelete("restrict"),
     foreignKey({
       columns: [t.tenantId, t.outcomeId],
