@@ -43,7 +43,9 @@ export default async function UsersPage(props: PageProps<"/users">) {
     listUsers(ctx, filters),
     getUserStats(ctx),
     getBranchOptions(ctx),
-    can(ctx, "users:set_active") ? getAssignableUsers(ctx) : Promise.resolve([]),
+    can(ctx, "users:set_active")
+      ? getAssignableUsers(ctx, undefined, { sellersOnly: true })
+      : Promise.resolve([]),
   ]);
 
   // UI capabilities derived with the same pure rules the actions enforce server-side.

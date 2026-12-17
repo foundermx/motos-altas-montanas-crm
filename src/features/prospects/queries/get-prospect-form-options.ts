@@ -37,7 +37,7 @@ export async function getProspectFormOptions(ctx: TenantContext): Promise<Prospe
     getActiveStages(ctx),
     getProductOptions(ctx),
     getBranchOptions(ctx),
-    getAssignableUsers(ctx),
+    getAssignableUsers(ctx, undefined, { sellersOnly: true }),
     getDefaultStage(ctx),
   ]);
 

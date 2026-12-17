@@ -25,15 +25,18 @@ const TENANT_WIDE_ROLES: Role[] = ["admin", "general_manager"];
  *  - tenant scope: every active member (when `branchId` is given: that branch's members + tenant-wide roles)
  *  - branch scope: active members of the actor's branch
  *  - own scope (seller): only themselves
+ * `sellersOnly`: prospects are only ever given to sellers (managers are never "vendedor").
  */
 export async function getAssignableUsers(
   ctx: TenantContext,
   branchId?: string | null,
+  { sellersOnly = false }: { sellersOnly?: boolean } = {},
 ): Promise<UserOption[]> {
   const scope = getDataScope(ctx);
   const conditions: (SQL | undefined)[] = [
     eq(memberships.tenantId, ctx.tenantId),
     eq(memberships.isActive, true),
+    sellersOnly ? eq(memberships.role, "seller") : undefined,
   ];
 
   if (scope.kind === "own") {
@@ -65,13 +68,19 @@ export async function getUserOptions(ctx: TenantContext): Promise<UserOption[]> 
   return getAssignableUsers(ctx);
 }
 
+/** Sellers the actor may see: the "Vendedor" pickers and filters (prospects, pipeline, dashboard). */
+export async function getSellerOptions(ctx: TenantContext): Promise<UserOption[]> {
+  return getAssignableUsers(ctx, undefined, { sellersOnly: true });
+}
+
 /** Validates that a user is an active member the actor may assign to (throws VALIDATION otherwise). */
 export async function assertAssignable(
   ctx: TenantContext,
   userId: string,
   branchId?: string | null,
+  opts?: { sellersOnly?: boolean },
 ): Promise<UserOption> {
-  const options = await getAssignableUsers(ctx, branchId);
+  const options = await getAssignableUsers(ctx, branchId, opts);
   const found = options.find((u) => u.id === userId);
   if (!found) {
     throw AppError.validation("Responsable inválido", {

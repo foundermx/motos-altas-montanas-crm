@@ -1,21 +1,22 @@
 import "server-only";
 
-import { startOfDay } from "date-fns";
 import { and, count, eq, isNull, lt } from "drizzle-orm";
 
 import { db, type DbExecutor } from "@/db/client";
 import { followUps } from "@/db/schema/follow-ups";
 import { prospects } from "@/db/schema/prospects";
 import type { TenantContext } from "@/lib/tenant/types";
-import { inZone, tenantTimeZone } from "@/lib/utils/time-zone";
+import { tenantTimeZone } from "@/lib/utils/time-zone";
 
-/** Start of "today" in the tenant's time zone: follow-ups due before it are overdue. */
+import { agendaBounds } from "../services/bucket-follow-ups";
+
+/** Follow-ups due before this instant are overdue (`agendaBounds`: now, whatever the day). */
 export function overdueCutoff(ctx: Pick<TenantContext, "tenant">, now = new Date()): Date {
-  return new Date(startOfDay(inZone(now, tenantTimeZone(ctx))).getTime());
+  return agendaBounds(now, tenantTimeZone(ctx)).overdueBefore;
 }
 
 /**
- * Pending follow-ups assigned to `userId` whose due date is before today (tenant time zone),
+ * Pending follow-ups assigned to `userId` whose due date has passed,
  * on live prospects. This is what blocks a seller from registering new prospects.
  */
 export async function countOverdueFollowUps(

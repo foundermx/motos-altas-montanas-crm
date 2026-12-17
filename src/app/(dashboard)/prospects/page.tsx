@@ -16,7 +16,7 @@ import {
   hasActiveProspectFilters,
   parseProspectFilters,
 } from "@/features/prospects/schemas/prospect-filters-schema";
-import { getUserOptions } from "@/features/users/queries/get-assignable-users";
+import { getSellerOptions } from "@/features/users/queries/get-assignable-users";
 import { can } from "@/lib/permissions/can";
 import { getDataScope } from "@/lib/permissions/scope";
 import { requireTenantContextOrRedirect } from "@/lib/tenant/get-tenant-context";
@@ -36,7 +36,7 @@ export default async function ProspectsPage(props: PageProps<"/prospects">) {
   const [result, branches, sellers, stages, products, gate] = await Promise.all([
     listProspects(ctx, filters),
     getBranchOptions(ctx),
-    scope.kind === "own" ? Promise.resolve([]) : getUserOptions(ctx),
+    scope.kind === "own" ? Promise.resolve([]) : getSellerOptions(ctx),
     getActiveStages(ctx),
     getProductOptions(ctx),
     canCreate ? getCreationGate(ctx) : null,

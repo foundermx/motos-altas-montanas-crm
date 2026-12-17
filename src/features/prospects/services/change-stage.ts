@@ -1,8 +1,9 @@
 import "server-only";
 
-import { and, count, eq, isNull } from "drizzle-orm";
+import { and, count, eq, isNull, sql } from "drizzle-orm";
 
 import type { DbExecutor } from "@/db/client";
+import { followUps } from "@/db/schema/follow-ups";
 import { interactions } from "@/db/schema/interactions";
 import { prospects, type Prospect } from "@/db/schema/prospects";
 import { recordActivity } from "@/lib/audit/record-activity";
@@ -104,6 +105,39 @@ export async function applyStageChange(
       ...(lostReason ? { lostReason } : {}),
     },
   });
+
+  // A sale or a lost lead closes its agenda: pending follow-ups are cancelled (never deleted),
+  // so they stop counting in the agenda, the seller block and the daily digest.
+  if (toStage.category === CONVERTED_CATEGORY || toStage.category === CANCELLED_CATEGORY) {
+    const reason = `el prospecto pasó a ${toStage.name}`;
+    const closed = await tx
+      .update(followUps)
+      .set({
+        status: "cancelled",
+        notes: sql`concat_ws(E'\n', ${followUps.notes}, ${`Cancelado automáticamente: ${reason}`}::text)`,
+      })
+      .where(
+        and(
+          eq(followUps.tenantId, ctx.tenantId),
+          eq(followUps.prospectId, prospect.id),
+          eq(followUps.status, "pending"),
+        ),
+      )
+      .returning({ id: followUps.id, title: followUps.title });
+    for (const f of closed) {
+      await recordActivity(tx, {
+        tenantId: ctx.tenantId,
+        actorUserId: ctx.userId,
+        action: "follow_up.cancelled",
+        entityType: "follow_up",
+        entityId: f.id,
+        entityLabel: f.title,
+        branchId: prospect.branchId,
+        changes: { status: { from: "pending", to: "cancelled" } },
+        metadata: { prospectId: prospect.id, reason, automatic: true },
+      });
+    }
+  }
 
   return { changed: true, convertedAt };
 }

@@ -1,5 +1,6 @@
 "use server";
 
+import { pickCreationAssignee } from "../services/assignee-rules";
 import { revalidatePath } from "next/cache";
 
 import { db } from "@/db/client";
@@ -67,21 +68,13 @@ export async function createProspect(input: unknown) {
           });
         }
 
-        // Assignee: sellers are always self-assigned; other roles pick from assignable members.
-        let assignedUserId: string | null;
-        if (scope.kind === "own") {
-          if (input.assignedUserId && input.assignedUserId !== ctx.userId) {
-            throw AppError.validation("Responsable inválido", {
-              assignedUserId: ["Solo puedes asignarte prospectos a ti mismo"],
-            });
-          }
-          assignedUserId = ctx.userId;
-        } else {
-          assignedUserId = input.assignedUserId ?? null;
-        }
-        const assignee = assignedUserId
-          ? await assertAssignable(ctx, assignedUserId, branchId)
-          : null;
+        const assignedUserId = pickCreationAssignee(
+          { kind: scope.kind, userId: ctx.userId },
+          input.assignedUserId,
+        );
+        const assignee = await assertAssignable(ctx, assignedUserId, branchId, {
+          sellersOnly: true,
+        });
 
         const blockedAssignee = await blockedAssigneeAudit(ctx, assignee);
         assertPurchaseDateNotPast(input.expectedPurchaseDate, null, tenantTimeZone(ctx));

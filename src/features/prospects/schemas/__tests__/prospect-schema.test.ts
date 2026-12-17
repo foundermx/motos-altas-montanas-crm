@@ -220,20 +220,17 @@ describe("updateProspectSchema", () => {
 });
 
 describe("assign / transfer / delete schemas", () => {
-  it("assign accepts null (sin asignar) and rejects empty string", () => {
-    expect(assignProspectSchema.safeParse({ id: UUID, assignedUserId: null }).success).toBe(true);
+  it("assign requires a responsible (no null, no empty string)", () => {
+    expect(assignProspectSchema.safeParse({ id: UUID, assignedUserId: null }).success).toBe(false);
     expect(assignProspectSchema.safeParse({ id: UUID, assignedUserId: "u1" }).success).toBe(true);
     expect(assignProspectSchema.safeParse({ id: UUID, assignedUserId: "" }).success).toBe(false);
   });
-  it("transfer requires a branch and normalizes the optional assignee", () => {
+  it("transfer requires a branch and a responsible", () => {
     expect(transferProspectBranchSchema.safeParse({ id: UUID }).success).toBe(false);
-    const r = transferProspectBranchSchema.safeParse({
-      id: UUID,
-      branchId: UUID2,
-      assignedUserId: "",
-    });
-    expect(r.success).toBe(true);
-    if (r.success) expect(r.data.assignedUserId).toBeNull();
+    expect(
+      transferProspectBranchSchema.safeParse({ id: UUID, branchId: UUID2, assignedUserId: "" })
+        .success,
+    ).toBe(false);
   });
   it("delete requires a uuid and a written reason", () => {
     const id = "00000000-0000-4000-8000-000000000001";

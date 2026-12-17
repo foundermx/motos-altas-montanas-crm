@@ -18,7 +18,8 @@ import { changePasswordFormSchema, type ChangePasswordFormValues } from "../sche
 
 const EMPTY: ChangePasswordFormValues = { currentPassword: "", newPassword: "", confirm: "" };
 
-export function ChangePasswordForm() {
+/** `doneHref`: where to go after a forced change (temporary password); otherwise stay and refresh. */
+export function ChangePasswordForm({ doneHref }: { doneHref?: string } = {}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [serverError, setServerError] = useState<ActionError | null>(null);
@@ -44,7 +45,8 @@ export function ChangePasswordForm() {
       }
       toast.success("Contraseña actualizada");
       form.reset(EMPTY);
-      router.refresh();
+      if (doneHref) router.replace(doneHref);
+      else router.refresh();
     });
   }
 

@@ -72,14 +72,23 @@ function prospect(overrides: Partial<Prospect> = {}): Prospect {
 const SALE: Partial<Prospect> = { hasDownPayment: true, paymentInstrument: "cash" };
 
 /** Minimal transaction double capturing update payloads and audit inserts. */
-function fakeTx({ interactions = 1 }: { interactions?: number } = {}) {
+function fakeTx({
+  interactions = 1,
+  pendingFollowUps = [] as { id: string; title: string }[],
+}: { interactions?: number; pendingFollowUps?: { id: string; title: string }[] } = {}) {
   const updates: Record<string, unknown>[] = [];
   const inserts: Record<string, unknown>[] = [];
   const tx = {
     // The interaction count read before a lead leaves Nuevo.
     select: () => ({ from: () => ({ where: async () => [{ total: interactions }] }) }),
     update: () => ({
-      set: (v: Record<string, unknown>) => ({ where: async () => void updates.push(v) }),
+      set: (v: Record<string, unknown>) => ({
+        where: () => {
+          updates.push(v);
+          // Awaited directly (prospect row) or with .returning() (pending follow-ups cancelled).
+          return Object.assign(Promise.resolve(), { returning: async () => pendingFollowUps });
+        },
+      }),
     }),
     insert: () => ({
       values: (v: Record<string, unknown>) => {
@@ -177,6 +186,33 @@ describe("applyStageChange()", () => {
       code: "FORBIDDEN",
     } satisfies Partial<AppError>);
     await expect(move("branch_manager")).resolves.toMatchObject({ changed: true });
+  });
+
+  it("cancels the pending follow-ups when the lead becomes a sale or not interested", async () => {
+    for (const to of [
+      stage("s-won", "converted", "Convertido"),
+      stage("s-lost", "not_interested" as never, "No interesado"),
+    ]) {
+      const { tx, updates, inserts } = fakeTx({
+        pendingFollowUps: [{ id: "f1", title: "Llamar" }],
+      });
+      await applyStageChange(tx, ctx, prospect({ ...SALE, assignedUserId: "u-admin" }), to, {
+        fromStage: stage("s-int", "interested"),
+        lostReason: "Compró en otra agencia",
+      });
+      expect(updates).toContainEqual(expect.objectContaining({ status: "cancelled" }));
+      expect(inserts).toContainEqual(
+        expect.objectContaining({ action: "follow_up.cancelled", entityId: "f1" }),
+      );
+    }
+  });
+
+  it("leaves pending follow-ups alone on any other move", async () => {
+    const { tx, updates } = fakeTx({ pendingFollowUps: [{ id: "f1", title: "Llamar" }] });
+    await applyStageChange(tx, ctx, prospect(), stage("s-int", "interested"), {
+      fromStage: stage("s-c", "contacted"),
+    });
+    expect(updates).not.toContainEqual(expect.objectContaining({ status: "cancelled" }));
   });
 
   it("sets convertedAt once when entering a converted stage and records an audit row", async () => {

@@ -6,7 +6,7 @@ import { cache } from "react";
 
 import { db } from "@/db/client";
 import { branches } from "@/db/schema/branches";
-import { sessions } from "@/db/schema/auth";
+import { sessions, users } from "@/db/schema/auth";
 import { memberships } from "@/db/schema/memberships";
 import { tenants } from "@/db/schema/tenants";
 import { getSession } from "@/lib/auth/get-session";
@@ -42,10 +42,12 @@ export const resolveTenantContext = cache(
       name: session.user.name,
       email: session.user.email,
       image: session.user.image ?? null,
+      mustChangePassword: false,
     };
 
     const rows = await db
       .select({
+        mustChangePassword: users.mustChangePassword,
         membershipId: memberships.id,
         role: memberships.role,
         branchId: memberships.branchId,
@@ -57,6 +59,7 @@ export const resolveTenantContext = cache(
       })
       .from(memberships)
       .innerJoin(tenants, eq(tenants.id, memberships.tenantId))
+      .innerJoin(users, eq(users.id, memberships.userId))
       .leftJoin(branches, eq(branches.id, memberships.branchId))
       .where(
         and(
@@ -109,7 +112,7 @@ export const resolveTenantContext = cache(
       status: "ok",
       ctx: {
         userId: user.id,
-        user,
+        user: { ...user, mustChangePassword: active.mustChangePassword },
         tenantId: active.tenantId,
         tenant: {
           id: active.tenantId,

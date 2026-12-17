@@ -84,3 +84,16 @@ export async function countActiveAdmins(
     );
   return row?.count ?? 0;
 }
+
+/** Membership of `userId` in the actor's tenant (activity log links carry the user id). */
+export async function findMembershipIdByUserId(
+  ctx: TenantContext,
+  userId: string,
+): Promise<string | null> {
+  const [row] = await db
+    .select({ id: memberships.id })
+    .from(memberships)
+    .where(and(eq(memberships.userId, userId), eq(memberships.tenantId, ctx.tenantId)))
+    .limit(1);
+  return row?.id ?? null;
+}

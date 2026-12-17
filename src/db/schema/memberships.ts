@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   boolean,
   foreignKey,
@@ -6,6 +7,7 @@ import {
   pgTable,
   text,
   unique,
+  uniqueIndex,
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
@@ -27,6 +29,9 @@ export const membershipRoleEnum = pgEnum("membership_role", [
   "seller",
 ]);
 
+/** One WhatsApp number per tenant; `handleActionError` shows its violation on the form field. */
+export const WHATSAPP_PHONE_UNIQUE = "memberships_tenant_whatsapp_unique";
+
 export const memberships = pgTable(
   "memberships",
   {
@@ -41,12 +46,20 @@ export const memberships = pgTable(
     /** Required for branch-scoped roles (branch_manager, seller); optional for tenant-wide roles. */
     branchId: uuid(),
     isActive: boolean().notNull().default(true),
-    /** Member's WhatsApp number for the daily digest (per tenant: it is a work contact). */
+    /**
+     * Member's WhatsApp number for the daily digest (per tenant: it is a work contact). Unique per
+     * tenant by its last 10 digits, active membership or not (`WHATSAPP_PHONE_UNIQUE`).
+     */
     whatsappPhone: varchar({ length: 30 }),
     ...timestamps,
   },
   (t) => [
     unique("memberships_tenant_id_user_id_unique").on(t.tenantId, t.userId),
+    // Same digits as `normalizePhone`; `nullif` keeps digit-less values from colliding.
+    uniqueIndex(WHATSAPP_PHONE_UNIQUE).on(
+      t.tenantId,
+      sql`nullif(right(regexp_replace(${t.whatsappPhone}, '\\D', '', 'g'), 10), '')`,
+    ),
     foreignKey({
       columns: [t.tenantId, t.branchId],
       foreignColumns: [branches.tenantId, branches.id],

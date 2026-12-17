@@ -1,5 +1,6 @@
 "use server";
 
+import { markPasswordTemporary } from "@/lib/auth/set-user-password";
 import { APIError } from "better-auth";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -79,6 +80,8 @@ export async function createUser(input: unknown) {
             });
             userId = res.user.id;
             createdIdentity = true;
+            // The manager typed it: the new member replaces it on first sign-in.
+            await markPasswordTemporary(userId, true);
           } catch (error) {
             if (error instanceof APIError) {
               if (error.status === "UNPROCESSABLE_ENTITY") {

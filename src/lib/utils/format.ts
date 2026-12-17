@@ -67,11 +67,22 @@ export function fullName(first: string, last?: string | null): string {
   return [first, last].filter(Boolean).join(" ").trim();
 }
 
+const graphemes = new Intl.Segmenter("es", { granularity: "grapheme" });
+
+/**
+ * First letter (or digit) of the first two words, taken by grapheme so an emoji is never cut in
+ * half; words that start with an emoji or a symbol are skipped ("Prueba 🏍️ Lupita" → "PL").
+ */
 export function initials(name: string): string {
   return name
     .split(/\s+/)
+    .map((word) => {
+      for (const { segment } of graphemes.segment(word)) {
+        if (/^[\p{L}\p{N}]/u.test(segment)) return segment.toLocaleUpperCase("es");
+      }
+      return "";
+    })
     .filter(Boolean)
     .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase() ?? "")
     .join("");
 }

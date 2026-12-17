@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  labelChangeIds,
   ACTION_GROUPS,
   ACTION_LABELS,
   ACTIVITY_ACTIONS,
@@ -104,9 +105,55 @@ describe("change formatting", () => {
 
   it("links entities to their pages", () => {
     expect(entityHref("prospect", "abc")).toBe("/prospects/abc");
-    expect(entityHref("user", "u1")).toBe("/users");
+    expect(entityHref("user", "u1")).toBe("/users/u1");
     expect(entityHref("branch", "b1")).toBe("/branches");
     expect(entityHref("product", "p1")).toBe("/products");
     expect(entityHref("interaction", "i1")).toBeNull();
+  });
+});
+
+describe("activity log in Spanish (QA 18)", () => {
+  it("labels every audited field in Spanish", () => {
+    const changes = {
+      temperature: { from: "cold", to: "hot" },
+      hasDownPayment: { from: false, to: true },
+      title: { from: "a", to: "b" },
+      whatsappPhone: { from: null, to: "2711234567" },
+      status: { from: "pending", to: "cancelled" },
+    };
+    const out = summarizeChanges(changes);
+    expect(out.map((c) => c.label)).toEqual([
+      "Temperatura",
+      "Enganche",
+      "Título",
+      "WhatsApp",
+      "Estado",
+    ]);
+    expect(out[0]).toMatchObject({ from: "Frío", to: "Caliente" });
+    expect(out[4]).toMatchObject({ from: "Pendiente", to: "Cancelado" });
+    expect(summarizeChanges({ status: { from: "completed", to: "pending" } })[0]).toMatchObject({
+      from: "Completado",
+    });
+  });
+
+  it("shows names instead of ids", () => {
+    const names = new Map([
+      ["c1c1c1c1-0000-4000-8000-000000000001", "WhatsApp"],
+      ["user-1", "Ana López"],
+    ]);
+    expect(
+      labelChangeIds(
+        {
+          contactMethodId: { from: null, to: "c1c1c1c1-0000-4000-8000-000000000001" },
+          assignedUserId: { from: "user-1", to: "user-unknown" },
+          notes: { from: "user-1", to: "x" },
+        },
+        names,
+      ),
+    ).toEqual({
+      contactMethodId: { from: null, to: "WhatsApp" },
+      assignedUserId: { from: "Ana López", to: "user-unknown" },
+      notes: { from: "user-1", to: "x" },
+    });
   });
 });

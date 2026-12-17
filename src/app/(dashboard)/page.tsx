@@ -18,7 +18,7 @@ import {
   parseDashboardFilters,
   resolveDashboardFilters,
 } from "@/features/dashboard/schemas/dashboard-filters-schema";
-import { getUserOptions } from "@/features/users/queries/get-assignable-users";
+import { getSellerOptions } from "@/features/users/queries/get-assignable-users";
 import { can } from "@/lib/permissions/can";
 import { getDataScope } from "@/lib/permissions/scope";
 import { requireTenantContextOrRedirect } from "@/lib/tenant/get-tenant-context";
@@ -40,7 +40,7 @@ export default async function DashboardPage(props: PageProps<"/">) {
   // Filter options respect the actor's scope (and double as the allow-list for the user filter).
   const [branchOptions, userOptions] = await Promise.all([
     showBranch ? getBranchOptions(ctx) : Promise.resolve([]),
-    showUser ? getUserOptions(ctx) : Promise.resolve([]),
+    showUser ? getSellerOptions(ctx) : Promise.resolve([]),
   ]);
   const filters = resolveDashboardFilters(
     ctx,

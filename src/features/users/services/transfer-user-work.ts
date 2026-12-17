@@ -12,6 +12,37 @@ import { isBranchScopedRole } from "@/lib/permissions/roles";
 import type { TenantContext } from "@/lib/tenant/types";
 import { fullName } from "@/lib/utils/format";
 
+/** Live prospects and pending follow-ups a member still owns (must be handed over before a baja). */
+export async function countUserWork(
+  executor: DbExecutor,
+  ctx: TenantContext,
+  userId: string,
+): Promise<{ prospects: number; followUps: number }> {
+  const [[p], [f]] = await Promise.all([
+    executor
+      .select({ total: count() })
+      .from(prospects)
+      .where(
+        and(
+          eq(prospects.tenantId, ctx.tenantId),
+          eq(prospects.assignedUserId, userId),
+          isNull(prospects.deletedAt),
+        ),
+      ),
+    executor
+      .select({ total: count() })
+      .from(followUps)
+      .where(
+        and(
+          eq(followUps.tenantId, ctx.tenantId),
+          eq(followUps.assignedUserId, userId),
+          eq(followUps.status, "pending"),
+        ),
+      ),
+  ]);
+  return { prospects: p?.total ?? 0, followUps: f?.total ?? 0 };
+}
+
 /**
  * Before removing a member, hands their live prospects and pending follow-ups to another ACTIVE
  * member of the tenant. A branch-scoped target (seller / branch manager) may only receive
@@ -40,6 +71,12 @@ export async function transferUserWork(
       transferToUserId: ["Debe ser un usuario activo de la organización"],
     });
   }
+  // Prospects are only ever given to sellers.
+  if (target.role !== "seller") {
+    throw AppError.validation("Usuario destino inválido", {
+      transferToUserId: ["Los prospectos solo se transfieren a un vendedor"],
+    });
+  }
 
   const owned = and(
     eq(prospects.tenantId, ctx.tenantId),
@@ -53,7 +90,7 @@ export async function transferUserWork(
       .where(and(owned, target.branchId ? ne(prospects.branchId, target.branchId) : undefined));
     if ((outside?.total ?? 0) > 0) {
       throw AppError.businessRule(
-        `${target.user.name} no puede recibir ${outside!.total} prospecto(s) de otra sucursal; elige a alguien de esa sucursal o a un supervisor`,
+        `${target.user.name} no puede recibir ${outside!.total} prospecto(s) de otra sucursal; elige a un vendedor de esa sucursal`,
       );
     }
   }
