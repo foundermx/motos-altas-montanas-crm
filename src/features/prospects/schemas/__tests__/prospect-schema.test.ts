@@ -41,8 +41,29 @@ describe("createProspectSchema — required fields", () => {
   it("requires phone, lead source and the product of interest", () => {
     const r = createProspectSchema.safeParse({ firstName: "Ana" });
     expect(r.success).toBe(false);
-    expect(issuePaths(r)).toContain("email");
     expect(issuePaths(r)).toEqual(expect.arrayContaining(["phone", "sourceId", "products"]));
+  });
+
+  it("email is optional for a cold lead but must be well formed", () => {
+    const r = createProspectSchema.safeParse({ ...BASE, email: "" });
+    expect(r.success).toBe(true);
+    if (r.success) expect(r.data.email).toBeNull();
+    expect(createProspectSchema.safeParse({ ...BASE, email: undefined }).success).toBe(true);
+    expect(issuePaths(createProspectSchema.safeParse({ ...BASE, email: "nope" }))).toEqual([
+      "email",
+    ]);
+  });
+
+  it("warm and hot leads still require the email", () => {
+    const r = createProspectSchema.safeParse({
+      ...BASE,
+      email: "",
+      temperature: "warm",
+      expectedPurchaseDate: "2099-01-10",
+      paymentMethod: "cash",
+      paymentInstrument: "cash",
+    });
+    expect(issuePaths(r)).toEqual(["email"]);
   });
 
   it("requires a full 10-digit phone", () => {
@@ -275,10 +296,13 @@ describe("prospectFormSchema (client)", () => {
     expect(r.success).toBe(false);
     expect(issuePaths(r)).toEqual(expect.arrayContaining(["phone", "sourceId", "products"]));
   });
-  it("requires a well-formed email", () => {
+  it("accepts a cold lead without email but never a malformed one", () => {
     expect(prospectFormSchema.safeParse(FORM).success).toBe(true);
-    expect(prospectFormSchema.safeParse({ ...FORM, email: "" }).success).toBe(false);
+    expect(prospectFormSchema.safeParse({ ...FORM, email: "" }).success).toBe(true);
     expect(prospectFormSchema.safeParse({ ...FORM, email: "nope" }).success).toBe(false);
+    expect(
+      issuePaths(prospectFormSchema.safeParse({ ...FORM, email: "", temperature: "warm" })),
+    ).toContain("email");
   });
   it("mirrors the temperature rules with string selects", () => {
     const r = prospectFormSchema.safeParse({ ...FORM, temperature: "warm", paymentMethod: "" });

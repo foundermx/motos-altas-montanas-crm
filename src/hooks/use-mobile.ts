@@ -1,6 +1,8 @@
 import * as React from "react";
 
-const MOBILE_BREAKPOINT = 768;
+// Tablets get the phone menu too: closed until opened. The expanded sidebar stayed open over a
+// portrait tablet, hid the search and left the tables scrolling sideways.
+const MOBILE_BREAKPOINT = 1024;
 
 function subscribe(onChange: () => void) {
   const mql = window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`);

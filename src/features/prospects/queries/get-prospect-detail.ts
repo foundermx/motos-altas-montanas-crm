@@ -20,7 +20,7 @@ import {
   manualDeleteAvailableAt,
   tenantProspectDeleteAfterMonths,
 } from "../services/prospect-retention";
-import { prospectLastActivityAt } from "./prospect-activity";
+import { prospectLastActivityAt, prospectPastActivityAt } from "./prospect-activity";
 
 export type ProspectDetail = {
   id: string;
@@ -52,6 +52,7 @@ export type ProspectDetail = {
   createdAt: Date;
   updatedAt: Date;
   /** Latest of edits, contacts and follow-ups (drives the deletion rules). */
+  /** Last thing that already happened (shown as "Última actividad"). */
   lastActivityAt: Date;
   /** When a manager may delete it (tenant's inactivity minimum) and whether that is already true. */
   deleteAvailableAt: Date;
@@ -151,10 +152,15 @@ export async function getProspectDetail(
 
   // Core select (relational `extras` would re-alias the follow-ups subquery to the root table).
   const [activity] = await db
-    .select({ lastActivityAt: sql<string>`${prospectLastActivityAt}` })
+    .select({
+      lastActivityAt: sql<string>`${prospectPastActivityAt}`,
+      retentionActivityAt: sql<string>`${prospectLastActivityAt}`,
+    })
     .from(prospects)
     .where(and(eq(prospects.id, prospectId), eq(prospects.tenantId, ctx.tenantId)));
   const lastActivityAt = new Date(activity?.lastActivityAt ?? row.updatedAt);
+  // Deletion still counts a pending follow-up as keeping the lead alive (ADR 012).
+  const retentionActivityAt = new Date(activity?.retentionActivityAt ?? row.updatedAt);
   const deleteAfterMonths = tenantProspectDeleteAfterMonths(ctx.tenant.settings);
 
   return {
@@ -187,8 +193,8 @@ export async function getProspectDetail(
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     lastActivityAt,
-    deleteAvailableAt: manualDeleteAvailableAt(lastActivityAt, deleteAfterMonths),
-    deletableNow: canDeleteProspectNow(lastActivityAt, deleteAfterMonths, new Date()),
+    deleteAvailableAt: manualDeleteAvailableAt(retentionActivityAt, deleteAfterMonths),
+    deletableNow: canDeleteProspectNow(retentionActivityAt, deleteAfterMonths, new Date()),
     isConverted: row.stage.category === "converted",
     stage: row.stage,
     branch: row.branch,

@@ -57,6 +57,13 @@
       "when": 1793872305982,
       "tag": "0007_overdue_reschedule_count",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797470821897,
+      "tag": "0008_unique_whatsapp_phone",
+      "breakpoints": true
     }
   ]
 }

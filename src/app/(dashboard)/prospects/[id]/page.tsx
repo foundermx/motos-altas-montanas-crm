@@ -67,6 +67,7 @@ export default async function ProspectDetailPage(props: PageProps<"/prospects/[i
     canAssign: can(ctx, "prospects:assign") && inScope,
     canTransfer: can(ctx, "prospects:transfer_branch") && inScope,
     canDelete: can(ctx, "prospects:delete") && inScope,
+    canReopenConverted: can(ctx, "prospects:reopen_converted"),
   };
   const options =
     canEdit || capabilities.canAssign || capabilities.canTransfer

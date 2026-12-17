@@ -21,7 +21,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
       {/* Icon rail: 12px of window frame + 68px for 44px items and a 52px logo with room around them. */}
       <SidebarProvider style={{ "--sidebar-width-icon": "5rem" } as React.CSSProperties}>
         <AppSidebar ctx={ctx} />
-        <SidebarInset className="min-w-0 md:py-3 md:pr-3">{children}</SidebarInset>
+        <SidebarInset className="min-w-0 md:p-3 lg:pl-0">{children}</SidebarInset>
         <div aria-hidden className="app-frame hidden md:block" />
       </SidebarProvider>
     </TemperatureLabelsProvider>

@@ -11,6 +11,7 @@ import {
 import { formatNumber } from "@/lib/utils/format";
 
 import type { FunnelStep } from "../../queries/get-charts";
+import { AxisLabelTick } from "./axis-label-tick";
 
 const config = {
   count: { label: "Prospectos", color: "var(--chart-1)" },
@@ -33,7 +34,7 @@ export function FunnelChart({ funnel, lost }: { funnel: FunnelStep[]; lost: numb
             tickLine={false}
             axisLine={false}
             width={104}
-            tick={{ fontSize: 12 }}
+            tick={<AxisLabelTick />}
           />
           <ChartTooltip cursor={false} content={<ChartTooltipContent hideIndicator />} />
           <Bar dataKey="count" fill="var(--color-count)" radius={[0, 4, 4, 0]} maxBarSize={22}>

@@ -11,6 +11,7 @@ import {
 import { formatNumber } from "@/lib/utils/format";
 
 import type { SellerPoint } from "../../queries/get-charts";
+import { AxisLabelTick } from "./axis-label-tick";
 
 type Props = {
   data: SellerPoint[];
@@ -34,8 +35,7 @@ export function SellerBarChart({ data, label, color = "var(--chart-1)" }: Props)
           tickLine={false}
           axisLine={false}
           width={110}
-          tick={{ fontSize: 12 }}
-          tickFormatter={(v: string) => (v.length > 16 ? `${v.slice(0, 15)}…` : v)}
+          tick={<AxisLabelTick />}
         />
         <ChartTooltip cursor={false} content={<ChartTooltipContent hideIndicator />} />
         <Bar dataKey="count" fill="var(--color-count)" radius={[0, 4, 4, 0]} maxBarSize={20}>

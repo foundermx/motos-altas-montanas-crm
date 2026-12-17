@@ -33,4 +33,10 @@ describe("cancelling a lead", () => {
       "VALIDATION",
     );
   });
+
+  it("says how many characters it takes", () => {
+    expect(() => assertCanCancel("u1", { assignedUserId: "u1" }, "corto")).toThrow(
+      expect.objectContaining({ fieldErrors: { lostReason: ["Escribe al menos 10 caracteres"] } }),
+    );
+  });
 });

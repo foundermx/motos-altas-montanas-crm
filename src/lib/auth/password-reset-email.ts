@@ -1,18 +1,9 @@
 import "server-only";
 
 import { branding } from "@/lib/branding";
-import { getEmailProvider, type EmailMessage } from "@/lib/integrations/email";
+import { escapeHtml, getEmailProvider, type EmailMessage } from "@/lib/integrations/email";
 
 import { PASSWORD_RESET_CODE_TTL_SECONDS } from "./password-reset";
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
 
 /** Email with the reset code. The app name comes from deployment branding (pre-auth screen). */
 export function buildPasswordResetEmail(to: string, code: string, appName: string): EmailMessage {

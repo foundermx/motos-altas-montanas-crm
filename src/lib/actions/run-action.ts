@@ -1,8 +1,10 @@
 import "server-only";
 
+import { DrizzleQueryError } from "drizzle-orm";
 import { unstable_rethrow } from "next/navigation";
 import { z } from "zod";
 
+import { WHATSAPP_PHONE_UNIQUE } from "@/db/schema/memberships";
 import { AppError, isAppError } from "@/lib/errors/app-error";
 import { assertCan } from "@/lib/permissions/can";
 import type { Permission } from "@/lib/permissions/permissions";
@@ -93,9 +95,14 @@ export function handleActionError<T = never>(error: unknown): ActionResult<T> {
     return fail({ code: error.code, message: error.message, fieldErrors: error.fieldErrors });
   }
 
-  const pg = error as PgError;
+  // Drizzle wraps driver errors: the Postgres error (code, constraint name) is the cause.
+  const pg = (error instanceof DrizzleQueryError ? error.cause : error) as PgError;
   if (pg && typeof pg === "object" && typeof pg.code === "string") {
     if (pg.code === "23505") {
+      if (pg.constraint_name === WHATSAPP_PHONE_UNIQUE) {
+        const message = "Ese número de WhatsApp ya lo tiene otro usuario";
+        return fail({ code: "CONFLICT", message, fieldErrors: { whatsappPhone: [message] } });
+      }
       return fail({ code: "CONFLICT", message: "Ya existe un registro con esos datos" });
     }
     if (pg.code === "23503") {

@@ -51,6 +51,13 @@ describe("can()", () => {
     expect(can({ role: "general_manager" }, "prospects:delete")).toBe(true);
   });
 
+  it("only managers and admins take a sale out of Convertido", () => {
+    expect(can({ role: "seller" }, "prospects:reopen_converted")).toBe(false);
+    expect(can({ role: "branch_manager" }, "prospects:reopen_converted")).toBe(true);
+    expect(can({ role: "general_manager" }, "prospects:reopen_converted")).toBe(true);
+    expect(can({ role: "admin" }, "prospects:reopen_converted")).toBe(true);
+  });
+
   it("general manager has tenant-wide commercial access", () => {
     expect(can({ role: "general_manager" }, "prospects:view")).toBe(true);
     expect(can({ role: "general_manager" }, "prospects:transfer_branch")).toBe(true);

@@ -29,6 +29,12 @@ import { reorderStages } from "@/features/catalogs/actions/stage-actions";
 import { changeProspectStage } from "@/features/prospects/actions/change-prospect-stage";
 import { CancelProspectDialog } from "@/features/prospects/components/cancel-prospect-dialog";
 import { CANCELLED_CATEGORY } from "@/features/prospects/services/cancel-rules";
+import {
+  conversionBlocker,
+  isConversion,
+  isReopening,
+  REOPEN_FORBIDDEN_MESSAGE,
+} from "@/features/prospects/services/convert-rules";
 
 import { moveCard, moveColumn, type PipelineColumn as ColumnModel } from "../lib/board-state";
 import { PipelineCardBody, type StageTarget } from "./pipeline-card";
@@ -68,6 +74,8 @@ const collisionDetection: CollisionDetection = (args) => {
 type Props = {
   stages: ColumnModel[];
   canMove: boolean;
+  /** Managers and admins may take a sale out of Convertido; the server enforces it too. */
+  canReopenConverted: boolean;
   canReorder: boolean;
   /** Ids of the tenant's inactive stages: the reorder action expects the full list. */
   inactiveStageIds: string[];
@@ -80,6 +88,7 @@ type PendingCancel = { prospectId: string; toStageId: string; name: string; stag
 export function PipelineBoard({
   stages,
   canMove,
+  canReopenConverted,
   canReorder,
   inactiveStageIds,
   currentUserId,
@@ -113,6 +122,18 @@ export function PipelineBoard({
     const target = columns.find((c) => c.id === toStageId);
     const card = columns.flatMap((c) => c.prospects).find((p) => p.id === prospectId);
     const fromColumn = columns.find((c) => c.prospects.some((p) => p.id === prospectId));
+    // Same rules as `applyStageChange`, checked first so the card never jumps and comes back.
+    if (target && fromColumn && card) {
+      const blocker = isConversion(fromColumn.category, target.category)
+        ? conversionBlocker(card)
+        : isReopening(fromColumn.category, target.category) && !canReopenConverted
+          ? REOPEN_FORBIDDEN_MESSAGE
+          : null;
+      if (blocker) {
+        toast.error(blocker);
+        return;
+      }
+    }
     if (
       target?.category === CANCELLED_CATEGORY &&
       fromColumn?.category !== CANCELLED_CATEGORY &&

@@ -68,6 +68,9 @@ function prospect(overrides: Partial<Prospect> = {}): Prospect {
   };
 }
 
+/** What a lead needs to become a sale (`convert-rules.ts`). */
+const SALE: Partial<Prospect> = { hasDownPayment: true, paymentInstrument: "cash" };
+
 /** Minimal transaction double capturing update payloads and audit inserts. */
 function fakeTx() {
   const updates: Record<string, unknown>[] = [];
@@ -106,12 +109,36 @@ describe("applyStageChange()", () => {
     ).rejects.toMatchObject({ code: "BUSINESS_RULE" } satisfies Partial<AppError>);
   });
 
+  it("rejects converting a lead without down payment or forma de pago", async () => {
+    const { tx, updates } = fakeTx();
+    for (const missing of [{ hasDownPayment: false }, { paymentInstrument: null }]) {
+      await expect(
+        applyStageChange(tx, ctx, prospect({ ...SALE, ...missing }), stage("s-won", "converted"), {
+          fromStage: stage("s-new", "new"),
+        }),
+      ).rejects.toMatchObject({ code: "BUSINESS_RULE" } satisfies Partial<AppError>);
+    }
+    expect(updates).toHaveLength(0);
+  });
+
+  it("only managers and admins take a lead out of Convertido", async () => {
+    const won = prospect({ ...SALE, stageId: "s-won", convertedAt: new Date() });
+    const move = (role: string) =>
+      applyStageChange(fakeTx().tx, { ...ctx, role } as TenantContext, won, stage("s-new", "new"), {
+        fromStage: stage("s-won", "converted"),
+      });
+    await expect(move("seller")).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    } satisfies Partial<AppError>);
+    await expect(move("branch_manager")).resolves.toMatchObject({ changed: true });
+  });
+
   it("sets convertedAt once when entering a converted stage and records an audit row", async () => {
     const { tx, updates, inserts } = fakeTx();
     const result = await applyStageChange(
       tx,
       ctx,
-      prospect(),
+      prospect(SALE),
       stage("s-won", "converted", "Convertido"),
       {
         fromStage: stage("s-new", "new", "Nuevo"),

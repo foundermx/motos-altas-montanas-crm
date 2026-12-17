@@ -9,6 +9,8 @@ El cliente cerró las dudas en la lista "Alvaro requerimientos" (workspace de Fo
 
 - **Correo obligatorio en todo lead** (la lista lo pone entre los campos requeridos, también en Frío). Servidor
   (`requiredEmailSchema` en `prospect-schema.ts`) y formulario. Los leads viejos sin correo lo piden al editarse.
+  > **Revisado 2026-12-14** (pruebas internas): el correo vuelve a ser **opcional en Frío**; si viene se valida el
+  > formato. Tibio y Caliente lo siguen pidiendo (`temperatureIssues`). Schema `prospectEmailSchema`.
 - **Inactividad según temperatura** (mismo plazo `prospectAutoDeleteMonths`, 6 meses por defecto):
   - Frío ⇒ se elimina automáticamente (`auto-delete-inactive.ts`, ahora filtra `temperature = 'cold'`).
   - Tibio / Caliente (etapas abiertas) ⇒ **no** se eliminan; `stale-lead-alerts.ts` notifica in-app (`stale_lead`)
