@@ -33,8 +33,9 @@ import { resolvePeriod } from "@/lib/utils/date-range";
 import { tenantTimeZone } from "@/lib/utils/time-zone";
 
 import { productLabel } from "@/features/products/product-label";
+import { resolveTemperatureLabels } from "@/features/prospects/prospect-labels";
 
-import { ID_CHANGE_FIELDS, labelChangeIds } from "../action-labels";
+import { ID_CHANGE_FIELDS, labelChangeIds, labelChangeTemperature } from "../action-labels";
 import {
   ACTIVITY_PAGE_SIZE,
   SYSTEM_ACTOR,
@@ -231,13 +232,19 @@ export async function getEntityActivity(
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * Changes store ids (medio de contacto, origen, sucursal, responsable…): swap them for names,
- * looked up inside the actor's tenant only, so the log never shows a raw UUID.
+ * Puts the tenant's own names in the changes: its temperature levels, and the records stored as ids
+ * (medio de contacto, origen, sucursal, responsable…), looked up inside the actor's tenant only, so
+ * the log never shows a raw UUID.
  */
 async function withChangeNames(
   ctx: TenantContext,
-  items: ActivityListItem[],
+  rows: ActivityListItem[],
 ): Promise<ActivityListItem[]> {
+  const temperatures = resolveTemperatureLabels(ctx.tenant.settings.temperatureLabels);
+  const items = rows.map((item) => ({
+    ...item,
+    changes: labelChangeTemperature(item.changes, temperatures),
+  }));
   const ids = new Set<string>();
   for (const item of items) {
     for (const field of ID_CHANGE_FIELDS) {

@@ -156,7 +156,7 @@ export async function updateBranch(input: unknown) {
 
 - `input: unknown` siempre; la validación real es la del servidor. `tenantId`/`userId` **nunca** vienen del cliente.
 - Errores esperados: `throw AppError.xxx()`; `runAction` los convierte en `{ status: "error", error }`. No hagas try/catch para eso.
-- Toda mutación importante registra `recordActivity` dentro de la misma transacción. Nuevas acciones → añadir al union `ActivityAction` en `lib/audit/record-activity.ts`, a `ACTIVITY_ACTIONS`/`ACTION_LABELS` y clasificarla en `ACTION_RETENTION` (`lib/audit/retention.ts`).
+- Toda mutación importante registra `recordActivity` dentro de la misma transacción. Nuevas acciones → añadir al union `ActivityAction` en `lib/audit/record-activity.ts`, a `ACTIVITY_ACTIONS`/`ACTION_LABELS` y clasificarla en `ACTION_RETENTION` (`lib/audit/retention.ts`). Nuevos campos en `changes` → union `AuditedField` (mismo archivo) + `FIELD_LABELS`; sin etiqueta no compila.
 - Añade `permission` nuevo en `permissions.ts` + matriz `ROLE_PERMISSIONS` + test en `__tests__/can.test.ts` si hace falta.
 
 ### Query (`features/<f>/queries/*.ts`, con `import "server-only"`)
