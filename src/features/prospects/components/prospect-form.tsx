@@ -46,8 +46,10 @@ import { prospectFormSchema, type ProspectFormValues } from "../schemas/prospect
 import { allowsMultipleProducts } from "../services/product-lines";
 import {
   forcedTemperature,
+  isBelowSuggestion,
   suggestTemperature,
   temperatureAfterCreditChange,
+  temperatureHelp,
   type TemperatureProfile,
 } from "../services/temperature";
 import { ProductLinesField } from "./product-lines-field";
@@ -656,21 +658,23 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
                         form.setValue("temperature", suggested, { shouldValidate: true })
                       }
                     >
-                      Sugerido por los datos: {temperatureLabels[suggested].label}
+                      Usar {temperatureLabels[suggested].label}
                     </Button>
                   ) : null}
                 </div>
+                {!forced && isBelowSuggestion(temperature, suggested) ? (
+                  <FieldDescription className="text-foreground font-medium">
+                    Los datos ya cumplen {temperatureLabels[suggested].label}; se guardará como{" "}
+                    {temperatureLabels[temperature].label} si no la cambias.
+                  </FieldDescription>
+                ) : null}
                 {forced ? (
                   <FieldDescription className="text-foreground font-medium">
                     Con el crédito aprobado el lead pasa automáticamente a{" "}
                     {temperatureLabels[forced].label}.
                   </FieldDescription>
                 ) : null}
-                <FieldDescription>
-                  {temperatureLabels.cold.label}: solo datos básicos. {temperatureLabels.warm.label}
-                  : fecha de compra, correo y método de pago. {temperatureLabels.hot.label}: crédito
-                  aprobado o enganche, listo para cerrar.
-                </FieldDescription>
+                <FieldDescription>{temperatureHelp(temperatureLabels)}</FieldDescription>
                 {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
               </Field>
             )}
