@@ -18,9 +18,13 @@ export const DEFAULT_PIPELINE_STAGES: ReadonlyArray<{
   { name: "Convertido", color: "#22c55e", category: "converted" },
 ];
 
+/**
+ * `stageCategory` = "Lleva a la etapa" of an interaction outcome: the interaction form offers moving
+ * the lead to the tenant's stage of that category (never backwards, see `outcomeStageOffer`).
+ */
 export const DEFAULT_CATALOG_ITEMS: Record<
   CatalogType,
-  ReadonlyArray<{ label: string; color?: string }>
+  ReadonlyArray<{ label: string; color?: string; stageCategory?: PipelineStageCategory }>
 > = {
   contact_method: [
     { label: "Llamada" },
@@ -31,12 +35,12 @@ export const DEFAULT_CATALOG_ITEMS: Record<
   ],
   interaction_type: [{ label: "Llamada" }, { label: "Mensaje" }, { label: "Visita" }],
   interaction_outcome: [
-    { label: "Contestó", color: "#22c55e" },
+    { label: "Contestó", color: "#22c55e", stageCategory: "contacted" },
     { label: "No contestó", color: "#f59e0b" },
-    { label: "Interesado", color: "#3b82f6" },
+    { label: "Interesado", color: "#3b82f6", stageCategory: "interested" },
     { label: "No interesado", color: "#ef4444" },
     { label: "Reagendar", color: "#8b5cf6" },
-    { label: "Cita agendada", color: "#06b6d4" },
+    { label: "Cita agendada", color: "#06b6d4", stageCategory: "follow_up" },
     { label: "Incontactable", color: "#64748b" },
   ],
   lead_source: [
