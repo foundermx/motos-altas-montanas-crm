@@ -122,9 +122,7 @@ function DeactivateForm({
             options={options}
             placeholder="Elige a quién"
           />
-          <FieldDescription>
-            Solo usuarios activos de su sucursal o supervisores/administradores.
-          </FieldDescription>
+          <FieldDescription>Solo vendedores activos de su sucursal.</FieldDescription>
         </Field>
       ) : null}
       <DialogFooter>

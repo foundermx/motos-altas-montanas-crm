@@ -72,7 +72,9 @@ export async function createProspect(input: unknown) {
           { kind: scope.kind, userId: ctx.userId },
           input.assignedUserId,
         );
-        const assignee = await assertAssignable(ctx, assignedUserId, branchId);
+        const assignee = await assertAssignable(ctx, assignedUserId, branchId, {
+          sellersOnly: true,
+        });
 
         const blockedAssignee = await blockedAssigneeAudit(ctx, assignee);
         assertPurchaseDateNotPast(input.expectedPurchaseDate, null, tenantTimeZone(ctx));

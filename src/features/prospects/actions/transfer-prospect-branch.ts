@@ -44,7 +44,9 @@ export async function transferProspectBranch(input: unknown) {
           throw AppError.businessRule("El prospecto ya pertenece a esa sucursal");
         }
 
-        const assignee = await assertAssignable(ctx, input.assignedUserId, input.branchId);
+        const assignee = await assertAssignable(ctx, input.assignedUserId, input.branchId, {
+          sellersOnly: true,
+        });
         const names = await getMemberNames(ctx, [before.assignedUserId]);
         const fromAssignee = before.assignedUserId
           ? (names.get(before.assignedUserId) ?? null)
