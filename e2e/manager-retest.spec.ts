@@ -176,6 +176,13 @@ test.describe("gerente: tercera revisión", () => {
     }
   });
 
+  test("Sucursales en solo lectura no dice que el gerente las administra", async ({ page }) => {
+    await login(page, USERS.branchManagerCentro);
+    await page.goto("/branches");
+    await expect(page.getByText("Consulta las sucursales de la organización.")).toBeVisible();
+    await expect(page.getByText("Administra las sucursales")).toHaveCount(0);
+  });
+
   test("el gerente cancela un prospecto de su sucursal y se cierran sus seguimientos", async ({
     page,
   }) => {

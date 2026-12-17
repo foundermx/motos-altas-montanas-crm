@@ -71,7 +71,11 @@ export function BranchTable({ branches, canCreate, canUpdate }: Props) {
   return (
     <>
       <PageHeader
-        description="Administra las sucursales de la organización."
+        description={
+          canCreate || canUpdate
+            ? "Administra las sucursales de la organización."
+            : "Consulta las sucursales de la organización."
+        }
         actions={
           canCreate ? (
             <Button onClick={openCreate}>
