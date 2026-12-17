@@ -1,5 +1,10 @@
+import { Info } from "lucide-react";
+
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatPercent } from "@/lib/utils/format";
+
+import { CONVERSION_FORMULA } from "../lib/metrics";
 
 const TICKS = 25;
 const SCALE = [0, 25, 50, 75, 100];
@@ -24,7 +29,19 @@ export function ConversionGauge({ value, caption }: { value: number | null; capt
   return (
     <Card className="min-w-0">
       <CardHeader>
-        <CardTitle>Tasa de conversión</CardTitle>
+        <CardTitle className="flex items-center gap-2">
+          Tasa de conversión
+          <Tooltip>
+            <TooltipTrigger
+              type="button"
+              aria-label="Cómo se calcula"
+              className="text-muted-foreground hover:text-foreground rounded-full"
+            >
+              <Info className="size-4" />
+            </TooltipTrigger>
+            <TooltipContent className="max-w-xs">{CONVERSION_FORMULA}</TooltipContent>
+          </Tooltip>
+        </CardTitle>
       </CardHeader>
       <CardContent className="flex flex-1 items-center justify-center">
         <div className="relative w-full max-w-[32rem]">
