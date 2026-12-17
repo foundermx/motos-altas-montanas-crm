@@ -4,6 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
 import { db } from "@/db/client";
+import { AppError } from "@/lib/errors/app-error";
 import { memberships } from "@/db/schema/memberships";
 import { runAction } from "@/lib/actions/run-action";
 import { recordActivity } from "@/lib/audit";
@@ -11,7 +12,7 @@ import { revokeUserSessions } from "@/lib/auth/revoke-user-sessions";
 
 import { countActiveAdmins, getMembershipOrThrow } from "../queries/get-membership-or-throw";
 import { setMembershipActiveSchema } from "../schemas/user-schema";
-import { transferUserWork } from "../services/transfer-user-work";
+import { countUserWork, transferUserWork } from "../services/transfer-user-work";
 import {
   assertCanSetMembershipActive,
   assertNotLastActiveAdmin,
@@ -20,8 +21,8 @@ import {
 /**
  * Only `users:set_active` (admin, supervisor) may do this — never branch managers.
  * Memberships are deactivated, never deleted (prospects/activity reference them).
- * Deactivating revokes every session of the user; their prospects stay assigned and visible
- * to managers so they can be reassigned.
+ * Deactivating revokes every session of the user. Whoever still owns live prospects or pending
+ * follow-ups must hand them to someone (`transferToUserId`): nothing is left without a responsible.
  */
 export async function setMembershipActive(input: unknown) {
   return runAction(
@@ -41,6 +42,13 @@ export async function setMembershipActive(input: unknown) {
             next: { role: before.role, isActive: false },
             activeAdminCount: await countActiveAdmins(ctx),
           });
+          if (!input.transferToUserId) {
+            const work = await countUserWork(db, ctx, before.userId);
+            if (work.prospects > 0 || work.followUps > 0) {
+              const message = `Tiene ${work.prospects} prospecto(s) y ${work.followUps} seguimiento(s) pendiente(s): elige a quién transferirlos`;
+              throw AppError.validation(message, { transferToUserId: [message] });
+            }
+          }
         }
 
         const transferred = await db.transaction(async (tx) => {
