@@ -5,6 +5,7 @@ import {
   createProspectSchema,
   deleteProspectSchema,
   prospectFormSchema,
+  prospectFormSchemaFor,
   transferProspectBranchSchema,
   updateProspectSchema,
 } from "../prospect-schema";
@@ -219,20 +220,17 @@ describe("updateProspectSchema", () => {
 });
 
 describe("assign / transfer / delete schemas", () => {
-  it("assign accepts null (sin asignar) and rejects empty string", () => {
-    expect(assignProspectSchema.safeParse({ id: UUID, assignedUserId: null }).success).toBe(true);
+  it("assign requires a responsible (no null, no empty string)", () => {
+    expect(assignProspectSchema.safeParse({ id: UUID, assignedUserId: null }).success).toBe(false);
     expect(assignProspectSchema.safeParse({ id: UUID, assignedUserId: "u1" }).success).toBe(true);
     expect(assignProspectSchema.safeParse({ id: UUID, assignedUserId: "" }).success).toBe(false);
   });
-  it("transfer requires a branch and normalizes the optional assignee", () => {
+  it("transfer requires a branch and a responsible", () => {
     expect(transferProspectBranchSchema.safeParse({ id: UUID }).success).toBe(false);
-    const r = transferProspectBranchSchema.safeParse({
-      id: UUID,
-      branchId: UUID2,
-      assignedUserId: "",
-    });
-    expect(r.success).toBe(true);
-    if (r.success) expect(r.data.assignedUserId).toBeNull();
+    expect(
+      transferProspectBranchSchema.safeParse({ id: UUID, branchId: UUID2, assignedUserId: "" })
+        .success,
+    ).toBe(false);
   });
   it("delete requires a uuid and a written reason", () => {
     const id = "00000000-0000-4000-8000-000000000001";
@@ -309,5 +307,85 @@ describe("prospectFormSchema (client)", () => {
     expect(issuePaths(r)).toEqual(
       expect.arrayContaining(["expectedPurchaseDate", "paymentMethod"]),
     );
+  });
+});
+
+describe("every error in the first submit", () => {
+  // Name missing (field rule) + Tibio without email (temperature) + financed with 2 units (motos).
+  const BROKEN = {
+    firstName: "",
+    email: "",
+    temperature: "warm",
+    paymentMethod: "financed",
+  };
+
+  it("the form reports field and cross-field problems together", () => {
+    const r = prospectFormSchema.safeParse({
+      ...BASE,
+      ...BROKEN,
+      products: [{ productId: UUID2, quantity: "2" }],
+    });
+    expect(issuePaths(r)).toEqual(expect.arrayContaining(["firstName", "email", "products"]));
+  });
+
+  it("so does the server", () => {
+    const r = createProspectSchema.safeParse({
+      ...BASE,
+      ...BROKEN,
+      products: [{ productId: UUID2, quantity: 2 }],
+    });
+    expect(issuePaths(r)).toEqual(expect.arrayContaining(["firstName", "email", "products"]));
+  });
+});
+
+describe("phone is stored as digits only", () => {
+  it("keeps the 10-digit number however it was typed", () => {
+    for (const typed of [
+      "555-555-0104",
+      "55 5555 0104",
+      "(555) 555.0104",
+      "+52 555 555 0104",
+      "+52 1 555 555 0104",
+    ]) {
+      expect(createProspectSchema.parse({ ...BASE, phone: typed }).phone).toBe("5555550104");
+    }
+    expect(updateProspectSchema.parse({ ...BASE, id: UUID3, phone: "555-555-0104" }).phone).toBe(
+      "5555550104",
+    );
+  });
+});
+
+describe("prospectFormSchemaFor() — the server's create checks, in the first submit", () => {
+  const WON = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+  const FORM = { ...BASE, products: [{ productId: UUID2, quantity: "1" }], temperature: "cold" };
+
+  it("adds a past purchase date and a sale without down payment to the field errors", () => {
+    const schema = prospectFormSchemaFor({ convertedStageIds: [WON], previousPurchaseDate: null });
+    const r = schema.safeParse({
+      ...FORM,
+      firstName: "",
+      expectedPurchaseDate: "2020-01-01",
+      stageId: WON,
+      paymentMethod: "cash",
+    });
+    expect(issuePaths(r)).toEqual(
+      expect.arrayContaining(["firstName", "expectedPurchaseDate", "stageId"]),
+    );
+  });
+
+  it("leaves an unchanged past date alone (editing an old lead) and accepts a complete sale", () => {
+    const schema = prospectFormSchemaFor({
+      convertedStageIds: [WON],
+      previousPurchaseDate: "2020-01-01",
+    });
+    const r = schema.safeParse({
+      ...FORM,
+      expectedPurchaseDate: "2020-01-01",
+      stageId: WON,
+      paymentMethod: "cash",
+      paymentInstrument: "cash",
+      hasDownPayment: true,
+    });
+    expect(r.success).toBe(true);
   });
 });

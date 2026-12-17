@@ -1,12 +1,11 @@
 "use client";
 
-import { CalendarClock, Check, MoreHorizontal, Pencil, Trash2, X } from "lucide-react";
+import { CalendarClock, Check, MoreHorizontal, Pencil, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
-import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { dateTimeLocalToIso, toDateTimeLocalValue } from "@/components/shared/datetime-local";
 import { SubmitButton } from "@/components/shared/submit-button";
 import { UserAvatar } from "@/components/shared/user-avatar";
@@ -24,10 +23,9 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Field, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { ActionResult } from "@/lib/actions/action-result";
@@ -36,7 +34,6 @@ import { cn } from "@/lib/utils";
 
 import { cancelFollowUp } from "../actions/cancel-follow-up";
 import { completeFollowUp } from "../actions/complete-follow-up";
-import { deleteFollowUp } from "../actions/delete-follow-up";
 import { updateFollowUp } from "../actions/update-follow-up";
 import { MIN_OVERDUE_NOTE_LENGTH } from "../services/follow-up-limits";
 import { FollowUpFormDialog, type FollowUpFormContext } from "./follow-up-form-dialog";
@@ -56,7 +53,6 @@ export type FollowUpItemData = {
   /** Overdue flag computed on the server (pending && dueAt < now). */
   isOverdue: boolean;
   canManage: boolean;
-  canDelete: boolean;
   /** Seller + overdue, now or before a reschedule: complete with a note, or reschedule with a reason up to `rescheduleMaxDays`. */
   overdueLocked: boolean;
   rescheduleMaxDays: number;
@@ -85,7 +81,6 @@ export function FollowUpItem({ item, formContext, compact = false }: Props) {
   const [completeOpen, setCompleteOpen] = useState(false);
   const [rescheduleOpen, setRescheduleOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
-  const [deleteOpen, setDeleteOpen] = useState(false);
 
   function run(fn: () => Promise<ActionResult<unknown>>, message: string, close: () => void) {
     startTransition(async () => {
@@ -214,15 +209,6 @@ export function FollowUpItem({ item, formContext, compact = false }: Props) {
                       ) : null}
                     </>
                   ) : null}
-                  {item.canDelete && !item.overdueLocked ? (
-                    <>
-                      {isPending ? <DropdownMenuSeparator /> : null}
-                      <DropdownMenuItem variant="destructive" onSelect={() => setDeleteOpen(true)}>
-                        <Trash2 />
-                        Eliminar
-                      </DropdownMenuItem>
-                    </>
-                  ) : null}
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
@@ -280,40 +266,32 @@ export function FollowUpItem({ item, formContext, compact = false }: Props) {
         />
       ) : null}
 
-      <ConfirmDialog
-        open={cancelOpen}
-        onOpenChange={setCancelOpen}
-        title="Cancelar seguimiento"
-        description="La tarea quedará marcada como cancelada; puedes programar una nueva cuando quieras."
-        confirmLabel="Cancelar seguimiento"
-        cancelLabel="Volver"
-        destructive
-        pending={pending}
-        onConfirm={() =>
-          run(
-            () => cancelFollowUp({ id: item.id }),
-            "Seguimiento cancelado",
-            () => setCancelOpen(false),
-          )
-        }
-      />
-      <ConfirmDialog
-        open={deleteOpen}
-        onOpenChange={setDeleteOpen}
-        title="Eliminar seguimiento"
-        description="Esta acción no se puede deshacer."
-        confirmLabel="Eliminar"
-        destructive
-        pending={pending}
-        onConfirm={() =>
-          run(
-            () => deleteFollowUp({ id: item.id }),
-            "Seguimiento eliminado",
-            () => setDeleteOpen(false),
-          )
-        }
-      />
+      {cancelOpen ? (
+        <CompleteDialog
+          open={cancelOpen}
+          onOpenChange={setCancelOpen}
+          pending={pending}
+          noteRequired
+          cancel
+          onConfirm={(reason) =>
+            run(
+              () => cancelFollowUp({ id: item.id, reason }),
+              "Seguimiento cancelado",
+              () => setCancelOpen(false),
+            )
+          }
+        />
+      ) : null}
     </li>
+  );
+}
+
+/** Why the button is still disabled: the note needs a few characters. */
+function MinLengthHint({ length, min }: { length: number; min: number }) {
+  return (
+    <FieldDescription aria-live="polite">
+      {length >= min ? "Listo." : `Escribe al menos ${min} caracteres (llevas ${length}).`}
+    </FieldDescription>
   );
 }
 
@@ -322,12 +300,15 @@ function CompleteDialog({
   onOpenChange,
   pending,
   noteRequired,
+  cancel = false,
   onConfirm,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   pending: boolean;
   noteRequired: boolean;
+  /** Same dialog to cancel: the reason is mandatory and stays on the follow-up and in the log. */
+  cancel?: boolean;
   onConfirm: (notes: string) => void;
 }) {
   const [notes, setNotes] = useState("");
@@ -336,25 +317,32 @@ function CompleteDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Completar seguimiento</DialogTitle>
+          <DialogTitle>{cancel ? "Cancelar seguimiento" : "Completar seguimiento"}</DialogTitle>
           <DialogDescription>
-            {noteRequired
-              ? "Este seguimiento ya venció: escribe qué pasó. Queda registrado."
-              : "Opcionalmente registra cómo fue."}
+            {cancel
+              ? "No se borra: queda cancelado con tu motivo, visible en la bitácora."
+              : noteRequired
+                ? "Este seguimiento ya venció: escribe qué pasó. Queda registrado."
+                : "Opcionalmente registra cómo fue."}
           </DialogDescription>
         </DialogHeader>
         <Field>
-          <FieldLabel htmlFor="complete-notes">{noteRequired ? "Qué pasó" : "Notas"}</FieldLabel>
+          <FieldLabel htmlFor="complete-notes" data-required={noteRequired || undefined}>
+            {cancel ? "Motivo" : noteRequired ? "Qué pasó" : "Notas"}
+          </FieldLabel>
           <Textarea
             id="complete-notes"
             rows={3}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
           />
+          {noteRequired ? (
+            <MinLengthHint length={notes.trim().length} min={MIN_OVERDUE_NOTE_LENGTH} />
+          ) : null}
         </Field>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>
-            Cancelar
+            {cancel ? "Volver" : "Cancelar"}
           </Button>
           <SubmitButton
             type="button"
@@ -362,7 +350,7 @@ function CompleteDialog({
             disabled={!noteOk}
             onClick={() => onConfirm(notes)}
           >
-            Completar
+            {cancel ? "Cancelar seguimiento" : "Completar"}
           </SubmitButton>
         </DialogFooter>
       </DialogContent>
@@ -389,6 +377,8 @@ function RescheduleDialog({
   onConfirm: (dueAtIso: string, reason?: string) => void;
 }) {
   const [value, setValue] = useState(toDateTimeLocalValue(current));
+  /** Past days are greyed out in the picker; the server refuses them as well. */
+  const [minDueAt] = useState(() => toDateTimeLocalValue(new Date()));
   const [reason, setReason] = useState("");
   const iso = dateTimeLocalToIso(value);
   const locked = lockedMaxDays !== null;
@@ -409,13 +399,16 @@ function RescheduleDialog({
           <Input
             id="reschedule-due"
             type="datetime-local"
+            min={minDueAt}
             value={value}
             onChange={(e) => setValue(e.target.value)}
           />
         </Field>
         {locked ? (
           <Field>
-            <FieldLabel htmlFor="reschedule-reason">Motivo</FieldLabel>
+            <FieldLabel htmlFor="reschedule-reason" data-required>
+              Motivo
+            </FieldLabel>
             <Textarea
               id="reschedule-reason"
               rows={3}
@@ -424,6 +417,7 @@ function RescheduleDialog({
               onChange={(e) => setReason(e.target.value)}
               placeholder="Ej. el cliente pidió que le llame la próxima semana"
             />
+            <MinLengthHint length={reason.trim().length} min={MIN_OVERDUE_NOTE_LENGTH} />
           </Field>
         ) : null}
         <DialogFooter>

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, gte, isNull, lte, or, type SQL } from "drizzle-orm";
+import { and, asc, eq, gte, isNull, lt, lte, or, type SQL } from "drizzle-orm";
 
 import { db } from "@/db/client";
 import { users } from "@/db/schema/auth";
@@ -14,6 +14,7 @@ import { tenantTimeZone } from "@/lib/utils/time-zone";
 import { fullName } from "@/lib/utils/format";
 
 import type { AgendaFilters } from "../schemas/follow-up-schema";
+import { overdueCutoff } from "./count-overdue-follow-ups";
 import { bucketCounts, bucketFollowUps, type AgendaBucket } from "../services/bucket-follow-ups";
 
 export type AgendaItem = {
@@ -92,7 +93,9 @@ export async function listAgenda(
   if (assignedUserId) base.push(eq(followUps.assignedUserId, assignedUserId));
 
   const conditions = [...base];
-  if (filters.status !== "all") conditions.push(eq(followUps.status, filters.status));
+  if (filters.status === "overdue") {
+    conditions.push(eq(followUps.status, "pending"), lt(followUps.dueAt, overdueCutoff(ctx)));
+  } else if (filters.status !== "all") conditions.push(eq(followUps.status, filters.status));
   if (filters.from) conditions.push(gte(followUps.dueAt, filters.from));
   if (filters.to) conditions.push(lte(followUps.dueAt, filters.to));
 

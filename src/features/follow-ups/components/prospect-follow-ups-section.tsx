@@ -12,7 +12,6 @@ import { requireTenantContext } from "@/lib/tenant/get-tenant-context";
 
 import { overdueCutoff } from "../queries/count-overdue-follow-ups";
 import { listProspectFollowUps } from "../queries/list-prospect-follow-ups";
-import { canDeleteFollowUp } from "../services/can-delete-follow-up";
 import { isOverdue } from "../services/bucket-follow-ups";
 import {
   isOverdueLocked,
@@ -71,7 +70,6 @@ export async function ProspectFollowUpsSection({
     assignedUserImage: r.assignedUserImage,
     isOverdue: r.status === "pending" && isOverdue(r.dueAt, now),
     canManage: canEdit,
-    canDelete: canEdit && canDeleteFollowUp(ctx, r),
     overdueLocked: isOverdueLocked(ctx, r, cutoff),
     rescheduleMaxDays,
     overdueReschedulesLeft: overdueReschedulesLeft(r.overdueRescheduleCount),

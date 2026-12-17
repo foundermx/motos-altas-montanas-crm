@@ -1,7 +1,7 @@
 import "server-only";
 
-import { endOfDay, format, startOfDay, subDays } from "date-fns";
-import { and, asc, eq, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
+import { format, startOfDay, subDays } from "date-fns";
+import { and, asc, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 
 import { db } from "@/db/client";
 import { users } from "@/db/schema/auth";
@@ -16,14 +16,18 @@ import { memberCoversBranch } from "@/lib/permissions/scope";
 import { fullName } from "@/lib/utils/format";
 import { DEFAULT_TIME_ZONE, inZone } from "@/lib/utils/time-zone";
 
+import { agendaBounds } from "@/features/follow-ups/services/bucket-follow-ups";
 import { getWhatsAppProvider, whatsAppDigestTemplate } from "@/lib/integrations/whatsapp";
 
 import { notify, type NewNotification } from "./notify";
+import { OVERDUE_FOLLOW_UPS_HREF, OVERDUE_NOTICE_KIND, overdueNoticeTitle } from "./overdue-notice";
 import { buildDailyDigest, hasDigestContent, type DigestInput } from "./whatsapp-digest";
 
 /** Read notifications older than this are deleted; unread ones live twice as long. */
 const NOTIFICATION_TTL_DAYS = 90;
 const MAX_NAMES = 3;
+/** Ongoing states: one notice per user (stable key), refreshed daily, removed once resolved. */
+const ONGOING_KINDS = [OVERDUE_NOTICE_KIND, "team_overdue_digest"] as const;
 
 type Row = {
   userId: string;
@@ -45,12 +49,13 @@ export type TenantRemindersResult = {
 };
 
 /**
- * Daily in-app reminders (one per user and day thanks to `dedupeKey`):
- *  - each member with follow-ups due today ⇒ "Hoy tienes N seguimientos" (+ first names);
+ * Daily in-app reminders:
+ *  - each member with follow-ups due today ⇒ "Hoy tienes N seguimientos" (+ first names), one per day;
  *  - each member with overdue follow-ups ⇒ "Tienes N vencidos" (sellers are told they are blocked);
  *  - branch managers ⇒ their branch's members with overdue follow-ups;
  *  - authorizers (admin / supervisor) ⇒ the same digest for the whole tenant.
- * Also prunes old notifications.
+ * The overdue notices describe an ongoing state, so each user keeps ONE of each kind: refreshed by
+ * every run (stable `dedupeKey`) and deleted once nothing is overdue. Also prunes old notifications.
  */
 export async function sendDailyReminders(now = new Date()): Promise<TenantRemindersResult[]> {
   const rows = await db
@@ -94,8 +99,11 @@ async function remindTenant(
   now: Date,
 ): Promise<{ notified: number; whatsappSent: number; whatsappFailed: number }> {
   const local = inZone(now, timeZone || DEFAULT_TIME_ZONE);
-  const dayStart = startOfDay(local).toISOString();
-  const dayEnd = endOfDay(local).toISOString();
+  const dayStartAt = new Date(startOfDay(local).getTime());
+  // Same buckets as the agenda: overdue = past due right now, today = from now to end of day.
+  const bounds = agendaBounds(now, timeZone || DEFAULT_TIME_ZONE);
+  const dayStart = bounds.overdueBefore.toISOString();
+  const dayEnd = bounds.todayEnd.toISOString();
   const dayKey = format(local, "yyyy-MM-dd");
 
   const counts = await db
@@ -161,16 +169,13 @@ async function remindTenant(
       const blocked = !can({ role: r.role }, "prospects:bypass_overdue_block");
       items.push({
         userId: r.userId,
-        kind: "follow_ups_overdue",
-        title:
-          r.overdue === 1
-            ? "Tienes 1 seguimiento vencido"
-            : `Tienes ${r.overdue} seguimientos vencidos`,
+        kind: OVERDUE_NOTICE_KIND,
+        title: overdueNoticeTitle(r.overdue),
         body: blocked
           ? "No podrás registrar prospectos nuevos hasta completarlos."
           : "Complétalos o reprográmalos.",
-        href: "/follow-ups",
-        dedupeKey: `overdue:${dayKey}`,
+        href: OVERDUE_FOLLOW_UPS_HREF,
+        dedupeKey: "overdue",
       });
     }
   }
@@ -213,13 +218,24 @@ async function remindTenant(
             ? "1 integrante con seguimientos vencidos"
             : `${team.length} integrantes con seguimientos vencidos`,
         body: describe([...team]),
-        href: "/follow-ups",
-        dedupeKey: `team-overdue:${dayKey}`,
+        href: OVERDUE_FOLLOW_UPS_HREF,
+        dedupeKey: "team-overdue",
       });
     }
   }
 
-  const fresh = await notify(db, tenantId, items);
+  const fresh = await notify(db, tenantId, items, { refreshBefore: dayStartAt, now });
+  // Ongoing notices this run did not refresh are resolved (also clears the per-day copies
+  // stored before the key became stable).
+  await db
+    .delete(notifications)
+    .where(
+      and(
+        eq(notifications.tenantId, tenantId),
+        inArray(notifications.kind, [...ONGOING_KINDS]),
+        lt(notifications.createdAt, dayStartAt),
+      ),
+    );
   // ponytail: Motos opens Monday to Saturday; make it a tenant setting if a tenant opens on Sundays.
   const whatsapp =
     local.getDay() === 0

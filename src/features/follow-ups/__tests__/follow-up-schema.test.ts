@@ -80,4 +80,7 @@ describe("agendaFiltersSchema", () => {
     expect(r.view).toBe("week");
     expect(r.date).toBeInstanceOf(Date);
   });
+  it("accepts the overdue view the reminder links to", () => {
+    expect(agendaFiltersSchema.parse({ status: "overdue" }).status).toBe("overdue");
+  });
 });

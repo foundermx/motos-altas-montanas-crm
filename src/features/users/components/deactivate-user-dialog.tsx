@@ -42,7 +42,7 @@ type Props = {
 
 /**
  * Deactivation ("baja"): warns how many live leads and pending follow-ups the member has and
- * lets the authorizer hand them to another active member first. Their history is always kept.
+ * makes the authorizer hand them to another active member first. Their history is always kept.
  */
 export function DeactivateUserDialog({
   target,
@@ -120,18 +120,16 @@ function DeactivateForm({
             value={transferTo}
             onChange={setTransferTo}
             options={options}
-            emptyLabel="No transferir (quedan sin atender)"
+            placeholder="Elige a quién"
           />
-          <FieldDescription>
-            Solo usuarios activos de su sucursal o supervisores/administradores.
-          </FieldDescription>
+          <FieldDescription>Solo vendedores activos de su sucursal.</FieldDescription>
         </Field>
       ) : null}
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onCancel} disabled={pending}>
           Cancelar
         </Button>
-        <SubmitButton pending={pending} variant="destructive">
+        <SubmitButton pending={pending} variant="destructive" disabled={hasWork && !transferTo}>
           {transferTo ? "Transferir y dar de baja" : "Dar de baja"}
         </SubmitButton>
       </DialogFooter>

@@ -113,3 +113,8 @@ test.describe("control de acceso por rol", () => {
     await expect(page.getByText("No tienes permiso para ver esta página")).toBeVisible();
   });
 });
+
+test("el inicio de sesión no queda recordado si no se pide", async ({ page }) => {
+  await page.goto("/login");
+  await expect(page.getByLabel("Recordarme")).not.toBeChecked();
+});

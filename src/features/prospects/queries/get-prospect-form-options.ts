@@ -16,6 +16,7 @@ import type { TenantContext } from "@/lib/tenant/types";
 import type { ProspectFormOptions } from "../components/prospect-form";
 import { CANCELLED_CATEGORY } from "../services/cancel-rules";
 import { CONVERTED_CATEGORY } from "../services/convert-rules";
+import { NEW_CATEGORY } from "../services/stage-history-rules";
 
 /** Everything the prospect form needs, already narrowed to the actor's scope. */
 export async function getProspectFormOptions(ctx: TenantContext): Promise<ProspectFormOptions> {
@@ -36,7 +37,7 @@ export async function getProspectFormOptions(ctx: TenantContext): Promise<Prospe
     getActiveStages(ctx),
     getProductOptions(ctx),
     getBranchOptions(ctx),
-    getAssignableUsers(ctx),
+    getAssignableUsers(ctx, undefined, { sellersOnly: true }),
     getDefaultStage(ctx),
   ]);
 
@@ -49,6 +50,7 @@ export async function getProspectFormOptions(ctx: TenantContext): Promise<Prospe
     financingCompanies: financingCompanies.map((c) => ({ value: c.id, label: c.label })),
     stages: stages.map((s) => ({ value: s.id, label: s.name, color: s.color })),
     cancelStageIds: stages.filter((s) => s.category === CANCELLED_CATEGORY).map((s) => s.id),
+    newStageIds: stages.filter((s) => s.category === NEW_CATEGORY).map((s) => s.id),
     convertedStageIds: stages.filter((s) => s.category === CONVERTED_CATEGORY).map((s) => s.id),
     products: products.map((p) => ({ value: p.id, label: productLabel(p) })),
     branches:

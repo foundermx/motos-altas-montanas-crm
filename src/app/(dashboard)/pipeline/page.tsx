@@ -13,7 +13,7 @@ import { PipelineBoard } from "@/features/pipeline/components/pipeline-board";
 import { PipelineFilters } from "@/features/pipeline/components/pipeline-filters";
 import { getPipelineBoard } from "@/features/pipeline/queries/get-pipeline-board";
 import { parsePipelineFilters } from "@/features/pipeline/schemas/pipeline-filters-schema";
-import { getUserOptions } from "@/features/users/queries/get-assignable-users";
+import { getSellerOptions } from "@/features/users/queries/get-assignable-users";
 import { can } from "@/lib/permissions/can";
 import { getDataScope } from "@/lib/permissions/scope";
 import { requireTenantContextOrRedirect } from "@/lib/tenant/get-tenant-context";
@@ -31,7 +31,7 @@ export default async function PipelinePage(props: PageProps<"/pipeline">) {
   const [board, branchOptions, userOptions, inactiveStageIds] = await Promise.all([
     getPipelineBoard(ctx, filters),
     tenantWide ? getBranchOptions(ctx) : Promise.resolve([]),
-    getUserOptions(ctx),
+    getSellerOptions(ctx),
     canManageCatalogs ? getInactiveStageIds(ctx) : Promise.resolve([]),
   ]);
 

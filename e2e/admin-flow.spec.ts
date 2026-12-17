@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { USERS, login, uniqueSuffix } from "./helpers";
+import { USERS, login, loginFirstTime, uniqueSuffix } from "./helpers";
 
 test.describe("administración", () => {
   test("admin crea un vendedor y éste puede iniciar sesión con su alcance", async ({ page }) => {
@@ -23,7 +23,7 @@ test.describe("administración", () => {
     await expect(page.getByRole("cell", { name: email })).toBeVisible();
 
     await page.context().clearCookies();
-    await login(page, email);
+    await loginFirstTime(page, email, "Propia-e2e-123!");
     await expect(page.getByText("Vendedor · Sucursal Norte")).toBeVisible();
     await page.goto("/prospects");
     await expect(page.getByText("Sin prospectos")).toBeVisible();

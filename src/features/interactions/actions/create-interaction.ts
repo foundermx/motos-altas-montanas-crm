@@ -6,16 +6,52 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/db/client";
 import { interactions } from "@/db/schema/interactions";
 import { prospects } from "@/db/schema/prospects";
-import { assertCatalogItem } from "@/features/catalogs/queries/get-catalog-options";
+import type { Prospect } from "@/db/schema/prospects";
+import {
+  assertCatalogItem,
+  getStageOrThrow,
+} from "@/features/catalogs/queries/get-catalog-options";
 import { getProspectOrThrow } from "@/features/prospects/queries/get-prospect-or-throw";
+import { applyStageChange } from "@/features/prospects/services/change-stage";
+import { outcomeStageOffer } from "@/features/prospects/services/stage-history-rules";
 import { recordActivity } from "@/lib/audit";
 import { runAction } from "@/lib/actions/run-action";
+import { AppError } from "@/lib/errors/app-error";
+import { assertCan } from "@/lib/permissions/can";
+import type { TenantContext } from "@/lib/tenant/types";
 import { fullName } from "@/lib/utils/format";
 
 import { getCatalogLabels } from "../queries/get-interaction-or-throw";
 import { createInteractionSchema } from "../schemas/interaction-schema";
 
-/** Logs an interaction with a prospect. The actor is always the author (`userId = ctx.userId`). */
+/** "Mover a <etapa>": only the stage the outcome leads to, when it is further along. */
+async function outcomeStageMove(
+  ctx: TenantContext,
+  prospect: Prospect,
+  outcomeStageId: string | null,
+  stageId: string,
+) {
+  assertCan(ctx, "prospects:update");
+  if (outcomeStageId !== stageId) {
+    throw AppError.validation("Ese resultado no lleva a esa etapa", {
+      stageId: ["Ese resultado no lleva a esa etapa"],
+    });
+  }
+  const [from, to] = await Promise.all([
+    getStageOrThrow(ctx, prospect.stageId),
+    getStageOrThrow(ctx, stageId),
+  ]);
+  if (!outcomeStageOffer(from, to)) {
+    throw AppError.businessRule("El prospecto ya está en esa etapa o más adelante");
+  }
+  return { from, to };
+}
+
+/**
+ * Logs an interaction with a prospect. The actor is always the author (`userId = ctx.userId`).
+ * With `stageId` (the outcome's "Lleva a la etapa", kept checked in the form) the prospect moves
+ * to that stage in the same transaction, through the regular `applyStageChange`.
+ */
 export async function createInteraction(input: unknown) {
   return runAction(
     {
@@ -24,7 +60,12 @@ export async function createInteraction(input: unknown) {
       handler: async ({ input, ctx }) => {
         const prospect = await getProspectOrThrow(ctx, input.prospectId);
         await assertCatalogItem(ctx, "interaction_type", input.typeId);
-        if (input.outcomeId) await assertCatalogItem(ctx, "interaction_outcome", input.outcomeId);
+        const outcome = input.outcomeId
+          ? await assertCatalogItem(ctx, "interaction_outcome", input.outcomeId)
+          : null;
+        const move = input.stageId
+          ? await outcomeStageMove(ctx, prospect, outcome?.stageId ?? null, input.stageId)
+          : null;
         const labels = await getCatalogLabels(ctx, [input.typeId, input.outcomeId ?? ""]);
         const typeLabel = labels.get(input.typeId) ?? "Interacción";
         const outcomeLabel = input.outcomeId ? (labels.get(input.outcomeId) ?? null) : null;
@@ -68,11 +109,13 @@ export async function createInteraction(input: unknown) {
               occurredAt: occurredAtIso,
             },
           });
+          if (move) await applyStageChange(tx, ctx, prospect, move.to, { fromStage: move.from });
           return row.id;
         });
 
         revalidatePath(`/prospects/${prospect.id}`);
         revalidatePath("/prospects");
+        if (move) revalidatePath("/pipeline");
         return { id };
       },
     },

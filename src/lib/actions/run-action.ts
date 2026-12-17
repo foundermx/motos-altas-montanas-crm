@@ -22,6 +22,8 @@ export type ActionConfig<TSchema extends z.ZodType, TOutput> = {
   schema: TSchema;
   /** Coarse permission gate, checked before the handler. Fine-grained scope lives in the handler. */
   permission?: Permission;
+  /** Only for the password change itself: runs even while the password is still temporary. */
+  allowTemporaryPassword?: boolean;
   handler: (args: ActionHandlerArgs<z.output<TSchema>>) => Promise<TOutput>;
 };
 
@@ -40,6 +42,9 @@ export async function runAction<TSchema extends z.ZodType, TOutput>(
 ): Promise<ActionResult<TOutput>> {
   try {
     const ctx = await requireTenantContext();
+    if (ctx.user.mustChangePassword && !config.allowTemporaryPassword) {
+      throw AppError.forbidden("Cambia tu contraseña temporal para continuar");
+    }
     if (config.permission) assertCan(ctx, config.permission);
 
     const parsed = config.schema.safeParse(rawInput);

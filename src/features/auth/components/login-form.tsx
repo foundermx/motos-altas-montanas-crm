@@ -140,7 +140,7 @@ export function LoginForm({
               <input
                 type="checkbox"
                 name="rememberMe"
-                defaultChecked={state?.rememberMe ?? true}
+                defaultChecked={state?.rememberMe ?? false}
                 className="accent-primary size-4.5 cursor-pointer"
               />
               Recordarme

@@ -19,11 +19,13 @@ import { updateFollowUpSchema } from "../schemas/follow-up-schema";
 import {
   exceedsFollowUpHorizon,
   isOverdueLocked,
+  isPastDueAt,
   latestRescheduleDueAt,
   MAX_FOLLOW_UP_MONTHS_AHEAD,
   MAX_OVERDUE_RESCHEDULES,
   MIN_OVERDUE_NOTE_LENGTH,
   overdueReschedulesLeft,
+  PAST_DUE_AT_MESSAGE,
   tenantFollowUpRescheduleDays,
 } from "../services/follow-up-limits";
 import { revalidateFollowUpPaths } from "../services/revalidate";
@@ -75,6 +77,9 @@ export async function updateFollowUp(input: unknown) {
         const now = new Date();
         const dueChanges =
           patch.dueAt !== undefined && patch.dueAt.getTime() !== before.dueAt.getTime();
+        if (dueChanges && isPastDueAt(patch.dueAt!, now)) {
+          throw AppError.validation(PAST_DUE_AT_MESSAGE, { dueAt: [PAST_DUE_AT_MESSAGE] });
+        }
         if (dueChanges && exceedsFollowUpHorizon(patch.dueAt!, now)) {
           throw AppError.validation(`Máximo ${MAX_FOLLOW_UP_MONTHS_AHEAD} meses a futuro`, {
             dueAt: [`Máximo ${MAX_FOLLOW_UP_MONTHS_AHEAD} meses a futuro`],

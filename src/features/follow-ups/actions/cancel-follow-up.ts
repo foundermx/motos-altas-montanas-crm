@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
 import { db } from "@/db/client";
 import { followUps } from "@/db/schema/follow-ups";
@@ -10,15 +10,15 @@ import { runAction } from "@/lib/actions/run-action";
 
 import { overdueCutoff } from "../queries/count-overdue-follow-ups";
 import { getFollowUpOrThrow } from "../queries/get-follow-up-or-throw";
-import { followUpIdSchema } from "../schemas/follow-up-schema";
+import { cancelFollowUpSchema } from "../schemas/follow-up-schema";
 import { isOverdueLocked } from "../services/follow-up-limits";
 import { revalidateFollowUpPaths } from "../services/revalidate";
 
-/** Cancels a pending follow-up (kept for history; use delete to remove it). */
+/** Cancels a pending follow-up with a reason. Follow-ups are never deleted: the row stays as history. */
 export async function cancelFollowUp(input: unknown) {
   return runAction(
     {
-      schema: followUpIdSchema,
+      schema: cancelFollowUpSchema,
       permission: "follow_ups:manage",
       handler: async ({ input, ctx }) => {
         const { followUp, prospect } = await getFollowUpOrThrow(ctx, input.id);
@@ -33,7 +33,10 @@ export async function cancelFollowUp(input: unknown) {
         await db.transaction(async (tx) => {
           const updated = await tx
             .update(followUps)
-            .set({ status: "cancelled" })
+            .set({
+              status: "cancelled",
+              notes: sql`concat_ws(E'\n', ${followUps.notes}, ${`Cancelado: ${input.reason}`})`,
+            })
             .where(
               and(
                 eq(followUps.id, followUp.id),
@@ -54,7 +57,11 @@ export async function cancelFollowUp(input: unknown) {
             entityLabel: followUp.title,
             branchId: prospect.branchId,
             changes: { status: { from: followUp.status, to: "cancelled" } },
-            metadata: { prospectId: prospect.id },
+            metadata: {
+              prospectId: prospect.id,
+              reason: input.reason,
+              assignedUserId: followUp.assignedUserId,
+            },
           });
         });
         revalidateFollowUpPaths(prospect.id);

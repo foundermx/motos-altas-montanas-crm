@@ -103,6 +103,7 @@ export default async function ProspectDetailPage(props: PageProps<"/prospects/[i
                   deleteAvailableAt: prospect.deleteAvailableAt.toISOString(),
                   deletableNow: prospect.deletableNow,
                   isConverted: prospect.isConverted,
+                  hasInteractions: prospect.hasInteractions,
                 }}
                 initial={{
                   id: prospect.id,
@@ -141,7 +142,11 @@ export default async function ProspectDetailPage(props: PageProps<"/prospects/[i
 
         <div className="grid gap-4 xl:grid-cols-2">
           <Suspense fallback={<SectionSkeleton title="Interacciones" />}>
-            <ProspectInteractionsSection prospectId={prospect.id} canEdit={canEdit} />
+            <ProspectInteractionsSection
+              prospectId={prospect.id}
+              stageId={prospect.stageId}
+              canEdit={canEdit}
+            />
           </Suspense>
           <Suspense fallback={<SectionSkeleton title="Seguimientos" />}>
             <ProspectFollowUpsSection prospectId={prospect.id} canEdit={canEdit} />

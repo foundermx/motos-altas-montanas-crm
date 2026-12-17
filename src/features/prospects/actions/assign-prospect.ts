@@ -28,9 +28,9 @@ export async function assignProspect(input: unknown) {
         if (before.assignedUserId === input.assignedUserId) return { id: input.id, changed: false };
 
         // Assignee must be assignable for the prospect's branch within the actor's scope.
-        const to = input.assignedUserId
-          ? await assertAssignable(ctx, input.assignedUserId, before.branchId)
-          : null;
+        const to = await assertAssignable(ctx, input.assignedUserId, before.branchId, {
+          sellersOnly: true,
+        });
         const blockedAssignee = await blockedAssigneeAudit(ctx, to);
         const names = await getMemberNames(ctx, [before.assignedUserId]);
         const fromName = before.assignedUserId ? (names.get(before.assignedUserId) ?? null) : null;

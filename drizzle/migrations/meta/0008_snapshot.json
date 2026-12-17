@@ -1,5 +1,5 @@
 {
-  "id": "b5106a49-d28e-4005-99aa-f24ce1a057bf",
+  "id": "e07d0e71-1273-445e-8e16-40ad5ae6befe",
   "prevId": "71dfba83-0d34-4aa7-bb59-8da5ff8cf4a1",
   "version": "7",
   "dialect": "postgresql",
@@ -632,27 +632,6 @@
         }
       },
       "indexes": {
-        "memberships_tenant_whatsapp_unique": {
-          "name": "memberships_tenant_whatsapp_unique",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "nullif(right(regexp_replace(\"whatsapp_phone\", '\\D', '', 'g'), 10), '')",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "memberships_user_id_idx": {
           "name": "memberships_user_id_idx",
           "columns": [
@@ -933,6 +912,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "stage_id": {
+          "name": "stage_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "sort_order": {
           "name": "sort_order",
           "type": "integer",
@@ -997,6 +982,21 @@
             "id"
           ],
           "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "catalog_items_tenant_stage_fk": {
+          "name": "catalog_items_tenant_stage_fk",
+          "tableFrom": "catalog_items",
+          "tableTo": "pipeline_stages",
+          "columnsFrom": [
+            "tenant_id",
+            "stage_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "restrict",
           "onUpdate": "no action"
         }
       },

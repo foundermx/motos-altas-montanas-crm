@@ -9,7 +9,7 @@ import { pipelineStages, type PipelineStageCategory } from "@/db/schema/catalogs
 import { followUps } from "@/db/schema/follow-ups";
 import { products } from "@/db/schema/products";
 import { prospectProducts, prospects, type LeadTemperature } from "@/db/schema/prospects";
-import { getUserOptions } from "@/features/users/queries/get-assignable-users";
+import { getSellerOptions } from "@/features/users/queries/get-assignable-users";
 import { resolveBranchFilter, scopeCondition } from "@/lib/permissions/scope";
 import type { TenantContext } from "@/lib/tenant/types";
 import { resolvePeriod, type DateRange } from "@/lib/utils/date-range";
@@ -99,7 +99,7 @@ export async function listProspects(
 
   // Seller filter is honored only for members the actor may see; otherwise silently ignored.
   if (filters.assignedUserId) {
-    const visible = await getUserOptions(ctx);
+    const visible = await getSellerOptions(ctx);
     if (visible.some((u) => u.id === filters.assignedUserId)) {
       conditions.push(eq(prospects.assignedUserId, filters.assignedUserId));
     }

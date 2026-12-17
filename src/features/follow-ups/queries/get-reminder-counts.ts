@@ -1,25 +1,26 @@
 import "server-only";
 
 import { and, eq, sql } from "drizzle-orm";
-import { endOfDay, startOfDay } from "date-fns";
 
 import { db } from "@/db/client";
 import { followUps } from "@/db/schema/follow-ups";
 import { prospects } from "@/db/schema/prospects";
 import { scopeCondition } from "@/lib/permissions/scope";
 import type { TenantContext } from "@/lib/tenant/types";
-import { inZone, tenantTimeZone } from "@/lib/utils/time-zone";
+import { tenantTimeZone } from "@/lib/utils/time-zone";
+
+import { agendaBounds } from "../services/bucket-follow-ups";
 
 export type ReminderCounts = { overdue: number; today: number };
 
 /**
  * In-app reminder counters for the current user's OWN pending follow-ups (sidebar badge):
- * overdue = due before the start of today, today = due sometime today. Tenant time zone.
+ * same buckets as the agenda (`agendaBounds`): overdue = past due, today = from now to end of day.
  */
 export async function getReminderCounts(ctx: TenantContext): Promise<ReminderCounts> {
-  const now = inZone(new Date(), tenantTimeZone(ctx));
-  const dayStart = startOfDay(now).toISOString();
-  const dayEnd = endOfDay(now).toISOString();
+  const bounds = agendaBounds(new Date(), tenantTimeZone(ctx));
+  const dayStart = bounds.overdueBefore.toISOString();
+  const dayEnd = bounds.todayEnd.toISOString();
 
   const [row] = await db
     .select({

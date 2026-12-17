@@ -61,8 +61,36 @@
     {
       "idx": 8,
       "version": "7",
-      "when": 1797470821897,
-      "tag": "0008_unique_whatsapp_phone",
+      "when": 1797471245786,
+      "tag": "0008_outcome_stage",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797471819053,
+      "tag": "0009_interaction_soft_delete",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797473286570,
+      "tag": "0010_normalize_prospect_phones",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797480367201,
+      "tag": "0011_unique_whatsapp_phone",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797480378299,
+      "tag": "0012_temporary_password",
       "breakpoints": true
     }
   ]

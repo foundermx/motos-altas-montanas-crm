@@ -1,7 +1,10 @@
+import { Info } from "lucide-react";
+
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatPercent } from "@/lib/utils/format";
 
-import { CONVERSION_RATE_LABEL } from "../lib/metrics";
+import { CONVERSION_FORMULA } from "../lib/metrics";
 
 const TICKS = 25;
 const SCALE = [0, 25, 50, 75, 100];
@@ -18,16 +21,27 @@ function dial(value: number, radius: number) {
 }
 
 /** Half dial of rounded ticks. The real number stays as text; the dial only draws it. */
-export function ConversionGauge({ value }: { value: number | null }) {
-  // More sales than new prospects in a period reads above 100%: the dial tops out, the text doesn't.
-  const filled = Math.round((Math.min(value ?? 0, 100) / 100) * TICKS);
+export function ConversionGauge({ value, caption }: { value: number | null; caption: string }) {
+  const filled = Math.round(((value ?? 0) / 100) * TICKS);
   const arcStart = dial(0, ARC_RADIUS);
   const arcEnd = dial(100, ARC_RADIUS);
 
   return (
     <Card className="min-w-0">
       <CardHeader>
-        <CardTitle>Tasa de conversión</CardTitle>
+        <CardTitle className="flex items-center gap-2">
+          Tasa de conversión
+          <Tooltip>
+            <TooltipTrigger
+              type="button"
+              aria-label="Cómo se calcula"
+              className="text-muted-foreground hover:text-foreground rounded-full"
+            >
+              <Info className="size-4" />
+            </TooltipTrigger>
+            <TooltipContent className="max-w-xs">{CONVERSION_FORMULA}</TooltipContent>
+          </Tooltip>
+        </CardTitle>
       </CardHeader>
       <CardContent className="flex flex-1 items-center justify-center">
         <div className="relative w-full max-w-[32rem]">
@@ -75,9 +89,7 @@ export function ConversionGauge({ value }: { value: number | null }) {
             <p className="text-4xl leading-none font-bold tracking-tight md:text-5xl">
               {formatPercent(value)}
             </p>
-            <p className="text-muted-foreground text-xs leading-tight md:text-sm">
-              {CONVERSION_RATE_LABEL}
-            </p>
+            <p className="text-muted-foreground text-xs leading-tight md:text-sm">{caption}</p>
           </div>
         </div>
       </CardContent>

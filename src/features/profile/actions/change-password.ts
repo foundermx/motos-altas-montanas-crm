@@ -1,5 +1,6 @@
 "use server";
 
+import { markPasswordTemporary } from "@/lib/auth/set-user-password";
 import { APIError } from "better-auth";
 import { headers } from "next/headers";
 
@@ -20,6 +21,7 @@ export async function changePassword(input: unknown) {
   return runAction(
     {
       schema: changePasswordSchema,
+      allowTemporaryPassword: true,
       handler: async ({ input, ctx }) => {
         try {
           await auth.api.changePassword({
@@ -47,6 +49,7 @@ export async function changePassword(input: unknown) {
           throw error;
         }
 
+        await markPasswordTemporary(ctx.userId, false);
         await recordActivity(db, {
           tenantId: ctx.tenantId,
           actorUserId: ctx.userId,

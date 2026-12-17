@@ -11,7 +11,12 @@ import { AppError } from "@/lib/errors/app-error";
 import { fullName } from "@/lib/utils/format";
 
 import { createFollowUpSchema } from "../schemas/follow-up-schema";
-import { exceedsFollowUpHorizon, MAX_FOLLOW_UP_MONTHS_AHEAD } from "../services/follow-up-limits";
+import {
+  exceedsFollowUpHorizon,
+  isPastDueAt,
+  MAX_FOLLOW_UP_MONTHS_AHEAD,
+  PAST_DUE_AT_MESSAGE,
+} from "../services/follow-up-limits";
 import { revalidateFollowUpPaths } from "../services/revalidate";
 
 /** Schedules a follow-up for a prospect. Default assignee: the prospect's seller, else the actor. */
@@ -21,7 +26,11 @@ export async function createFollowUp(input: unknown) {
       schema: createFollowUpSchema,
       permission: "follow_ups:manage",
       handler: async ({ input, ctx }) => {
-        if (exceedsFollowUpHorizon(input.dueAt, new Date())) {
+        const now = new Date();
+        if (isPastDueAt(input.dueAt, now)) {
+          throw AppError.validation(PAST_DUE_AT_MESSAGE, { dueAt: [PAST_DUE_AT_MESSAGE] });
+        }
+        if (exceedsFollowUpHorizon(input.dueAt, now)) {
           throw AppError.validation(`Máximo ${MAX_FOLLOW_UP_MONTHS_AHEAD} meses a futuro`, {
             dueAt: [`Máximo ${MAX_FOLLOW_UP_MONTHS_AHEAD} meses a futuro`],
           });

@@ -30,6 +30,8 @@ test.describe("reglas de la revisión del cliente", () => {
       .click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByRole("button", { name: "Completar" })).toBeDisabled();
+    // The disabled button explains itself.
+    await expect(dialog.getByText("Escribe al menos 5 caracteres (llevas 0).")).toBeVisible();
     await dialog.getByLabel("Qué pasó").fill("Le llamé y no contestó");
     await expect(dialog.getByRole("button", { name: "Completar" })).toBeEnabled();
   });

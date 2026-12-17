@@ -3,11 +3,12 @@ import type { CreditStatus, LeadTemperature, PaymentMethod } from "@/db/schema/p
 /**
  * Lead temperature rules (pure; shared by the form and the server):
  *  - Frío: basic data only.
- *  - Tibio: purchase date and product defined, email captured, payment method chosen
- *    (financed ⇒ financing company + credit status).
+ *  - Tibio: `WARM_REQUIREMENTS` (financed ⇒ financing company + credit status as well).
  *  - Caliente: Tibio + credit approved or down payment made — ready to close.
- * The seller sets the temperature; the system suggests it and rejects one whose data is missing.
+ * The seller sets the temperature; the system suggests the highest one the data meets, rejects
+ * one whose data is missing and only warns when the seller keeps a lower one (ADR 009).
  * Exception: an approved credit moves the lead to Caliente automatically (`forcedTemperature`).
+ * The validation, the help text and the suggestion all read `WARM_REQUIREMENTS`.
  */
 export type TemperatureProfile = {
   email?: string | null;
@@ -21,32 +22,86 @@ export type TemperatureProfile = {
 
 export type TemperatureIssue = { field: keyof TemperatureProfile; message: string };
 
+const financed = (p: TemperatureProfile) => p.paymentMethod === "financed";
+
+/** What a Tibio lead needs (`when`: only in that case). Caliente needs it too. */
+const WARM_REQUIREMENTS: readonly {
+  field: keyof TemperatureProfile;
+  label: string;
+  when?: (p: TemperatureProfile) => boolean;
+}[] = [
+  { field: "email", label: "Correo" },
+  { field: "productId", label: "Moto de interés" },
+  { field: "expectedPurchaseDate", label: "Fecha estimada de compra" },
+  { field: "paymentMethod", label: "Método de pago" },
+  { field: "financingCompanyId", label: "Financiera", when: financed },
+  { field: "creditStatus", label: "Estatus del crédito", when: financed },
+];
+const HOT_REQUIREMENT = "crédito aprobado o enganche";
+
 export function temperatureIssues(
   temperature: LeadTemperature,
   p: TemperatureProfile,
 ): TemperatureIssue[] {
   if (temperature === "cold") return [];
   // Messages never name the level: tenants may rename them (`resolveTemperatureLabels`).
-  const issues: TemperatureIssue[] = [];
-  const require = (ok: unknown, field: keyof TemperatureProfile, what: string) => {
-    if (!ok) issues.push({ field, message: `${what} es requerido para esta temperatura` });
-  };
-  require(p.email, "email", "Correo");
-  require(p.productId, "productId", "Moto de interés");
-  require(p.expectedPurchaseDate, "expectedPurchaseDate", "Fecha estimada de compra");
-  require(p.paymentMethod, "paymentMethod", "Método de pago");
-  if (p.paymentMethod === "financed") {
-    require(p.financingCompanyId, "financingCompanyId", "Financiera");
-    require(p.creditStatus, "creditStatus", "Estatus del crédito");
-  }
+  const issues: TemperatureIssue[] = WARM_REQUIREMENTS.filter(
+    (r) => (r.when?.(p) ?? true) && !p[r.field],
+  ).map((r) => ({ field: r.field, message: `${r.label} es requerido para esta temperatura` }));
   // A credit status left over from switching to cash does not count: it is cleared on save.
   if (temperature === "hot" && !forcedTemperature(p) && !p.hasDownPayment) {
     issues.push({
-      field: p.paymentMethod === "financed" ? "creditStatus" : "hasDownPayment",
-      message: "La temperatura más alta requiere crédito aprobado o enganche apartado",
+      field: financed(p) ? "creditStatus" : "hasDownPayment",
+      message: `La temperatura más alta requiere ${HOT_REQUIREMENT} apartado`,
     });
   }
   return issues;
+}
+
+/** "a, b y c". */
+function joinEs(items: string[]): string {
+  return items.length <= 1
+    ? (items[0] ?? "")
+    : `${items.slice(0, -1).join(", ")} y ${items.at(-1)}`;
+}
+
+/** What each level asks for, written from the same requirements (tenant's level names). */
+export function temperatureRequirements(
+  labels: Record<LeadTemperature, { label: string }>,
+): Record<LeadTemperature, string> {
+  const lower = (when: boolean) =>
+    WARM_REQUIREMENTS.filter((r) => Boolean(r.when) === when).map((r) => r.label.toLowerCase());
+  return {
+    cold: "solo datos básicos",
+    warm: `${joinEs(lower(false))}; si es financiado, también ${joinEs(lower(true))}`,
+    hot: `lo de ${labels.warm.label} más ${HOT_REQUIREMENT}`,
+  };
+}
+
+/** Help under the temperature picker in the prospect form. */
+export function temperatureHelp(labels: Record<LeadTemperature, { label: string }>): string {
+  const req = temperatureRequirements(labels);
+  return (
+    `${labels.cold.label}: ${req.cold}. ${labels.warm.label}: ${req.warm}. ` +
+    `${labels.hot.label}: ${req.hot}. ` +
+    "Se sugiere la temperatura que cumplen los datos; puedes guardar una menor."
+  );
+}
+
+/** Fields the temperature makes required (the form marks them with *). */
+export function temperatureRequiredFields(
+  temperature: LeadTemperature,
+  p: TemperatureProfile,
+): Set<keyof TemperatureProfile> {
+  if (temperature === "cold") return new Set();
+  return new Set(WARM_REQUIREMENTS.filter((r) => r.when?.(p) ?? true).map((r) => r.field));
+}
+
+const RANK: Record<LeadTemperature, number> = { cold: 0, warm: 1, hot: 2 };
+
+/** The seller kept a lower temperature than the data meets: allowed, the form only warns. */
+export function isBelowSuggestion(selected: LeadTemperature, suggested: LeadTemperature): boolean {
+  return RANK[selected] < RANK[suggested];
 }
 
 /** Highest temperature the captured data supports. */

@@ -29,6 +29,7 @@ import { applyFieldErrors } from "@/lib/forms/apply-field-errors";
 import { createFollowUp } from "../actions/create-follow-up";
 import { updateFollowUp } from "../actions/update-follow-up";
 import { followUpFormSchema, type FollowUpFormValues } from "../schemas/follow-up-schema";
+import { defaultFollowUpDueAt } from "../services/follow-up-limits";
 
 export type FollowUpFormContext = {
   prospectId: string;
@@ -110,13 +111,15 @@ function FollowUpForm({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [serverError, setServerError] = useState<ActionError | null>(null);
+  /** Earliest pickable moment: the picker greys out past days (the server rejects them too). */
+  const [minDueAt] = useState(() => toDateTimeLocalValue(new Date()));
 
   const form = useForm<FollowUpFormValues>({
     resolver: zodResolver(followUpFormSchema),
     defaultValues: {
       title: followUp?.title ?? "",
       typeId: followUp?.typeId ?? "",
-      dueAt: toDateTimeLocalValue(followUp?.dueAt ?? defaultDueAt()),
+      dueAt: toDateTimeLocalValue(followUp?.dueAt ?? defaultFollowUpDueAt(new Date())),
       assignedUserId: followUp?.assignedUserId ?? context.defaultAssigneeId,
       notes: followUp?.notes ?? "",
     },
@@ -156,7 +159,9 @@ function FollowUpForm({
           name="title"
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="fu-title">Título</FieldLabel>
+              <FieldLabel htmlFor="fu-title" data-required>
+                Título
+              </FieldLabel>
               <Input
                 id="fu-title"
                 {...field}
@@ -192,10 +197,13 @@ function FollowUpForm({
             name="dueAt"
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="fu-due">Fecha y hora</FieldLabel>
+                <FieldLabel htmlFor="fu-due" data-required>
+                  Fecha y hora
+                </FieldLabel>
                 <Input
                   id="fu-due"
                   type="datetime-local"
+                  min={minDueAt}
                   {...field}
                   aria-invalid={fieldState.invalid}
                 />
@@ -209,7 +217,9 @@ function FollowUpForm({
           name="assignedUserId"
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="fu-assignee">Responsable</FieldLabel>
+              <FieldLabel htmlFor="fu-assignee" data-required>
+                Responsable
+              </FieldLabel>
               <OptionSelect
                 id="fu-assignee"
                 value={field.value}
@@ -243,12 +253,4 @@ function FollowUpForm({
       </DialogFooter>
     </form>
   );
-}
-
-/** Tomorrow at 10:00 local time — a sensible default for a new task. */
-function defaultDueAt(): Date {
-  const d = new Date();
-  d.setDate(d.getDate() + 1);
-  d.setHours(10, 0, 0, 0);
-  return d;
 }

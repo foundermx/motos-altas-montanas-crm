@@ -1,8 +1,10 @@
 import "server-only";
 
-import { and, eq } from "drizzle-orm";
+import { and, count, eq, isNull, sql } from "drizzle-orm";
 
 import type { DbExecutor } from "@/db/client";
+import { followUps } from "@/db/schema/follow-ups";
+import { interactions } from "@/db/schema/interactions";
 import { prospects, type Prospect } from "@/db/schema/prospects";
 import { recordActivity } from "@/lib/audit/record-activity";
 import { AppError } from "@/lib/errors/app-error";
@@ -19,6 +21,11 @@ import {
   isReopening,
   REOPEN_FORBIDDEN_MESSAGE,
 } from "./convert-rules";
+import {
+  leavesNewWithoutHistory,
+  NEEDS_INTERACTION_MESSAGE,
+  NEW_CATEGORY,
+} from "./stage-history-rules";
 
 /**
  * Single implementation of a pipeline stage transition (used by the prospect detail, the
@@ -46,6 +53,21 @@ export async function applyStageChange(
     !can(ctx, "prospects:reopen_converted")
   ) {
     throw AppError.forbidden(REOPEN_FORBIDDEN_MESSAGE);
+  }
+  if (fromStage.category === NEW_CATEGORY && toStage.category !== NEW_CATEGORY) {
+    const [logged] = await tx
+      .select({ total: count() })
+      .from(interactions)
+      .where(
+        and(
+          eq(interactions.tenantId, ctx.tenantId),
+          eq(interactions.prospectId, prospect.id),
+          isNull(interactions.deletedAt),
+        ),
+      );
+    if (leavesNewWithoutHistory(fromStage.category, toStage.category, logged?.total ?? 0)) {
+      throw AppError.businessRule(NEEDS_INTERACTION_MESSAGE);
+    }
   }
   const now = new Date();
   const convertedAt =
@@ -83,6 +105,39 @@ export async function applyStageChange(
       ...(lostReason ? { lostReason } : {}),
     },
   });
+
+  // A sale or a lost lead closes its agenda: pending follow-ups are cancelled (never deleted),
+  // so they stop counting in the agenda, the seller block and the daily digest.
+  if (toStage.category === CONVERTED_CATEGORY || toStage.category === CANCELLED_CATEGORY) {
+    const reason = `el prospecto pasó a ${toStage.name}`;
+    const closed = await tx
+      .update(followUps)
+      .set({
+        status: "cancelled",
+        notes: sql`concat_ws(E'\n', ${followUps.notes}, ${`Cancelado automáticamente: ${reason}`})`,
+      })
+      .where(
+        and(
+          eq(followUps.tenantId, ctx.tenantId),
+          eq(followUps.prospectId, prospect.id),
+          eq(followUps.status, "pending"),
+        ),
+      )
+      .returning({ id: followUps.id, title: followUps.title });
+    for (const f of closed) {
+      await recordActivity(tx, {
+        tenantId: ctx.tenantId,
+        actorUserId: ctx.userId,
+        action: "follow_up.cancelled",
+        entityType: "follow_up",
+        entityId: f.id,
+        entityLabel: f.title,
+        branchId: prospect.branchId,
+        changes: { status: { from: "pending", to: "cancelled" } },
+        metadata: { prospectId: prospect.id, reason, automatic: true },
+      });
+    }
+  }
 
   return { changed: true, convertedAt };
 }

@@ -86,6 +86,8 @@ export type CatalogOption = {
   color: string | null;
   sortOrder: number;
   isActive: boolean;
+  /** Interaction outcomes: the stage it leads to ("Lleva a la etapa"). */
+  stageId: string | null;
 };
 
 /** Active items of one catalog type, ordered. */
@@ -100,6 +102,7 @@ export async function getCatalogOptions(
       color: catalogItems.color,
       sortOrder: catalogItems.sortOrder,
       isActive: catalogItems.isActive,
+      stageId: catalogItems.stageId,
     })
     .from(catalogItems)
     .where(
@@ -112,14 +115,17 @@ export async function getCatalogOptions(
     .orderBy(asc(catalogItems.sortOrder), asc(catalogItems.label));
 }
 
-/** Validates that a catalog item id belongs to the tenant and type (for server-side input checks). */
+/**
+ * Validates that a catalog item id belongs to the tenant and type (for server-side input checks).
+ * Returns the item's stage link (interaction outcomes).
+ */
 export async function assertCatalogItem(
   ctx: TenantContext,
   type: CatalogType,
   id: string,
-): Promise<void> {
+): Promise<{ id: string; stageId: string | null }> {
   const [row] = await db
-    .select({ id: catalogItems.id })
+    .select({ id: catalogItems.id, stageId: catalogItems.stageId })
     .from(catalogItems)
     .where(
       and(
@@ -130,4 +136,5 @@ export async function assertCatalogItem(
     )
     .limit(1);
   if (!row) throw AppError.validation("Selección inválida", { [`${type}Id`]: ["Valor inválido"] });
+  return row;
 }

@@ -1,10 +1,16 @@
 import { describe, expect, it } from "vitest";
 
+import type { CreditStatus, LeadTemperature, PaymentMethod } from "@/db/schema/prospects";
+
 import {
   forcedTemperature,
+  isBelowSuggestion,
   suggestTemperature,
   temperatureAfterCreditChange,
+  temperatureHelp,
   temperatureIssues,
+  temperatureRequiredFields,
+  type TemperatureProfile,
 } from "../temperature";
 
 const WARM = {
@@ -120,5 +126,111 @@ describe("temperatureAfterCreditChange()", () => {
     expect(
       temperatureAfterCreditChange("cold", { ...financed, creditStatus: "pending" }),
     ).toBeNull();
+  });
+});
+
+const LABELS = { cold: { label: "Frío" }, warm: { label: "Tibio" }, hot: { label: "Caliente" } };
+
+describe("temperatureHelp()", () => {
+  it("states what each level requires, financed included", () => {
+    expect(temperatureHelp(LABELS)).toBe(
+      "Frío: solo datos básicos. Tibio: correo, moto de interés, fecha estimada de compra y " +
+        "método de pago; si es financiado, también financiera y estatus del crédito. Caliente: " +
+        "lo de Tibio más crédito aprobado o enganche. Se sugiere la temperatura que cumplen los " +
+        "datos; puedes guardar una menor.",
+    );
+  });
+
+  it("uses the tenant's names for the levels", () => {
+    const custom = { cold: { label: "Bajo" }, warm: { label: "Medio" }, hot: { label: "Alto" } };
+    expect(temperatureHelp(custom)).toMatch(/^Bajo: .* Medio: .* Alto: lo de Medio/);
+  });
+});
+
+/** Every combination of the data the rules look at. */
+function* profiles(): Generator<TemperatureProfile> {
+  const methods: (PaymentMethod | null)[] = [null, "cash", "financed"];
+  const credits: (CreditStatus | null)[] = [null, "pending", "approved", "rejected"];
+  for (const email of [null, "a@b.mx"])
+    for (const productId of [null, "p1"])
+      for (const expectedPurchaseDate of [null, "2026-12-20"])
+        for (const paymentMethod of methods)
+          for (const financingCompanyId of [null, "f1"])
+            for (const creditStatus of credits)
+              for (const hasDownPayment of [false, true])
+                yield {
+                  email,
+                  productId,
+                  expectedPurchaseDate,
+                  paymentMethod,
+                  financingCompanyId,
+                  creditStatus,
+                  hasDownPayment,
+                };
+}
+
+describe("validation, help and suggestion agree", () => {
+  const ABOVE: Record<LeadTemperature, LeadTemperature | null> = {
+    cold: "warm",
+    warm: "hot",
+    hot: null,
+  };
+  const help = temperatureHelp(LABELS).toLowerCase();
+  /** "Financiera es requerido para…" → "financiera"; the hot rule → "crédito aprobado o enganche". */
+  const subject = (message: string) =>
+    message
+      .replace(/ es requerido para esta temperatura$/, "")
+      .replace(/^La temperatura más alta requiere (.*) apartado$/, "$1")
+      .toLowerCase();
+
+  it("for every combination of captured data", () => {
+    let combinations = 0;
+    for (const p of profiles()) {
+      combinations++;
+      const suggested = suggestTemperature(p);
+      // The suggestion is a level the validation accepts, and the next one up is refused.
+      expect(temperatureIssues(suggested, p)).toEqual([]);
+      const above = ABOVE[suggested];
+      if (above) expect(temperatureIssues(above, p).length).toBeGreaterThan(0);
+      // Whatever the validation can ask for is spelled out in the help.
+      for (const t of ["warm", "hot"] as const) {
+        for (const issue of temperatureIssues(t, p)) expect(help).toContain(subject(issue.message));
+      }
+    }
+    expect(combinations).toBe(384);
+  });
+
+  it("Tibio financiado sin financiera ni estatus: lo pide la validación, lo dice la ayuda, se sugiere Frío", () => {
+    const p = { ...WARM, paymentMethod: "financed" as const };
+    expect(temperatureIssues("warm", p).map((i) => i.field)).toEqual([
+      "financingCompanyId",
+      "creditStatus",
+    ]);
+    expect(help).toContain("si es financiado, también financiera y estatus del crédito");
+    expect(suggestTemperature(p)).toBe("cold");
+  });
+
+  it("con enganche se sugiere Caliente, pero una temperatura menor solo se advierte", () => {
+    const p = { ...WARM, hasDownPayment: true };
+    expect(suggestTemperature(p)).toBe("hot");
+    expect(temperatureIssues("cold", p)).toEqual([]);
+    expect(isBelowSuggestion("cold", "hot")).toBe(true);
+    expect(isBelowSuggestion("hot", "hot")).toBe(false);
+    expect(isBelowSuggestion("hot", "warm")).toBe(false);
+  });
+});
+
+describe("temperatureRequiredFields() — the asterisks follow the same rules", () => {
+  it("Frío asks for nothing extra; Tibio and Caliente for the Tibio data", () => {
+    expect([...temperatureRequiredFields("cold", {})]).toEqual([]);
+    expect([...temperatureRequiredFields("warm", { paymentMethod: "cash" })]).toEqual([
+      "email",
+      "productId",
+      "expectedPurchaseDate",
+      "paymentMethod",
+    ]);
+    expect(temperatureRequiredFields("hot", { paymentMethod: "financed" })).toContain(
+      "financingCompanyId",
+    );
   });
 });

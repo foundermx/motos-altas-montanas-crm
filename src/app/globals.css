@@ -301,6 +301,13 @@
     }
   }
 
+  /* Required field: `<FieldLabel data-required>` gets a red asterisk (also read in its name). */
+  [data-slot="field-label"][data-required]::after {
+    content: "*";
+    margin-inline-start: -0.25rem;
+    color: var(--destructive);
+  }
+
   /* Page forms: every section is a white card on the panel; `data-pair` sections share a row. */
   .form-cards {
     @apply grid gap-4 xl:grid-cols-2;

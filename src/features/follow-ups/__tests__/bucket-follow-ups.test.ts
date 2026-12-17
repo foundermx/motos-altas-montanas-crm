@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  agendaBounds,
   bucketCounts,
   bucketFollowUps,
   bucketFor,
@@ -13,14 +14,26 @@ const now = new Date(2026, 8, 16, 10, 0, 0);
 const at = (y: number, m: number, d: number, h = 9, min = 0) => new Date(y, m - 1, d, h, min);
 
 describe("bucketFor()", () => {
-  it("anything before the start of today is overdue", () => {
+  it("anything before now is overdue, whatever the day", () => {
     expect(bucketFor(at(2026, 9, 15, 23, 59), now)).toBe("overdue");
     expect(bucketFor(at(2026, 1, 1), now)).toBe("overdue");
+    expect(bucketFor(at(2026, 9, 16, 0, 0), now)).toBe("overdue");
+    expect(bucketFor(at(2026, 9, 16, 9, 59), now)).toBe("overdue");
   });
-  it("earlier today is still 'today', not overdue", () => {
-    expect(bucketFor(at(2026, 9, 16, 0, 0), now)).toBe("today");
-    expect(bucketFor(at(2026, 9, 16, 8, 0), now)).toBe("today");
+  it("from now to the end of today is 'today'", () => {
+    expect(bucketFor(at(2026, 9, 16, 10, 0), now)).toBe("today");
     expect(bucketFor(at(2026, 9, 16, 23, 59), now)).toBe("today");
+  });
+  it("in Mexico City: today 12:00 seen at 19:00 is overdue, today 20:00 is today", () => {
+    const tz = "America/Mexico_City";
+    const sevenPm = new Date("2026-12-17T01:00:00.000Z"); // Dec 16, 19:00 CDMX (01:00 UTC next day)
+    expect(bucketFor(new Date("2026-12-16T18:00:00.000Z"), sevenPm, tz)).toBe("overdue");
+    expect(bucketFor(new Date("2026-12-17T02:00:00.000Z"), sevenPm, tz)).toBe("today");
+    expect(bucketFor(new Date("2026-12-17T16:00:00.000Z"), sevenPm, tz)).toBe("upcoming");
+    // SQL counters use the same bounds.
+    const b = agendaBounds(sevenPm, tz);
+    expect(b.overdueBefore).toEqual(sevenPm);
+    expect(b.todayEnd.toISOString()).toBe("2026-12-17T05:59:59.999Z");
   });
   it("tomorrow through today+7 (end of day) is upcoming", () => {
     expect(bucketFor(at(2026, 9, 17, 0, 0), now)).toBe("upcoming");
