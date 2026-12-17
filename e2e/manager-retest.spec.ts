@@ -1,6 +1,47 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+import postgres from "postgres";
 
-import { PASSWORD, USERS, login, uniqueSuffix } from "./helpers";
+import { PASSWORD, USERS, fillProspectForm, login, uniquePhone, uniqueSuffix } from "./helpers";
+
+/** Reads the database of the app under test (`DATABASE_URL`, loaded by playwright.config). */
+async function query<T extends Record<string, unknown>>(
+  run: (sql: postgres.Sql) => Promise<T[]>,
+): Promise<T | undefined> {
+  const sql = postgres(process.env.DATABASE_URL!, { prepare: false, max: 1 });
+  try {
+    return (await run(sql))[0];
+  } finally {
+    await sql.end();
+  }
+}
+
+const pendingFollowUps = async (prospectId: string) =>
+  (
+    await query<{ n: number }>(
+      (sql) =>
+        sql`select count(*)::int as n from follow_ups where prospect_id = ${prospectId} and status = 'pending'`,
+    )
+  )?.n;
+
+async function logInteraction(page: Page, notes: string) {
+  await page.getByRole("button", { name: "Registrar interacción" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Tipo").click();
+  await page.getByRole("option", { name: "Llamada" }).click();
+  await dialog.getByLabel("Notas").fill(notes);
+  await dialog.getByRole("button", { name: "Registrar", exact: true }).click();
+  await expect(dialog).toBeHidden();
+}
+
+/** A lead of the signed-in seller with one logged call (it can leave Nuevo). Returns its id. */
+async function createLeadWithCall(page: Page): Promise<string> {
+  await page.goto("/prospects/new");
+  await fillProspectForm(page, { firstName: `E2E${uniqueSuffix()}`, phone: uniquePhone() });
+  await page.getByRole("button", { name: "Crear prospecto" }).click();
+  await page.waitForURL(/\/prospects\/[0-9a-f-]{36}$/);
+  await logInteraction(page, "Primera llamada E2E");
+  return page.url().split("/").pop()!;
+}
 
 /** Third round of the branch-manager QA (findings 20–26). */
 test.describe("gerente: tercera revisión", () => {
@@ -47,5 +88,38 @@ test.describe("gerente: tercera revisión", () => {
     await expect(page.getByText("Tu acceso está desactivado")).toBeVisible();
     await page.goto("/");
     await expect(page).toHaveURL(/\/login$/);
+  });
+
+  test("el gerente cancela un prospecto de su sucursal y se cierran sus seguimientos", async ({
+    page,
+  }) => {
+    await login(page, USERS.sellerCentro1);
+    const id = await createLeadWithCall(page);
+    await page.getByRole("button", { name: "Programar seguimiento" }).click();
+    const followUp = page.getByRole("dialog");
+    await followUp.getByLabel("Título").fill("Seguimiento E2E");
+    await followUp.getByRole("button", { name: "Programar" }).click();
+    await expect(followUp).toBeHidden();
+    expect(await pendingFollowUps(id)).toBe(1);
+
+    await page.context().clearCookies();
+    await login(page, USERS.branchManagerCentro);
+    await page.goto(`/prospects/${id}`);
+    await page.getByRole("combobox", { name: "Etapa" }).click();
+    await page.getByRole("option", { name: "No interesado" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Motivo de la cancelación").fill("Compró en otra agencia (E2E)");
+    await dialog.getByRole("button", { name: "Cancelar prospecto" }).click();
+    await expect(dialog).toBeHidden();
+    expect(await pendingFollowUps(id)).toBe(0);
+    const history = page.getByRole("region", { name: "Historial de actividad" });
+    await expect(history.getByText("Carla Centro").first()).toBeVisible();
+    await expect(history.getByText("No interesado").first()).toBeVisible();
+
+    // The manager of another branch cannot even open it.
+    await page.context().clearCookies();
+    await login(page, USERS.branchManagerNorte);
+    await page.goto(`/prospects/${id}`);
+    await expect(page.getByText("Página no encontrada")).toBeVisible();
   });
 });

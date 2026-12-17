@@ -28,12 +28,15 @@ import { toast } from "sonner";
 import { reorderStages } from "@/features/catalogs/actions/stage-actions";
 import { changeProspectStage } from "@/features/prospects/actions/change-prospect-stage";
 import { CancelProspectDialog } from "@/features/prospects/components/cancel-prospect-dialog";
-import { CANCELLED_CATEGORY } from "@/features/prospects/services/cancel-rules";
 import {
-  conversionBlocker,
+  CANCEL_FORBIDDEN_MESSAGE,
+  CANCELLED_CATEGORY,
+} from "@/features/prospects/services/cancel-rules";
+import {
   isConversion,
   isReopening,
   REOPEN_FORBIDDEN_MESSAGE,
+  stageConversionBlocker,
 } from "@/features/prospects/services/convert-rules";
 import {
   leavesNewWithoutHistory,
@@ -83,8 +86,9 @@ type Props = {
   canReorder: boolean;
   /** Ids of the tenant's inactive stages: the reorder action expects the full list. */
   inactiveStageIds: string[];
-  /** Only the responsible seller may cancel a lead (move it to a cancelled stage). */
+  /** A lead is cancelled by its seller or, with `prospects:cancel_any`, by a manager. */
   currentUserId: string;
+  canCancelAny: boolean;
 };
 
 type PendingCancel = { prospectId: string; toStageId: string; name: string; stageName: string };
@@ -96,6 +100,7 @@ export function PipelineBoard({
   canReorder,
   inactiveStageIds,
   currentUserId,
+  canCancelAny,
 }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -129,7 +134,7 @@ export function PipelineBoard({
     // Same rules as `applyStageChange`, checked first so the card never jumps and comes back.
     if (target && fromColumn && card) {
       const blocker = isConversion(fromColumn.category, target.category)
-        ? conversionBlocker(card)
+        ? stageConversionBlocker(card)
         : isReopening(fromColumn.category, target.category) && !canReopenConverted
           ? REOPEN_FORBIDDEN_MESSAGE
           : null;
@@ -148,8 +153,8 @@ export function PipelineBoard({
       fromColumn?.category !== CANCELLED_CATEGORY &&
       lostReason === undefined
     ) {
-      if (card?.assignedUserId !== currentUserId) {
-        toast.error("Solo el vendedor responsable puede cancelar el prospecto");
+      if (card?.assignedUserId !== currentUserId && !canCancelAny) {
+        toast.error(CANCEL_FORBIDDEN_MESSAGE);
         return;
       }
       setCancelling({
