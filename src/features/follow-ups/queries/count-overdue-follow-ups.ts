@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, count, eq, isNull, lt } from "drizzle-orm";
+import { and, count, eq, isNull, lt, type SQL } from "drizzle-orm";
 
 import { db, type DbExecutor } from "@/db/client";
 import { followUps } from "@/db/schema/follow-ups";
@@ -16,9 +16,23 @@ export function overdueCutoff(ctx: Pick<TenantContext, "tenant">, now = new Date
 }
 
 /**
- * Pending follow-ups assigned to `userId` whose due date has passed,
- * on live prospects. This is what blocks a seller from registering new prospects.
+ * What blocks a seller from registering prospects: pending follow-ups whose due date has passed, on
+ * live prospects. Shared by the block and by the list of blocked sellers (/authorizations), so both
+ * always agree. Needs `followUps` joined to `prospects`.
  */
+export function blockingFollowUps(
+  ctx: Pick<TenantContext, "tenantId" | "tenant">,
+  now = new Date(),
+): SQL {
+  return and(
+    eq(followUps.tenantId, ctx.tenantId),
+    eq(followUps.status, "pending"),
+    lt(followUps.dueAt, overdueCutoff(ctx, now)),
+    isNull(prospects.deletedAt),
+  )!;
+}
+
+/** How many overdue follow-ups (`blockingFollowUps`) are assigned to `userId`. */
 export async function countOverdueFollowUps(
   ctx: Pick<TenantContext, "tenantId" | "tenant">,
   userId: string,
@@ -31,14 +45,6 @@ export async function countOverdueFollowUps(
       prospects,
       and(eq(prospects.id, followUps.prospectId), eq(prospects.tenantId, followUps.tenantId)),
     )
-    .where(
-      and(
-        eq(followUps.tenantId, ctx.tenantId),
-        eq(followUps.assignedUserId, userId),
-        eq(followUps.status, "pending"),
-        lt(followUps.dueAt, overdueCutoff(ctx)),
-        isNull(prospects.deletedAt),
-      ),
-    );
+    .where(and(blockingFollowUps(ctx), eq(followUps.assignedUserId, userId)));
   return row?.total ?? 0;
 }
