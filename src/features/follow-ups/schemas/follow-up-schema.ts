@@ -70,7 +70,14 @@ export type CompleteFollowUpInput = z.infer<typeof completeFollowUpSchema>;
 
 export const followUpIdSchema = z.object({ id: uuidSchema });
 
-export const followUpStatusFilterSchema = z.enum(["pending", "completed", "cancelled", "all"]);
+/** `overdue` = pending and due before today (tenant time zone): what blocks a seller. */
+export const followUpStatusFilterSchema = z.enum([
+  "pending",
+  "overdue",
+  "completed",
+  "cancelled",
+  "all",
+]);
 export type FollowUpStatusFilter = z.infer<typeof followUpStatusFilterSchema>;
 
 export const agendaViewSchema = z.enum(["list", "board", "week"]);

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, lt, sql } from "drizzle-orm";
 
 import { db, type DbExecutor } from "@/db/client";
 import { memberships, type MembershipRole } from "@/db/schema/memberships";
@@ -30,32 +30,48 @@ export type NewNotification = {
 
 /**
  * Inserts notifications for members of one tenant; duplicates by `dedupeKey` are skipped.
- * Returns the user id of each notification actually inserted (one entry per new row).
+ * With `refreshBefore` (daily jobs), a notice with the same key created before that instant is
+ * refreshed instead: new text, unread again, `createdAt = now`. A stable key therefore keeps one
+ * notice per ongoing state (overdue follow-ups) and a second run on the same day changes nothing.
+ * Returns the user id of each notification inserted or refreshed (one entry per row).
  */
 export async function notify(
   executor: DbExecutor,
   tenantId: string,
   items: NewNotification[],
+  opts: { refreshBefore?: Date; now?: Date } = {},
 ): Promise<string[]> {
   if (items.length === 0) return [];
-  const inserted = await executor
-    .insert(notifications)
-    .values(
-      items.map((n) => ({
-        tenantId,
-        userId: n.userId,
-        kind: n.kind,
-        title: n.title,
-        body: n.body ?? null,
-        href: n.href ?? null,
-        dedupeKey: n.dedupeKey ?? null,
-      })),
-    )
-    .onConflictDoNothing({
-      target: [notifications.tenantId, notifications.userId, notifications.dedupeKey],
-    })
-    .returning({ userId: notifications.userId });
-  return inserted.map((r) => r.userId);
+  const insert = executor.insert(notifications).values(
+    items.map((n) => ({
+      tenantId,
+      userId: n.userId,
+      kind: n.kind,
+      title: n.title,
+      body: n.body ?? null,
+      href: n.href ?? null,
+      dedupeKey: n.dedupeKey ?? null,
+      createdAt: opts.now,
+    })),
+  );
+  const target = [notifications.tenantId, notifications.userId, notifications.dedupeKey];
+  const written = await (
+    opts.refreshBefore
+      ? insert.onConflictDoUpdate({
+          target,
+          set: {
+            kind: sql`excluded.kind`,
+            title: sql`excluded.title`,
+            body: sql`excluded.body`,
+            href: sql`excluded.href`,
+            createdAt: sql`excluded.created_at`,
+            readAt: null,
+          },
+          setWhere: lt(notifications.createdAt, opts.refreshBefore),
+        })
+      : insert.onConflictDoNothing({ target })
+  ).returning({ userId: notifications.userId });
+  return written.map((r) => r.userId);
 }
 
 /** Roles holding a permission, derived from the matrix (never hardcoded role names). */
