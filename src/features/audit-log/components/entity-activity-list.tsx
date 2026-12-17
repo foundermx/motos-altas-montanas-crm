@@ -60,6 +60,13 @@ export async function EntityActivityList({ entityType, entityId, limit = 20, cla
                   <span className="text-muted-foreground font-medium">Sistema</span>
                 )}
                 <span>{actionLabel(item.action).toLowerCase()}</span>
+                {item.action === "interaction.deleted" && item.metadata ? (
+                  // Which one: it no longer shows in the lead's interactions.
+                  <span className="text-muted-foreground">
+                    ({String(item.metadata.typeLabel ?? "Interacción")} del{" "}
+                    {formatDateTime(String(item.metadata.occurredAt ?? ""))})
+                  </span>
+                ) : null}
                 <time
                   dateTime={item.createdAt.toISOString()}
                   title={formatDateTime(item.createdAt)}

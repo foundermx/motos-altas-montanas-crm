@@ -23,11 +23,13 @@ const pendingFollowUps = async (prospectId: string) =>
     )
   )?.n;
 
-async function logInteraction(page: Page, notes: string) {
+/** `occurredAt`: a `datetime-local` value (the browser runs in Mexico City). */
+async function logInteraction(page: Page, notes: string, occurredAt?: string) {
   await page.getByRole("button", { name: "Registrar interacción" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Tipo").click();
   await page.getByRole("option", { name: "Llamada" }).click();
+  if (occurredAt) await dialog.getByLabel("Fecha y hora").fill(occurredAt);
   await dialog.getByLabel("Notas").fill(notes);
   await dialog.getByRole("button", { name: "Registrar", exact: true }).click();
   await expect(dialog).toBeHidden();
@@ -102,6 +104,45 @@ test.describe("gerente: tercera revisión", () => {
     await expect(
       panel.getByText(new RegExp(`^${kpiOverdue} vencidos? · \\d+ para hoy$`)),
     ).toBeVisible();
+  });
+
+  test("borrar la interacción más reciente recalcula el último contacto y queda en el historial", async ({
+    page,
+  }) => {
+    const yesterday = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/Mexico_City",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date(Date.now() - 86_400_000));
+    await login(page, USERS.sellerCentro1);
+    const id = await createLeadWithCall(page); // "Primera llamada E2E", now: the most recent
+    await logInteraction(page, "Llamada de ayer E2E", `${yesterday}T10:00`);
+
+    await page.context().clearCookies();
+    await login(page, USERS.branchManagerCentro);
+    await page.goto(`/prospects/${id}`);
+    await page
+      .getByRole("listitem")
+      .filter({ hasText: "Primera llamada E2E" })
+      .getByRole("button", { name: "Eliminar interacción" })
+      .click();
+    await page.getByRole("button", { name: "Eliminar", exact: true }).click();
+    await expect(page.getByText("Primera llamada E2E")).toHaveCount(0);
+
+    // "Último contacto" falls back to the call that is left (yesterday 10:00).
+    const lead = await query<{ last: Date | null; kept: Date | null }>(
+      (sql) => sql`
+        select p.last_contact_at as last,
+          (select max(i.occurred_at) from interactions i
+            where i.prospect_id = p.id and i.deleted_at is null) as kept
+        from prospects p where p.id = ${id}`,
+    );
+    expect(lead?.kept).not.toBeNull();
+    expect(lead?.last?.toISOString()).toBe(lead?.kept?.toISOString());
+    const history = page.getByRole("region", { name: "Historial de actividad" });
+    await expect(history.getByText("eliminó una interacción")).toBeVisible();
+    await expect(history.getByText("Carla Centro").first()).toBeVisible();
   });
 
   test("el gerente cancela un prospecto de su sucursal y se cierran sus seguimientos", async ({
