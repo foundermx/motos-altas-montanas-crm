@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 
 import { useRouter } from "@/components/layout/navigation-progress";
@@ -94,6 +94,9 @@ export type ProspectFormOptions = {
   /** Sellers cannot choose the assignee. */
   assigneeLocked: boolean;
   defaultStageId: string;
+  /** First interaction of a lead registered past Nuevo (create mode). */
+  interactionTypes: SelectOption[];
+  interactionOutcomes: SelectOption[];
 };
 
 export type ProspectFormInitial = Partial<ProspectFormValues> & {
@@ -151,6 +154,7 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
     zodResolver(
       prospectFormSchemaFor({
         convertedStageIds: mode === "create" ? options.convertedStageIds : [],
+        newStageIds: mode === "create" ? options.newStageIds : null,
         previousPurchaseDate: initial?.expectedPurchaseDate || null,
       }),
     ),
@@ -186,6 +190,8 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
       branchId: initialBranch,
       assignedUserId: initial?.assignedUserId ?? (options.assigneeLocked ? currentUserId : ""),
       stageId: initial?.stageId ?? options.defaultStageId,
+      firstInteractionTypeId: "",
+      firstInteractionOutcomeId: "",
       products: initial?.products?.length ? initial.products : [{ productId: "", quantity: "1" }],
       temperature: initial?.temperature ?? "cold",
       expectedPurchaseDate: initial?.expectedPurchaseDate ?? "",
@@ -199,6 +205,9 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
   });
 
   const branchId = form.watch("branchId");
+  const stageId = useWatch({ control: form.control, name: "stageId" });
+  /** Registered past Nuevo: the alta asks for the first interaction (same rule as the server). */
+  const firstContact = mode === "create" && !!stageId && !options.newStageIds.includes(stageId);
   const assigneeOptions = assigneeOptionsForBranch(options.assignees, branchId ?? "");
   const paymentMethod = form.watch("paymentMethod");
   const temperature = form.watch("temperature");
@@ -498,6 +507,58 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
                 )}
               />
             </div>
+            {firstContact ? (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Controller
+                  control={form.control}
+                  name="firstInteractionTypeId"
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel htmlFor="p-first-type" data-required>
+                        Tipo de la primera interacción
+                      </FieldLabel>
+                      <OptionSelect
+                        id="p-first-type"
+                        value={field.value ?? ""}
+                        onChange={field.onChange}
+                        options={options.interactionTypes}
+                        placeholder="Llamada, mensaje, visita…"
+                        invalid={fieldState.invalid}
+                      />
+                      {fieldState.error ? (
+                        <FieldError>{fieldState.error.message}</FieldError>
+                      ) : null}
+                    </Field>
+                  )}
+                />
+                <Controller
+                  control={form.control}
+                  name="firstInteractionOutcomeId"
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel htmlFor="p-first-outcome" data-required>
+                        Resultado de la primera interacción
+                      </FieldLabel>
+                      <OptionSelect
+                        id="p-first-outcome"
+                        value={field.value ?? ""}
+                        onChange={field.onChange}
+                        options={options.interactionOutcomes}
+                        placeholder="Selecciona el resultado"
+                        invalid={fieldState.invalid}
+                      />
+                      {fieldState.error ? (
+                        <FieldError>{fieldState.error.message}</FieldError>
+                      ) : null}
+                    </Field>
+                  )}
+                />
+                <FieldDescription className="sm:col-span-2">
+                  No inicia en Nuevo: registra cómo fue el primer contacto. Se guarda como
+                  interacción y cuenta como último contacto.
+                </FieldDescription>
+              </div>
+            ) : null}
           </FieldGroup>
         </FieldSet>
       ) : null}

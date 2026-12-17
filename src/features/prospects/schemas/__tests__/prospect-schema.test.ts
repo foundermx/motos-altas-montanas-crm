@@ -371,6 +371,24 @@ describe("prospectFormSchemaFor() — the server's create checks, in the first s
   const WON = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
   const FORM = { ...BASE, products: [{ productId: UUID2, quantity: "1" }], temperature: "cold" };
 
+  it("asks for the first interaction when the lead starts past Nuevo", () => {
+    const NEW = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+    const CONTACTED = "ffffffff-ffff-4fff-8fff-ffffffffffff";
+    const schema = prospectFormSchemaFor({
+      convertedStageIds: [],
+      newStageIds: [NEW],
+      previousPurchaseDate: null,
+    });
+    const r = schema.safeParse({ ...FORM, stageId: CONTACTED });
+    expect(r.error?.issues.map((i) => [i.path.join("."), i.message])).toEqual([
+      ["firstInteractionTypeId", "Tipo de la primera interacción es requerido"],
+      ["firstInteractionOutcomeId", "Resultado de la primera interacción es requerido"],
+    ]);
+    const done = { firstInteractionTypeId: UUID, firstInteractionOutcomeId: UUID3 };
+    expect(schema.safeParse({ ...FORM, stageId: CONTACTED, ...done }).success).toBe(true);
+    expect(schema.safeParse({ ...FORM, stageId: NEW }).success).toBe(true);
+  });
+
   it("adds a past purchase date and a sale without down payment to the field errors", () => {
     const schema = prospectFormSchemaFor({ convertedStageIds: [WON], previousPurchaseDate: null });
     const r = schema.safeParse({

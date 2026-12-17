@@ -22,6 +22,10 @@ import {
 import { conversionBlocker } from "../services/convert-rules";
 import { MAX_PRODUCT_QUANTITY, productLinesIssues } from "../services/product-lines";
 import { isPurchaseDatePast, PURCHASE_DATE_PAST_MESSAGE } from "../services/purchase-date";
+import {
+  FIRST_INTERACTION_OUTCOME_REQUIRED,
+  FIRST_INTERACTION_TYPE_REQUIRED,
+} from "../services/stage-history-rules";
 import { DELETION_NOTE_TOO_SHORT, MIN_DELETION_NOTE_LENGTH } from "../services/prospect-retention";
 import {
   forcedTemperature,
@@ -175,6 +179,9 @@ export const createProspectSchema = prospectFieldsSchema
     assignedUserId: optionalUserId,
     /** Defaults to the tenant's default stage. */
     stageId: optionalUuid,
+    /** Required when the initial stage is past Nuevo (`needsFirstInteraction`). */
+    firstInteractionTypeId: optionalUuid,
+    firstInteractionOutcomeId: optionalUuid,
   })
   .superRefine(refineCommercial)
   .transform(applyForcedTemperature);
@@ -240,6 +247,8 @@ export const prospectFormSchema = z
     branchId: z.string().optional().default(""),
     assignedUserId: z.string().optional().default(""),
     stageId: z.string().optional().default(""),
+    firstInteractionTypeId: z.string().optional().default(""),
+    firstInteractionOutcomeId: z.string().optional().default(""),
     products: z
       .array(
         z.object({
@@ -278,6 +287,8 @@ export type ProspectFormValues = z.input<typeof prospectFormSchema>;
 export function prospectFormSchemaFor(opts: {
   /** Initial stages that make the lead a sale (create mode; empty when editing). */
   convertedStageIds: readonly string[];
+  /** Nuevo stages: any other initial stage needs the first interaction (create mode; null when editing). */
+  newStageIds?: readonly string[] | null;
   /** The saved date: an old date that did not change is not an error. */
   previousPurchaseDate: string | null;
 }) {
@@ -300,6 +311,22 @@ export function prospectFormSchemaFor(opts: {
               : null,
       });
       if (blocker) ctx.addIssue({ code: "custom", message: blocker, path: ["stageId"] });
+    }
+    if (opts.newStageIds && v.stageId && !opts.newStageIds.includes(v.stageId)) {
+      if (!v.firstInteractionTypeId) {
+        ctx.addIssue({
+          code: "custom",
+          message: FIRST_INTERACTION_TYPE_REQUIRED,
+          path: ["firstInteractionTypeId"],
+        });
+      }
+      if (!v.firstInteractionOutcomeId) {
+        ctx.addIssue({
+          code: "custom",
+          message: FIRST_INTERACTION_OUTCOME_REQUIRED,
+          path: ["firstInteractionOutcomeId"],
+        });
+      }
     }
   });
 }

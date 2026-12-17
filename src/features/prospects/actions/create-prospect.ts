@@ -4,6 +4,7 @@ import { pickCreationAssignee } from "../services/assignee-rules";
 import { revalidatePath } from "next/cache";
 
 import { db } from "@/db/client";
+import { interactions } from "@/db/schema/interactions";
 import { prospects } from "@/db/schema/prospects";
 import { getBranchOptions } from "@/features/branches/queries/get-branches";
 import {
@@ -11,6 +12,7 @@ import {
   getDefaultStage,
   getStageOrThrow,
 } from "@/features/catalogs/queries/get-catalog-options";
+import { getCatalogLabels } from "@/features/interactions/queries/get-interaction-or-throw";
 import { assertProductsOfTenant } from "@/features/products/queries/get-product-options";
 import {
   consumeException,
@@ -22,12 +24,14 @@ import { assertAssignable } from "@/features/users/queries/get-assignable-users"
 import { recordActivity } from "@/lib/audit";
 import { runAction } from "@/lib/actions/run-action";
 import { AppError } from "@/lib/errors/app-error";
+import { assertCan } from "@/lib/permissions/can";
 import { canAccessBranch, getDataScope } from "@/lib/permissions/scope";
+import type { TenantContext } from "@/lib/tenant/types";
 import { fullName } from "@/lib/utils/format";
 import { normalizePhone } from "@/lib/utils/phone";
 import { tenantTimeZone } from "@/lib/utils/time-zone";
 
-import { createProspectSchema } from "../schemas/prospect-schema";
+import { createProspectSchema, type CreateProspectInput } from "../schemas/prospect-schema";
 import { allocateProspectFolio } from "../services/allocate-folio";
 import { assertNoDuplicateProspect } from "../services/assert-no-duplicates";
 import { CANCELLED_CATEGORY } from "../services/cancel-rules";
@@ -35,7 +39,34 @@ import { conversionBlocker, CONVERTED_CATEGORY } from "../services/convert-rules
 import { commercialColumns } from "../services/prospect-fields";
 import { assertPurchaseDateNotPast } from "../services/purchase-date";
 import { replaceProductLines } from "../services/save-product-lines";
-import { initialLastContactAt } from "../services/stage-history-rules";
+import {
+  FIRST_INTERACTION_OUTCOME_REQUIRED,
+  FIRST_INTERACTION_TYPE_REQUIRED,
+  initialLastContactAt,
+  needsFirstInteraction,
+} from "../services/stage-history-rules";
+
+/** The first contact of a lead registered past Nuevo: type and outcome, both of this tenant. */
+async function assertFirstInteraction(ctx: TenantContext, input: CreateProspectInput) {
+  const typeId = input.firstInteractionTypeId;
+  const outcomeId = input.firstInteractionOutcomeId;
+  if (!typeId || !outcomeId) {
+    throw AppError.validation("Registra la primera interacción con el prospecto", {
+      ...(typeId ? {} : { firstInteractionTypeId: [FIRST_INTERACTION_TYPE_REQUIRED] }),
+      ...(outcomeId ? {} : { firstInteractionOutcomeId: [FIRST_INTERACTION_OUTCOME_REQUIRED] }),
+    });
+  }
+  assertCan(ctx, "interactions:create");
+  await assertCatalogItem(ctx, "interaction_type", typeId);
+  await assertCatalogItem(ctx, "interaction_outcome", outcomeId);
+  const labels = await getCatalogLabels(ctx, [typeId, outcomeId]);
+  return {
+    typeId,
+    outcomeId,
+    typeLabel: labels.get(typeId) ?? "Interacción",
+    outcomeLabel: labels.get(outcomeId) ?? null,
+  };
+}
 
 export async function createProspect(input: unknown) {
   return runAction(
@@ -89,6 +120,10 @@ export async function createProspect(input: unknown) {
             stageId: ["Elige otra etapa inicial"],
           });
         }
+
+        const firstInteraction = needsFirstInteraction(stage.category)
+          ? await assertFirstInteraction(ctx, input)
+          : null;
 
         if (input.contactMethodId)
           await assertCatalogItem(ctx, "contact_method", input.contactMethodId);
@@ -175,6 +210,36 @@ export async function createProspect(input: unknown) {
                 : {}),
             },
           });
+
+          if (firstInteraction) {
+            const [logged] = await tx
+              .insert(interactions)
+              .values({
+                tenantId: ctx.tenantId,
+                prospectId: row.id,
+                userId: ctx.userId,
+                typeId: firstInteraction.typeId,
+                outcomeId: firstInteraction.outcomeId,
+                occurredAt: now,
+              })
+              .returning({ id: interactions.id });
+            if (!logged) throw new Error("insert returned no row");
+            await recordActivity(tx, {
+              tenantId: ctx.tenantId,
+              actorUserId: ctx.userId,
+              action: "interaction.created",
+              entityType: "interaction",
+              entityId: logged.id,
+              entityLabel: `${firstInteraction.typeLabel} · ${label}`,
+              branchId,
+              metadata: {
+                prospectId: row.id,
+                typeLabel: firstInteraction.typeLabel,
+                outcomeLabel: firstInteraction.outcomeLabel,
+                occurredAt: now.toISOString(),
+              },
+            });
+          }
           return row;
         });
 

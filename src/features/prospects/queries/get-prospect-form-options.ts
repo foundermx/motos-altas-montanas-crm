@@ -30,6 +30,8 @@ export async function getProspectFormOptions(ctx: TenantContext): Promise<Prospe
     branches,
     assignees,
     defaultStage,
+    interactionTypes,
+    interactionOutcomes,
   ] = await Promise.all([
     getCatalogOptions(ctx, "contact_method"),
     getCatalogOptions(ctx, "lead_source"),
@@ -39,6 +41,8 @@ export async function getProspectFormOptions(ctx: TenantContext): Promise<Prospe
     getBranchOptions(ctx),
     getAssignableUsers(ctx, undefined, { sellersOnly: true }),
     getDefaultStage(ctx),
+    getCatalogOptions(ctx, "interaction_type"),
+    getCatalogOptions(ctx, "interaction_outcome"),
   ]);
 
   const pinnedBranch =
@@ -64,5 +68,7 @@ export async function getProspectFormOptions(ctx: TenantContext): Promise<Prospe
     })),
     assigneeLocked: scope.kind === "own",
     defaultStageId: defaultStage.id,
+    interactionTypes: interactionTypes.map((c) => ({ value: c.id, label: c.label })),
+    interactionOutcomes: interactionOutcomes.map((c) => ({ value: c.id, label: c.label })),
   };
 }

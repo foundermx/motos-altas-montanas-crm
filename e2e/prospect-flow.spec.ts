@@ -116,7 +116,7 @@ test.describe("zona horaria del negocio", () => {
 });
 
 test.describe("dashboard y último contacto", () => {
-  test("alta directa en Contactado: el último contacto es el momento del alta", async ({
+  test("alta directa en Contactado: pide la primera interacción y es el último contacto", async ({
     page,
   }) => {
     await login(page, USERS.sellerCentro1);
@@ -125,7 +125,15 @@ test.describe("dashboard y último contacto", () => {
     await page.getByLabel("Etapa inicial").click();
     await page.getByRole("option", { name: "Contactado", exact: true }).click();
     await page.getByRole("button", { name: "Crear prospecto" }).click();
+    await expect(page.getByText("Tipo de la primera interacción es requerido")).toBeVisible();
+    await expect(page.getByText("Resultado de la primera interacción es requerido")).toBeVisible();
+    await page.getByLabel("Tipo de la primera interacción").click();
+    await page.getByRole("option", { name: "Llamada" }).click();
+    await page.getByLabel("Resultado de la primera interacción").click();
+    await page.getByRole("option", { name: "Contestó" }).click();
+    await page.getByRole("button", { name: "Crear prospecto" }).click();
     await page.waitForURL(/\/prospects\/[0-9a-f-]{36}$/);
+    await expect(page.getByText(/Llamada/).first()).toBeVisible();
     const lastContact = page
       .locator("dt", { hasText: "Último contacto" })
       .locator("xpath=following-sibling::dd[1]");
