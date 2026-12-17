@@ -126,6 +126,32 @@ describe("updateFollowUp() due date", () => {
   });
 });
 
+describe("completeFollowUp() needs a note of how it went", () => {
+  it.each([
+    ["missing", undefined],
+    ["empty", ""],
+    ["one letter", "a"],
+    ["short once trimmed", "   ok bien    "],
+  ])("refuses a %s note", async (_case, notes) => {
+    h.followUp.dueAt = new Date(TOMORROW);
+    const r = await completeFollowUp({ id: h.followUp.id, notes });
+    expect(r).toMatchObject({
+      status: "error",
+      error: {
+        code: "VALIDATION",
+        fieldErrors: { notes: ["Escribe cómo fue (mínimo 10 caracteres)"] },
+      },
+    });
+  });
+
+  it("completes it with a note of 10 characters or more", async () => {
+    h.followUp.dueAt = new Date(TOMORROW);
+    expect(
+      await completeFollowUp({ id: h.followUp.id, notes: "Quiere la cotización de contado" }),
+    ).toMatchObject({ status: "success" });
+  });
+});
+
 describe("completeFollowUp() on an overdue follow-up", () => {
   it("still completes it with a note", async () => {
     h.followUp.dueAt = new Date(YESTERDAY);

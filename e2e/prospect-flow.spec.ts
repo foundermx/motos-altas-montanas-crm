@@ -58,7 +58,15 @@ test.describe("flujo comercial del vendedor", () => {
 
     // Complete it
     await page.getByRole("button", { name: "Completar" }).first().click();
-    await page.getByRole("dialog").getByRole("button", { name: "Completar" }).click();
+    const completeDialog = page.getByRole("dialog");
+    // How it went is required (10+ characters), not optional.
+    await expect(completeDialog.getByRole("button", { name: "Completar" })).toBeDisabled();
+    await completeDialog.getByLabel("Notas").fill("a");
+    await expect(
+      completeDialog.getByText("Escribe al menos 10 caracteres (llevas 1)."),
+    ).toBeVisible();
+    await completeDialog.getByLabel("Notas").fill("Contestó y pidió cotización (E2E)");
+    await completeDialog.getByRole("button", { name: "Completar" }).click();
     await expect(page.getByRole("dialog")).toBeHidden();
     await expect(page.getByText("Sin seguimientos pendientes")).toBeVisible();
 

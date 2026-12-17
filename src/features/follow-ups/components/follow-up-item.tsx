@@ -35,7 +35,7 @@ import { cn } from "@/lib/utils";
 import { cancelFollowUp } from "../actions/cancel-follow-up";
 import { completeFollowUp } from "../actions/complete-follow-up";
 import { updateFollowUp } from "../actions/update-follow-up";
-import { MIN_OVERDUE_NOTE_LENGTH } from "../services/follow-up-limits";
+import { MIN_COMPLETION_NOTE_LENGTH, MIN_OVERDUE_NOTE_LENGTH } from "../services/follow-up-limits";
 import { FollowUpFormDialog, type FollowUpFormContext } from "./follow-up-form-dialog";
 
 export type FollowUpItemData = {
@@ -237,7 +237,7 @@ export function FollowUpItem({ item, formContext, compact = false }: Props) {
           open={completeOpen}
           onOpenChange={setCompleteOpen}
           pending={pending}
-          noteRequired={item.overdueLocked}
+          overdue={item.overdueLocked}
           onConfirm={(notes) =>
             run(
               () => completeFollowUp({ id: item.id, notes }),
@@ -271,7 +271,6 @@ export function FollowUpItem({ item, formContext, compact = false }: Props) {
           open={cancelOpen}
           onOpenChange={setCancelOpen}
           pending={pending}
-          noteRequired
           cancel
           onConfirm={(reason) =>
             run(
@@ -299,20 +298,23 @@ function CompleteDialog({
   open,
   onOpenChange,
   pending,
-  noteRequired,
+  overdue = false,
   cancel = false,
   onConfirm,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   pending: boolean;
-  noteRequired: boolean;
+  /** Past due: same rule, the wording asks what happened. */
+  overdue?: boolean;
   /** Same dialog to cancel: the reason is mandatory and stays on the follow-up and in the log. */
   cancel?: boolean;
   onConfirm: (notes: string) => void;
 }) {
   const [notes, setNotes] = useState("");
-  const noteOk = !noteRequired || notes.trim().length >= MIN_OVERDUE_NOTE_LENGTH;
+  // Mirrors the server schemas: a note to complete, a reason to cancel.
+  const min = cancel ? MIN_OVERDUE_NOTE_LENGTH : MIN_COMPLETION_NOTE_LENGTH;
+  const noteOk = notes.trim().length >= min;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
@@ -321,14 +323,14 @@ function CompleteDialog({
           <DialogDescription>
             {cancel
               ? "No se borra: queda cancelado con tu motivo, visible en la bitácora."
-              : noteRequired
+              : overdue
                 ? "Este seguimiento ya venció: escribe qué pasó. Queda registrado."
-                : "Opcionalmente registra cómo fue."}
+                : "Escribe cómo fue: queda registrado en el seguimiento."}
           </DialogDescription>
         </DialogHeader>
         <Field>
-          <FieldLabel htmlFor="complete-notes" data-required={noteRequired || undefined}>
-            {cancel ? "Motivo" : noteRequired ? "Qué pasó" : "Notas"}
+          <FieldLabel htmlFor="complete-notes" data-required>
+            {cancel ? "Motivo" : overdue ? "Qué pasó" : "Notas"}
           </FieldLabel>
           <Textarea
             id="complete-notes"
@@ -336,9 +338,7 @@ function CompleteDialog({
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
           />
-          {noteRequired ? (
-            <MinLengthHint length={notes.trim().length} min={MIN_OVERDUE_NOTE_LENGTH} />
-          ) : null}
+          <MinLengthHint length={notes.trim().length} min={min} />
         </Field>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>
