@@ -29,7 +29,7 @@ import {
 } from "../services/stage-history-rules";
 import { DELETION_NOTE_TOO_SHORT, MIN_DELETION_NOTE_LENGTH } from "../services/prospect-retention";
 import {
-  forcedTemperature,
+  effectiveTemperature,
   temperatureIssues,
   type TemperatureProfile,
 } from "../services/temperature";
@@ -150,7 +150,7 @@ type CommercialRefineInput = Omit<TemperatureProfile, "productId"> & {
  */
 function refineCommercial(v: CommercialRefineInput, ctx: z.RefinementCtx): void {
   const profile = { ...v, productId: v.products[0]?.productId ?? null };
-  const temperature = forcedTemperature(v) ?? v.temperature;
+  const temperature = effectiveTemperature(v.temperature, v);
   if (v.paymentMethod === "cash" && !v.paymentInstrument) {
     ctx.addIssue({
       code: "custom",
@@ -169,7 +169,7 @@ function refineCommercial(v: CommercialRefineInput, ctx: z.RefinementCtx): void 
 
 /** Stores the temperature the data imposes (approved credit ⇒ Caliente) over the one sent. */
 function applyForcedTemperature<T extends CommercialRefineInput>(v: T): T {
-  return { ...v, temperature: forcedTemperature(v) ?? v.temperature };
+  return { ...v, temperature: effectiveTemperature(v.temperature, v) };
 }
 
 export const createProspectSchema = prospectFieldsSchema

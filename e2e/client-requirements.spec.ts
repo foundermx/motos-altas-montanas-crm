@@ -113,7 +113,7 @@ test.describe("requerimientos del cliente (parte 1)", () => {
     await page.getByRole("radio", { name: "Caliente" }).click();
     await page.getByRole("button", { name: "Crear prospecto" }).click();
 
-    await expect(page.getByText(/requiere crédito aprobado o enganche/)).toBeVisible();
+    await expect(page.getByText(/requiere enganche o apartado/)).toBeVisible();
     await expect(page).toHaveURL(/\/prospects\/new$/);
 
     // Marking the down payment clears the error and the lead saves.
