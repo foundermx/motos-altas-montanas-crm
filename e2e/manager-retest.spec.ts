@@ -166,6 +166,16 @@ test.describe("gerente: tercera revisión", () => {
     await expect(page.getByRole("combobox", { name: "Vendedor" })).toContainText("Sin asignar");
   });
 
+  test("la bitácora del gerente solo ofrece acciones de su sucursal", async ({ page }) => {
+    await login(page, USERS.branchManagerCentro);
+    await page.goto("/activity");
+    await page.getByRole("combobox", { name: "Acción" }).click();
+    await expect(page.getByRole("option", { name: "Cambió la etapa" }).first()).toBeVisible();
+    for (const label of ["Creó la organización", "Purgó la bitácora", "Creó la sucursal"]) {
+      await expect(page.getByRole("option", { name: label })).toHaveCount(0);
+    }
+  });
+
   test("el gerente cancela un prospecto de su sucursal y se cierran sus seguimientos", async ({
     page,
   }) => {

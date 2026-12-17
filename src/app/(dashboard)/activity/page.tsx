@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { PaginationControls } from "@/components/shared/pagination-controls";
 import { StatCard } from "@/components/shared/stat-card";
 import { toActivityRow } from "@/features/audit-log/activity-row";
+import { ACTIVITY_ENTITY_TYPES, BRANCH_ENTITY_TYPES } from "@/features/audit-log/action-labels";
 import { ActivityFilters } from "@/features/audit-log/components/activity-filters";
 import { ActivityTable } from "@/features/audit-log/components/activity-table";
 import { getActivityStats, listActivity } from "@/features/audit-log/queries/list-activity";
@@ -15,6 +16,7 @@ import { parseActivityFilters } from "@/features/audit-log/schemas/activity-filt
 import { getUserOptions } from "@/features/users/queries/get-assignable-users";
 import { tenantActivityRetentionMonths } from "@/lib/audit/retention";
 import { can } from "@/lib/permissions/can";
+import { getDataScope } from "@/lib/permissions/scope";
 import { requireTenantContextOrRedirect } from "@/lib/tenant/get-tenant-context";
 
 export const metadata: Metadata = { title: "Actividad" };
@@ -79,6 +81,9 @@ export default async function ActivityPage(props: PageProps<"/activity">) {
           <ActivityFilters
             actors={actors.map((u) => ({ id: u.id, name: u.name }))}
             canExport={can(ctx, "activity_log:export")}
+            entityTypes={
+              getDataScope(ctx).kind === "tenant" ? ACTIVITY_ENTITY_TYPES : BRANCH_ENTITY_TYPES
+            }
           />
           {result.items.length === 0 ? (
             <EmptyState

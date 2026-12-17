@@ -7,6 +7,7 @@ import {
   ACTIVITY_ACTIONS,
   ACTIVITY_ENTITY_TYPES,
   actionEntityType,
+  BRANCH_ENTITY_TYPES,
   describeActivity,
   ENTITY_TYPE_LABELS,
   entityHref,
@@ -14,6 +15,20 @@ import {
   formatChangeValue,
   summarizeChanges,
 } from "./action-labels";
+
+describe("filters for a branch manager", () => {
+  it("offer no organization, branch, product or catalog actions (their log never has them)", () => {
+    const offered = ACTION_GROUPS.filter((g) =>
+      (BRANCH_ENTITY_TYPES as readonly string[]).includes(g.entityType),
+    ).flatMap((g) => g.actions.map((a) => a.value));
+    expect(offered).not.toContain("tenant.created");
+    expect(offered).not.toContain("tenant.activity_purged");
+    expect(offered.filter((a) => /^(branch|product|catalog|stage)\./.test(a))).toEqual([]);
+    expect(offered).toEqual(
+      expect.arrayContaining(["prospect.stage_changed", "interaction.deleted", "user.created"]),
+    );
+  });
+});
 
 describe("action labels", () => {
   it("every ActivityAction has a non-empty Spanish label", () => {
