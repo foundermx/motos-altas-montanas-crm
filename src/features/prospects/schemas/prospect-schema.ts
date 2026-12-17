@@ -171,7 +171,7 @@ export const createProspectSchema = prospectFieldsSchema
   .extend({
     /** Required for tenant-wide roles; ignored (pinned to ctx.branchId) for branch-scoped roles. */
     branchId: optionalUuid,
-    /** Sellers are always self-assigned; other roles may leave it empty ("sin asignar"). */
+    /** Sellers are always self-assigned; other roles must pick one (`pickCreationAssignee`). */
     assignedUserId: optionalUserId,
     /** Defaults to the tenant's default stage. */
     stageId: optionalUuid,
@@ -198,16 +198,16 @@ export type CheckProspectDuplicatesInput = z.infer<typeof checkProspectDuplicate
 
 export const assignProspectSchema = z.object({
   id: uuidSchema,
-  /** `null` = sin asignar. */
-  assignedUserId: userIdSchema.nullable(),
+  /** Always someone: a prospect is never left without a responsible seller. */
+  assignedUserId: userIdSchema,
 });
 export type AssignProspectInput = z.infer<typeof assignProspectSchema>;
 
 export const transferProspectBranchSchema = z.object({
   id: uuidSchema,
   branchId: uuidSchema,
-  /** Optional assignee valid for the *new* branch; otherwise the prospect is left unassigned. */
-  assignedUserId: optionalUserId,
+  /** Responsible seller valid for the *new* branch (required: never left unassigned). */
+  assignedUserId: userIdSchema,
 });
 export type TransferProspectBranchInput = z.infer<typeof transferProspectBranchSchema>;
 

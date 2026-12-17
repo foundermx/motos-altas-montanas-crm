@@ -20,8 +20,8 @@ import { getProspectOrThrow } from "../queries/get-prospect-or-throw";
 import { transferProspectBranchSchema } from "../schemas/prospect-schema";
 
 /**
- * Moves a prospect to another branch. The assignee is cleared unless a member assignable
- * for the *new* branch is provided.
+ * Moves a prospect to another branch, handing it to a member assignable for the *new* branch
+ * (required: a prospect is never left without a responsible seller).
  */
 export async function transferProspectBranch(input: unknown) {
   return runAction(
@@ -44,9 +44,7 @@ export async function transferProspectBranch(input: unknown) {
           throw AppError.businessRule("El prospecto ya pertenece a esa sucursal");
         }
 
-        const assignee = input.assignedUserId
-          ? await assertAssignable(ctx, input.assignedUserId, input.branchId)
-          : null;
+        const assignee = await assertAssignable(ctx, input.assignedUserId, input.branchId);
         const names = await getMemberNames(ctx, [before.assignedUserId]);
         const fromAssignee = before.assignedUserId
           ? (names.get(before.assignedUserId) ?? null)
@@ -55,12 +53,12 @@ export async function transferProspectBranch(input: unknown) {
         await db.transaction(async (tx) => {
           await tx
             .update(prospects)
-            .set({ branchId: input.branchId, assignedUserId: assignee?.id ?? null })
+            .set({ branchId: input.branchId, assignedUserId: assignee.id })
             .where(and(eq(prospects.id, input.id), eq(prospects.tenantId, ctx.tenantId)));
           const movedFollowUps = await reassignPendingFollowUps(tx, ctx, {
             prospectId: input.id,
             fromUserId: before.assignedUserId,
-            toUserId: assignee?.id ?? null,
+            toUserId: assignee.id,
           });
           await recordActivity(tx, {
             tenantId: ctx.tenantId,
@@ -72,13 +70,13 @@ export async function transferProspectBranch(input: unknown) {
             branchId: input.branchId,
             changes: {
               branch: { from: fromBranch?.name ?? before.branchId, to: toBranch.name },
-              assignedUser: { from: fromAssignee, to: assignee?.name ?? null },
+              assignedUser: { from: fromAssignee, to: assignee.name },
             },
             metadata: {
               fromBranchId: before.branchId,
               toBranchId: input.branchId,
               fromUserId: before.assignedUserId,
-              toUserId: assignee?.id ?? null,
+              toUserId: assignee.id,
               movedFollowUps,
             },
           });

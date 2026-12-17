@@ -462,13 +462,15 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
                 name="assignedUserId"
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="p-assignee">Vendedor responsable</FieldLabel>
+                    <FieldLabel htmlFor="p-assignee" data-required>
+                      Vendedor responsable
+                    </FieldLabel>
                     <OptionSelect
                       id="p-assignee"
                       value={field.value ?? ""}
                       onChange={field.onChange}
                       options={assigneeOptions}
-                      emptyLabel={options.assigneeLocked ? undefined : "Sin asignar"}
+                      placeholder="Selecciona vendedor"
                       disabled={options.assigneeLocked}
                       invalid={fieldState.invalid}
                     />

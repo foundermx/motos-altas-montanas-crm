@@ -249,7 +249,7 @@ export function ProspectDetailActions({
           assignees={assigneesFor(options, prospect.branchId)}
           onConfirm={(assignedUserId) =>
             run(
-              () => assignProspect({ id: prospect.id, assignedUserId: assignedUserId || null }),
+              () => assignProspect({ id: prospect.id, assignedUserId }),
               "Responsable actualizado",
               () => {
                 setAssignOpen(false);
@@ -274,7 +274,7 @@ export function ProspectDetailActions({
                 transferProspectBranch({
                   id: prospect.id,
                   branchId,
-                  assignedUserId: assignedUserId || undefined,
+                  assignedUserId,
                 }),
               "Prospecto transferido",
               () => {
@@ -363,14 +363,19 @@ function AssignDialog({
             value={value}
             onChange={setValue}
             options={assignees}
-            emptyLabel="Sin asignar"
+            placeholder="Selecciona vendedor"
           />
         </Field>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>
             Cancelar
           </Button>
-          <SubmitButton type="button" pending={pending} onClick={() => onConfirm(value)}>
+          <SubmitButton
+            type="button"
+            pending={pending}
+            disabled={!value}
+            onClick={() => onConfirm(value)}
+          >
             Guardar
           </SubmitButton>
         </DialogFooter>
@@ -405,8 +410,7 @@ function TransferDialog({
         <DialogHeader>
           <DialogTitle>Transferir sucursal</DialogTitle>
           <DialogDescription>
-            El prospecto pasará a la sucursal elegida. Si no eliges responsable, quedará sin
-            asignar.
+            El prospecto pasará a la sucursal elegida con el vendedor que elijas.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
@@ -432,7 +436,7 @@ function TransferDialog({
               options={
                 branchId && branchId !== currentBranchId ? assigneesFor(options, branchId) : []
               }
-              emptyLabel="Sin asignar"
+              placeholder="Selecciona vendedor"
               disabled={!branchId || branchId === currentBranchId}
             />
           </Field>
@@ -444,7 +448,7 @@ function TransferDialog({
           <SubmitButton
             type="button"
             pending={pending}
-            disabled={!branchId || branchId === currentBranchId}
+            disabled={!branchId || branchId === currentBranchId || !assignedUserId}
             onClick={() => onConfirm(branchId, assignedUserId)}
           >
             Transferir

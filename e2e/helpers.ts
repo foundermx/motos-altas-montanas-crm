@@ -43,6 +43,12 @@ export async function fillProspectForm(
   await page.getByRole("option", { name: "Facebook" }).click();
   await page.getByLabel("Moto de interés").click();
   await page.getByRole("option", { name: /Urbana 150/ }).click();
+  // Managers must name the responsible seller (sellers are pinned to themselves).
+  const assignee = page.getByLabel("Vendedor responsable");
+  if (await assignee.isEnabled()) {
+    await assignee.click();
+    await page.getByRole("option").first().click();
+  }
 }
 
 /**
