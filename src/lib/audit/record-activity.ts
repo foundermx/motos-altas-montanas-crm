@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { DbExecutor } from "@/db/client";
-import { activityLogs, type ActivityChanges } from "@/db/schema/activity-logs";
+import { activityLogs } from "@/db/schema/activity-logs";
 
 /**
  * Known audit actions. Extend this union when a new auditable operation appears so the
@@ -66,6 +66,67 @@ export type ActivityEntityType =
   | "interaction"
   | "follow_up";
 
+/**
+ * Every field that can appear in `changes`. Extend this union when an action audits a new one:
+ * `FIELD_LABELS` then fails `tsc` until it has its Spanish label, and a field stored as an id
+ * (`…Id`) until it is shown by name, so the log never prints an internal name or a UUID.
+ */
+export type AuditedField =
+  | "activityRetentionMonths"
+  | "address"
+  | "assignedUser"
+  | "assignedUserId"
+  | "blockedAssignee"
+  | "branch"
+  | "brand"
+  | "category"
+  | "city"
+  | "code"
+  | "color"
+  | "contactMethodId"
+  | "creditStatus"
+  | "currency"
+  | "deletionNote"
+  | "description"
+  | "dueAt"
+  | "email"
+  | "expectedPurchaseDate"
+  | "financingCompanyId"
+  | "firstName"
+  | "followUpRescheduleDays"
+  | "hasDownPayment"
+  | "isDefault"
+  | "label"
+  | "lastName"
+  | "model"
+  | "name"
+  | "notes"
+  | "paymentInstrument"
+  | "paymentMethod"
+  | "phone"
+  | "price"
+  | "products"
+  | "prospectAutoDeleteMonths"
+  | "prospectDeleteAfterMonths"
+  | "role"
+  | "sessionIdleMinutes"
+  | "sourceId"
+  | "stage"
+  | "stageId"
+  | "status"
+  | "temperature"
+  | "temperature.cold"
+  | "temperature.warm"
+  | "temperature.hot"
+  | "timezone"
+  | "title"
+  | "typeId"
+  | "whatsappPhone"
+  | "year";
+
+/** `ActivityChanges` as written by the app (stored rows may hold fields no longer audited). */
+export type AuditChanges = { [K in AuditedField]?: { from: unknown; to: unknown } };
+
 export type RecordActivityInput = {
   tenantId: string;
   /** Null for system/seed operations. */
@@ -75,7 +136,7 @@ export type RecordActivityInput = {
   entityId: string;
   entityLabel?: string | null;
   branchId?: string | null;
-  changes?: ActivityChanges | null;
+  changes?: AuditChanges | null;
   metadata?: Record<string, unknown> | null;
 };
 

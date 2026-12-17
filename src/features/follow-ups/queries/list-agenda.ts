@@ -82,9 +82,11 @@ function resolveAssigneeFilter(
 /** Safety cap for the agenda (a week or a pending list never legitimately exceeds this). */
 export const AGENDA_MAX_ITEMS = 500;
 
+/** `now` is the caller's instant, so the counters and the list it renders split at the same moment. */
 export async function listAgenda(
   ctx: TenantContext,
   filters: AgendaFilters,
+  now: Date = new Date(),
 ): Promise<AgendaResult> {
   const userOptions = getDataScope(ctx).kind === "own" ? [] : await getUserOptions(ctx);
   const assignedUserId = resolveAssigneeFilter(ctx, filters.assignedUserId, userOptions);
@@ -94,7 +96,7 @@ export async function listAgenda(
 
   const conditions = [...base];
   if (filters.status === "overdue") {
-    conditions.push(eq(followUps.status, "pending"), lt(followUps.dueAt, overdueCutoff(ctx)));
+    conditions.push(eq(followUps.status, "pending"), lt(followUps.dueAt, overdueCutoff(ctx, now)));
   } else if (filters.status !== "all") conditions.push(eq(followUps.status, filters.status));
   if (filters.from) conditions.push(gte(followUps.dueAt, filters.from));
   if (filters.to) conditions.push(lte(followUps.dueAt, filters.to));
@@ -153,6 +155,6 @@ export async function listAgenda(
     truncated,
     effective: { assignedUserId, status: filters.status },
     userOptions,
-    summary: bucketCounts(bucketFollowUps(pendingRows, new Date(), tenantTimeZone(ctx))),
+    summary: bucketCounts(bucketFollowUps(pendingRows, now, tenantTimeZone(ctx))),
   };
 }

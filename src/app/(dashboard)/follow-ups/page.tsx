@@ -47,7 +47,7 @@ export default async function FollowUpsPage(props: PageProps<"/follow-ups">) {
   const filters = resolveAgendaFilters(sp, ctx, now);
   const weekStart = weekStartOf(filters.date ? calendarDayInZone(filters.date, tz) : now, tz);
 
-  const result = await listAgenda(ctx, filters);
+  const result = await listAgenda(ctx, filters, now);
   const isSeller = getDataScope(ctx).kind === "own";
 
   const cutoff = overdueCutoff(ctx, now);

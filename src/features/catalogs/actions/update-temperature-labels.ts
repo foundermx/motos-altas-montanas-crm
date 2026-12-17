@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/db/client";
 import { tenants } from "@/db/schema/tenants";
 import { resolveTemperatureLabels, TEMPERATURES } from "@/features/prospects/prospect-labels";
-import { recordActivity } from "@/lib/audit";
+import { recordActivity, type AuditChanges } from "@/lib/audit";
 import { runAction } from "@/lib/actions/run-action";
 
 import { temperatureLabelsSchema } from "../schemas/temperature-labels-schema";
@@ -29,21 +29,15 @@ export async function updateTemperatureLabels(input: unknown) {
             .set({ settings: { ...(before?.settings ?? {}), temperatureLabels: input } })
             .where(eq(tenants.id, ctx.tenantId));
 
-          const changes = Object.fromEntries(
-            TEMPERATURES.flatMap((t) =>
-              previous[t].label !== input[t].label || previous[t].color !== input[t].color
-                ? [
-                    [
-                      `temperature.${t}`,
-                      {
-                        from: `${previous[t].label} ${previous[t].color}`,
-                        to: `${input[t].label} ${input[t].color}`,
-                      },
-                    ],
-                  ]
-                : [],
-            ),
-          );
+          const changes: AuditChanges = {};
+          for (const t of TEMPERATURES) {
+            const [from, to] = [previous[t], input[t]];
+            if (from.label === to.label && from.color === to.color) continue;
+            changes[`temperature.${t}` as const] = {
+              from: `${from.label} ${from.color}`,
+              to: `${to.label} ${to.color}`,
+            };
+          }
           await recordActivity(tx, {
             tenantId: ctx.tenantId,
             actorUserId: ctx.userId,

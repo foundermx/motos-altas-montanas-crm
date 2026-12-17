@@ -68,6 +68,10 @@ test.describe("requerimientos del cliente (parte 1)", () => {
     await page.context().clearCookies();
     await login(page, USERS.branchManagerCentro);
     await page.goto("/authorizations");
+    // Why the seller is blocked: the overdue follow-ups, with their leads.
+    const blocked = page.getByTestId("blocked-seller").filter({ hasText: "Valeria Ventas" });
+    await expect(blocked.getByText(/seguimientos? vencidos?$/)).toBeVisible();
+    await expect(blocked.getByText(/^Vencido · /).first()).toBeVisible();
     const row = page.getByRole("row", { name: /Valeria Ventas/ }).filter({
       has: page.getByRole("button", { name: "Autorizar" }),
     });
