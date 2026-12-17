@@ -1,5 +1,6 @@
 import type { ActivityChanges } from "@/db/schema/activity-logs";
 import type { ActivityAction, ActivityEntityType } from "@/lib/audit/record-activity";
+import { ROLE_LABELS } from "@/lib/permissions/roles";
 import { formatDateTime } from "@/lib/utils/format";
 
 /**
@@ -227,7 +228,67 @@ export const FIELD_LABELS: Record<string, string> = {
   currency: "Moneda",
   timezone: "Zona horaria",
   password: "Contraseña",
+  sourceId: "Origen",
+  temperature: "Temperatura",
+  expectedPurchaseDate: "Fecha estimada de compra",
+  paymentMethod: "Método de pago",
+  financingCompanyId: "Financiera",
+  creditStatus: "Estatus del crédito",
+  hasDownPayment: "Enganche",
+  title: "Título",
+  typeId: "Tipo",
+  whatsappPhone: "WhatsApp",
+  label: "Nombre",
+  isDefault: "Predeterminada",
+  productId: "Moto",
+  lostReason: "Motivo de cancelación",
 };
+
+/** Spanish for stored enum values, per field (`status` covers follow-ups and authorizations). */
+const VALUE_LABELS: Record<string, Record<string, string>> = {
+  status: {
+    pending: "Pendiente",
+    completed: "Completado",
+    cancelled: "Cancelado",
+    approved: "Aprobada",
+    rejected: "Rechazada",
+  },
+  temperature: { cold: "Frío", warm: "Tibio", hot: "Caliente" },
+  paymentMethod: { financed: "Financiado", cash: "Contado" },
+  paymentInstrument: { card: "Tarjeta", cash: "Efectivo" },
+  creditStatus: { pending: "Pendiente", approved: "Aprobado", rejected: "Rechazado" },
+  role: ROLE_LABELS,
+};
+
+/** Changed fields that store a reference: shown with the referenced name (see `labelChangeIds`). */
+export const ID_CHANGE_FIELDS = [
+  "contactMethodId",
+  "sourceId",
+  "leadSourceId",
+  "financingCompanyId",
+  "interactionTypeId",
+  "outcomeId",
+  "typeId",
+  "stageId",
+  "productId",
+  "branchId",
+  "assignedUserId",
+] as const;
+
+/** Replaces ids with their names (`names`: id → name, loaded by the query). Unknown ids stay. */
+export function labelChangeIds(
+  changes: ActivityChanges | null,
+  names: ReadonlyMap<string, string>,
+): ActivityChanges | null {
+  if (!changes) return changes;
+  const name = (v: unknown) => (typeof v === "string" ? (names.get(v) ?? v) : v);
+  const out: ActivityChanges = { ...changes };
+  for (const field of ID_CHANGE_FIELDS) {
+    const diff = out[field];
+    if (diff) out[field] = { from: name(diff.from), to: name(diff.to) };
+  }
+  return out;
+}
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 
@@ -263,6 +324,11 @@ export function formatChangeValue(value: unknown): string {
   }
 }
 
+function formatFieldValue(field: string, value: unknown): string {
+  const label = typeof value === "string" ? VALUE_LABELS[field]?.[value] : undefined;
+  return label ?? formatChangeValue(value);
+}
+
 export type ChangeSummary = { field: string; label: string; from: string; to: string };
 
 /** Flattens `changes` into labeled `from → to` entries (stable order). */
@@ -271,8 +337,8 @@ export function summarizeChanges(changes: ActivityChanges | null | undefined): C
   return Object.entries(changes).map(([field, diff]) => ({
     field,
     label: fieldLabel(field),
-    from: formatChangeValue(diff?.from),
-    to: formatChangeValue(diff?.to),
+    from: formatFieldValue(field, diff?.from),
+    to: formatFieldValue(field, diff?.to),
   }));
 }
 
@@ -332,7 +398,7 @@ export function entityHref(entityType: string, entityId: string): string | null 
     case "prospect":
       return `/prospects/${entityId}`;
     case "user":
-      return "/users";
+      return `/users/${entityId}`;
     case "branch":
       return "/branches";
     case "product":

@@ -1,7 +1,7 @@
 import { ChevronLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { forbidden, notFound } from "next/navigation";
+import { forbidden, notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { AppHeader } from "@/components/layout/app-header";
@@ -12,7 +12,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EntityActivityList } from "@/features/audit-log/components/entity-activity-list";
-import { getMembershipOrThrow } from "@/features/users/queries/get-membership-or-throw";
+import {
+  findMembershipIdByUserId,
+  getMembershipOrThrow,
+} from "@/features/users/queries/get-membership-or-throw";
 import { isAppError } from "@/lib/errors/app-error";
 import { can } from "@/lib/permissions/can";
 import { ROLE_LABELS } from "@/lib/permissions/roles";
@@ -27,7 +30,12 @@ export default async function UserDetailPage(props: PageProps<"/users/[id]">) {
   if (!can(ctx, "users:view")) forbidden();
 
   const { id } = await props.params;
-  if (!uuidSchema.safeParse(id).success) notFound();
+  if (!uuidSchema.safeParse(id).success) {
+    // Activity log links use the user id: open that user's membership in this tenant.
+    const membershipId = await findMembershipIdByUserId(ctx, id);
+    if (!membershipId) notFound();
+    redirect(`/users/${membershipId}`);
+  }
 
   let member;
   try {

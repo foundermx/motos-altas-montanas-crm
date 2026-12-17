@@ -8,6 +8,7 @@ import {
   eq,
   gte,
   ilike,
+  inArray,
   isNull,
   lte,
   sql,
@@ -19,6 +20,9 @@ import { db } from "@/db/client";
 import { activityLogs, type ActivityChanges } from "@/db/schema/activity-logs";
 import { users } from "@/db/schema/auth";
 import { branches } from "@/db/schema/branches";
+import { catalogItems, pipelineStages } from "@/db/schema/catalogs";
+import { memberships } from "@/db/schema/memberships";
+import { products } from "@/db/schema/products";
 import type { ActivityEntityType } from "@/lib/audit/record-activity";
 import { AppError } from "@/lib/errors/app-error";
 import { assertCan } from "@/lib/permissions/can";
@@ -27,6 +31,9 @@ import type { TenantContext } from "@/lib/tenant/types";
 import { resolvePeriod } from "@/lib/utils/date-range";
 import { tenantTimeZone } from "@/lib/utils/time-zone";
 
+import { productLabel } from "@/features/products/product-label";
+
+import { ID_CHANGE_FIELDS, labelChangeIds } from "../action-labels";
 import {
   ACTIVITY_PAGE_SIZE,
   SYSTEM_ACTOR,
@@ -157,7 +164,12 @@ export async function listActivity(
       .where(where),
   ]);
 
-  return { items: rows.map(toItem), total: countRow?.count ?? 0, page, pageSize };
+  return {
+    items: await withChangeNames(ctx, rows.map(toItem)),
+    total: countRow?.count ?? 0,
+    page,
+    pageSize,
+  };
 }
 
 export type ActivityStats = { total: number; actors: number; entityTypes: number; today: number };
@@ -202,5 +214,68 @@ export async function getEntityActivity(
     )
     .orderBy(desc(activityLogs.createdAt), desc(activityLogs.id))
     .limit(Math.min(Math.max(limit, 1), 100));
-  return rows.map(toItem);
+  return withChangeNames(ctx, rows.map(toItem));
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Changes store ids (medio de contacto, origen, sucursal, responsable…): swap them for names,
+ * looked up inside the actor's tenant only, so the log never shows a raw UUID.
+ */
+async function withChangeNames(
+  ctx: TenantContext,
+  items: ActivityListItem[],
+): Promise<ActivityListItem[]> {
+  const ids = new Set<string>();
+  for (const item of items) {
+    for (const field of ID_CHANGE_FIELDS) {
+      const diff = item.changes?.[field];
+      for (const v of [diff?.from, diff?.to]) if (typeof v === "string" && v) ids.add(v);
+    }
+  }
+  if (ids.size === 0) return items;
+  const all = [...ids];
+  const uuids = all.filter((id) => UUID_RE.test(id));
+  const t = ctx.tenantId;
+  const [catalog, stages, motos, branchRows, people] = await Promise.all([
+    uuids.length
+      ? db
+          .select({ id: catalogItems.id, name: catalogItems.label })
+          .from(catalogItems)
+          .where(and(eq(catalogItems.tenantId, t), inArray(catalogItems.id, uuids)))
+      : [],
+    uuids.length
+      ? db
+          .select({ id: pipelineStages.id, name: pipelineStages.name })
+          .from(pipelineStages)
+          .where(and(eq(pipelineStages.tenantId, t), inArray(pipelineStages.id, uuids)))
+      : [],
+    uuids.length
+      ? db
+          .select({
+            id: products.id,
+            name: products.name,
+            brand: products.brand,
+            model: products.model,
+          })
+          .from(products)
+          .where(and(eq(products.tenantId, t), inArray(products.id, uuids)))
+      : [],
+    uuids.length
+      ? db
+          .select({ id: branches.id, name: branches.name })
+          .from(branches)
+          .where(and(eq(branches.tenantId, t), inArray(branches.id, uuids)))
+      : [],
+    db
+      .select({ id: users.id, name: users.name })
+      .from(memberships)
+      .innerJoin(users, eq(users.id, memberships.userId))
+      .where(and(eq(memberships.tenantId, t), inArray(memberships.userId, all))),
+  ]);
+  const names = new Map<string, string>();
+  for (const r of [...catalog, ...stages, ...branchRows, ...people]) names.set(r.id, r.name);
+  for (const m of motos) names.set(m.id, productLabel(m));
+  return items.map((item) => ({ ...item, changes: labelChangeIds(item.changes, names) }));
 }
