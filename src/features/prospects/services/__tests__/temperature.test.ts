@@ -35,6 +35,16 @@ describe("temperatureIssues()", () => {
     expect(temperatureIssues("warm", WARM)).toEqual([]);
   });
 
+  it("each message agrees in gender with its field", () => {
+    expect(temperatureIssues("warm", { paymentMethod: "financed" }).map((i) => i.message)).toEqual([
+      "Correo es requerido para esta temperatura",
+      "Moto de interés es requerida para esta temperatura",
+      "Fecha estimada de compra es requerida para esta temperatura",
+      "Financiera es requerida para esta temperatura",
+      "Estatus del crédito es requerido para esta temperatura",
+    ]);
+  });
+
   it("financed requires financing company and credit status", () => {
     const fields = temperatureIssues("warm", { ...WARM, paymentMethod: "financed" }).map(
       (i) => i.field,
@@ -176,10 +186,10 @@ describe("validation, help and suggestion agree", () => {
     hot: null,
   };
   const help = temperatureHelp(LABELS).toLowerCase();
-  /** "Financiera es requerido para…" → "financiera"; the hot rule → "crédito aprobado o enganche". */
+  /** "Financiera es requerida para…" → "financiera"; the hot rule → "crédito aprobado o enganche". */
   const subject = (message: string) =>
     message
-      .replace(/ es requerido para esta temperatura$/, "")
+      .replace(/ es requerid[ao] para esta temperatura$/, "")
       .replace(/^La temperatura más alta requiere (.*) apartado$/, "$1")
       .toLowerCase();
 

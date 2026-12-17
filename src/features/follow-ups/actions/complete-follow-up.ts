@@ -10,13 +10,11 @@ import { AppError } from "@/lib/errors/app-error";
 import { runAction } from "@/lib/actions/run-action";
 import { canAccessRecord } from "@/lib/permissions/scope";
 
-import { overdueCutoff } from "../queries/count-overdue-follow-ups";
 import { getFollowUpOrThrow } from "../queries/get-follow-up-or-throw";
 import { completeFollowUpSchema } from "../schemas/follow-up-schema";
-import { isOverdueLocked, MIN_OVERDUE_NOTE_LENGTH } from "../services/follow-up-limits";
 import { revalidateFollowUpPaths } from "../services/revalidate";
 
-/** Marks a pending follow-up as completed (optionally appending result notes). */
+/** Marks a pending follow-up as completed, appending the required note of how it went. */
 export async function completeFollowUp(input: unknown) {
   return runAction(
     {
@@ -27,24 +25,12 @@ export async function completeFollowUp(input: unknown) {
         if (followUp.status !== "pending") {
           throw AppError.businessRule("El seguimiento ya no está pendiente");
         }
-        if (
-          isOverdueLocked(ctx, followUp, overdueCutoff(ctx)) &&
-          (input.notes?.length ?? 0) < MIN_OVERDUE_NOTE_LENGTH
-        ) {
-          throw AppError.validation(
-            "Escribe qué pasó para completar un seguimiento que ya venció",
-            {
-              notes: ["Describe qué pasó"],
-            },
-          );
-        }
         const now = new Date();
         const nowIso = now.toISOString();
-        const notes = input.notes
-          ? followUp.notes
-            ? `${followUp.notes}\n\nResultado: ${input.notes}`
-            : `Resultado: ${input.notes}`
-          : followUp.notes;
+        // The schema requires the note (MIN_COMPLETION_NOTE_LENGTH), overdue or not.
+        const notes = followUp.notes
+          ? `${followUp.notes}\n\nResultado: ${input.notes}`
+          : `Resultado: ${input.notes}`;
 
         await db.transaction(async (tx) => {
           const updated = await tx

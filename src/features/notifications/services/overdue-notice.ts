@@ -12,23 +12,16 @@ export function overdueNoticeTitle(overdue: number): string {
 }
 
 /**
- * Bell items with the overdue notice reconciled with the live count: retitled with it, only the
- * newest copy kept (days before this fix stored one per day), dropped when nothing is overdue.
- * `unread` counts the overdue notice at most once.
+ * Bell items: the newest other notices plus the ONE overdue notice, retitled with the live count
+ * and dropped when nothing is overdue. The query fetches the overdue notice apart, so stale copies
+ * (days before the one-notice fix stored one per day) never push real notices off the list.
+ * `unread` counts what the menu shows: the badge and the list always agree.
  */
-export function withLiveOverdue<T extends { kind: string; title: string }>(
-  items: T[],
-  unread: { others: number; overdue: number },
-  overdue: number,
-): { items: T[]; unread: number } {
-  let shown = false;
-  const out: T[] = [];
-  for (const n of items) {
-    if (n.kind !== OVERDUE_NOTICE_KIND) out.push(n);
-    else if (overdue > 0 && !shown) {
-      shown = true;
-      out.push({ ...n, title: overdueNoticeTitle(overdue) });
-    }
-  }
-  return { items: out, unread: unread.others + (overdue > 0 && unread.overdue > 0 ? 1 : 0) };
+export function withLiveOverdue<
+  T extends { kind: string; title: string; readAt: Date | null; createdAt: Date },
+>(others: T[], notice: T | null, overdue: number, limit: number): { items: T[]; unread: number } {
+  const all =
+    notice && overdue > 0 ? [...others, { ...notice, title: overdueNoticeTitle(overdue) }] : others;
+  const items = all.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, limit);
+  return { items, unread: items.filter((n) => !n.readAt).length };
 }

@@ -20,9 +20,20 @@ export function leavesNewWithoutHistory(
   return from === NEW_CATEGORY && to !== NEW_CATEGORY && interactionCount === 0;
 }
 
-/** A lead registered past Nuevo was contacted at registration: that is its last contact. */
+/**
+ * A lead registered past Nuevo was already contacted: the alta logs that first contact as an
+ * interaction (type + outcome), so no lead leaves Nuevo without history, not even at birth.
+ */
+export function needsFirstInteraction(category: PipelineStageCategory): boolean {
+  return category !== NEW_CATEGORY;
+}
+export const FIRST_INTERACTION_TYPE_REQUIRED = "Tipo de la primera interacción es requerido";
+export const FIRST_INTERACTION_OUTCOME_REQUIRED =
+  "Resultado de la primera interacción es requerido";
+
+/** ...and that first interaction, logged at registration, is its last contact. */
 export function initialLastContactAt(category: PipelineStageCategory, now: Date): Date | null {
-  return category === NEW_CATEGORY ? null : now;
+  return needsFirstInteraction(category) ? now : null;
 }
 
 /** Stage categories an interaction outcome may lead to. */

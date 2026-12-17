@@ -17,8 +17,9 @@ test.describe("varias motos por lead (solo de contado)", () => {
     await page.getByLabel("Método de pago").click();
     await page.getByRole("option", { name: "Financiado" }).click();
     await expect(addMoto).toBeDisabled();
-    // More than one unit while financed is refused.
+    // More than one unit while financed is flagged as soon as it is typed, and refused on submit.
     await page.getByLabel("Cantidad").first().fill("2");
+    await expect(page.getByText(/solo se permite de contado/)).toBeVisible();
     await page.getByRole("button", { name: "Crear prospecto" }).click();
     await expect(page.getByText(/solo se permite de contado/)).toBeVisible();
 
