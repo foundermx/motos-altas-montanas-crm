@@ -1,6 +1,20 @@
 import "server-only";
 
-import { and, asc, count, desc, eq, exists, gte, ilike, lte, or, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  exists,
+  gte,
+  ilike,
+  isNull,
+  lte,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 
 import { db } from "@/db/client";
 import { users } from "@/db/schema/auth";
@@ -15,7 +29,11 @@ import type { TenantContext } from "@/lib/tenant/types";
 import { resolvePeriod, type DateRange } from "@/lib/utils/date-range";
 import { tenantTimeZone } from "@/lib/utils/time-zone";
 
-import type { ProspectFilters, ProspectSortField } from "../schemas/prospect-filters-schema";
+import {
+  UNASSIGNED,
+  type ProspectFilters,
+  type ProspectSortField,
+} from "../schemas/prospect-filters-schema";
 import { productSummarySql } from "./product-summary";
 
 export type ProspectListItem = {
@@ -98,7 +116,10 @@ export async function listProspects(
   }
 
   // Seller filter is honored only for members the actor may see; otherwise silently ignored.
-  if (filters.assignedUserId) {
+  // "Sin asignar" only narrows the scope too: a seller's scope has no lead without a seller.
+  if (filters.assignedUserId === UNASSIGNED) {
+    conditions.push(isNull(prospects.assignedUserId));
+  } else if (filters.assignedUserId) {
     const visible = await getSellerOptions(ctx);
     if (visible.some((u) => u.id === filters.assignedUserId)) {
       conditions.push(eq(prospects.assignedUserId, filters.assignedUserId));

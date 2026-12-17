@@ -1,9 +1,12 @@
 import { format } from "date-fns";
+import { UserX } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { forbidden } from "next/navigation";
 import { Suspense } from "react";
 
 import { AppHeader } from "@/components/layout/app-header";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { getBranchOptions } from "@/features/branches/queries/get-branches";
 import { DashboardChartsSection } from "@/features/dashboard/components/dashboard-charts-section";
 import { DashboardFilterBar } from "@/features/dashboard/components/dashboard-filter-bar";
@@ -18,6 +21,8 @@ import {
   parseDashboardFilters,
   resolveDashboardFilters,
 } from "@/features/dashboard/schemas/dashboard-filters-schema";
+import { countUnassignedProspects } from "@/features/prospects/queries/count-unassigned-prospects";
+import { UNASSIGNED } from "@/features/prospects/schemas/prospect-filters-schema";
 import { getSellerOptions } from "@/features/users/queries/get-assignable-users";
 import { can } from "@/lib/permissions/can";
 import { getDataScope } from "@/lib/permissions/scope";
@@ -38,9 +43,11 @@ export default async function DashboardPage(props: PageProps<"/">) {
   const input = parseDashboardFilters(sp);
 
   // Filter options respect the actor's scope (and double as the allow-list for the user filter).
-  const [branchOptions, userOptions] = await Promise.all([
+  const [branchOptions, userOptions, unassigned] = await Promise.all([
     showBranch ? getBranchOptions(ctx) : Promise.resolve([]),
     showUser ? getSellerOptions(ctx) : Promise.resolve([]),
+    // Old leads without a seller: nobody gets them in their agenda until a manager assigns them.
+    can(ctx, "prospects:assign") ? countUnassignedProspects(ctx) : Promise.resolve(0),
   ]);
   const filters = resolveDashboardFilters(
     ctx,
@@ -74,6 +81,26 @@ export default async function DashboardPage(props: PageProps<"/">) {
           showBranch={showBranch}
           showUser={showUser}
         />
+
+        {unassigned > 0 ? (
+          <Alert>
+            <UserX aria-hidden />
+            <AlertDescription className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+              <span>
+                {unassigned === 1
+                  ? "1 prospecto no tiene vendedor"
+                  : `${unassigned} prospectos no tienen vendedor`}
+                : no aparecen en la agenda de nadie.
+              </span>
+              <Link
+                href={`/prospects?assignedUserId=${UNASSIGNED}`}
+                className="font-medium text-(--primary-text) hover:underline"
+              >
+                Ver y asignar
+              </Link>
+            </AlertDescription>
+          </Alert>
+        ) : null}
 
         <Suspense key={`metrics-${key}`} fallback={<MetricCardsSkeleton />}>
           <DashboardMetricsSection ctx={ctx} filters={filters} periodLabel={label} />

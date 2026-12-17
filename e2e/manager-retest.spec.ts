@@ -157,6 +157,15 @@ test.describe("gerente: tercera revisión", () => {
     await expect(page.getByLabel("Nombre", { exact: true })).toBeFocused();
   });
 
+  test("el gerente filtra sus prospectos sin vendedor", async ({ page }) => {
+    await login(page, USERS.branchManagerCentro);
+    await page.goto("/prospects");
+    await page.getByRole("combobox", { name: "Vendedor" }).click();
+    await page.getByRole("option", { name: "Sin asignar" }).click();
+    await expect(page).toHaveURL(/assignedUserId=none/);
+    await expect(page.getByRole("combobox", { name: "Vendedor" })).toContainText("Sin asignar");
+  });
+
   test("el gerente cancela un prospecto de su sucursal y se cierran sus seguimientos", async ({
     page,
   }) => {
