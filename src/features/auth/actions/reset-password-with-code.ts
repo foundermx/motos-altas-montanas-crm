@@ -1,5 +1,6 @@
 "use server";
 
+import { markPasswordTemporary } from "@/lib/auth/set-user-password";
 import { APIError } from "better-auth";
 
 import { db } from "@/db/client";
@@ -30,6 +31,7 @@ export async function resetPasswordWithCode(input: unknown) {
 
         const user = await findResetEligibleUser(email);
         if (user) {
+          await markPasswordTemporary(user.userId, false); // their own password now
           await db.transaction(async (tx) => {
             for (const m of user.memberships) {
               await recordActivity(tx, {

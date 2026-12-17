@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { PASSWORD, USERS, login, uniqueSuffix } from "./helpers";
+import { PASSWORD, USERS, login, loginFirstTime, uniqueSuffix } from "./helpers";
 
 test.describe("perfil propio", () => {
   test("un vendedor edita su nombre y cambia su contraseña", async ({ page }) => {
@@ -24,7 +24,9 @@ test.describe("perfil propio", () => {
     await expect(sheet).toBeHidden();
 
     await page.context().clearCookies();
-    await login(page, email);
+    // Created with a temporary password: the first sign-in forces a change.
+    const ownPassword = `Propia${suffix}!!`;
+    await loginFirstTime(page, email, ownPassword);
 
     // Reachable from the user menu; no admin permission needed.
     await page.getByRole("button", { name: new RegExp(`Perfil E2E ${suffix}`) }).click();
@@ -48,7 +50,7 @@ test.describe("perfil propio", () => {
     await page.getByRole("button", { name: "Cambiar contraseña" }).click();
     await expect(page.getByText("La contraseña actual no es correcta")).toBeVisible();
 
-    await page.getByLabel("Contraseña actual").fill(PASSWORD);
+    await page.getByLabel("Contraseña actual").fill(ownPassword);
     await page.getByRole("button", { name: "Cambiar contraseña" }).click();
     await expect(page.getByText("Contraseña actualizada")).toBeVisible();
 

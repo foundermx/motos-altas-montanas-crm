@@ -78,6 +78,13 @@
       "when": 1797473286570,
       "tag": "0010_normalize_prospect_phones",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797478423931,
+      "tag": "0011_temporary_password",
+      "breakpoints": true
     }
   ]
 }

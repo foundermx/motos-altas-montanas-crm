@@ -10,6 +10,7 @@ const h = vi.hoisted(() => ({
     userId: "u-manager",
     role: "branch_manager",
     branchId: "b1",
+    user: { mustChangePassword: false },
     tenant: { settings: { timezone: "America/Mexico_City" } },
   },
   sets: [] as Record<string, unknown>[],

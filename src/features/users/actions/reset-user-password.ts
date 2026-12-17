@@ -27,7 +27,9 @@ export async function resetUserPassword(input: unknown) {
         assertCanManageMembership(ctx, target, { allowSelf: true });
         if (target.userId !== ctx.userId) await assertIdentityOwnedByTenant(ctx, target.userId);
 
-        await setUserPassword(target.userId, input.password);
+        await setUserPassword(target.userId, input.password, {
+          temporary: target.userId !== ctx.userId,
+        });
         // Resetting your own password keeps the current session (like a regular password change).
         if (target.userId !== ctx.userId) await revokeUserSessions(target.userId);
 

@@ -18,6 +18,7 @@ vi.mock("@/lib/tenant/get-tenant-context", () => ({
     userId: "u-admin",
     role: "admin",
     branchId: null,
+    user: { mustChangePassword: false },
     tenant: { settings: {} },
   }),
 }));

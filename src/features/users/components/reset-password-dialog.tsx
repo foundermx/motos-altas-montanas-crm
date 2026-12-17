@@ -100,7 +100,7 @@ function ResetPasswordForm({
                 Mínimo 8 caracteres.{" "}
                 {target.isSelf
                   ? "Tu sesión actual se mantiene."
-                  : "Se cerrarán todas las sesiones del usuario."}
+                  : "Se cerrarán todas sus sesiones y al entrar tendrá que elegir una propia."}
               </FieldDescription>
               {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
             </Field>

@@ -21,6 +21,24 @@ export async function login(page: Page, email: string) {
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 }
 
+/**
+ * First sign-in of a member created with a temporary password (typed by whoever added them):
+ * the app sends them to /change-password before anything else.
+ */
+export async function loginFirstTime(page: Page, email: string, ownPassword: string) {
+  await page.goto("/login");
+  await page.getByLabel("Correo electrónico").fill(email);
+  await page.getByLabel("Contraseña", { exact: true }).fill(PASSWORD);
+  await page.getByRole("button", { name: "Iniciar sesión" }).click();
+  await page.waitForURL("**/change-password");
+  await page.getByLabel("Contraseña actual").fill(PASSWORD);
+  await page.getByLabel("Nueva contraseña", { exact: true }).fill(ownPassword);
+  await page.getByLabel("Confirmar nueva contraseña").fill(ownPassword);
+  await page.getByRole("button", { name: "Cambiar contraseña" }).click();
+  await page.waitForURL((url) => url.pathname === "/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+}
+
 export function uniqueSuffix() {
   return `${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`;
 }

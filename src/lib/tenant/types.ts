@@ -16,7 +16,14 @@ export type TenantMembershipSummary = {
  */
 export type TenantContext = {
   userId: string;
-  user: { id: string; name: string; email: string; image: string | null };
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    image: string | null;
+    /** Signed in with a temporary password: only the password change is allowed. */
+    mustChangePassword: boolean;
+  };
   tenantId: string;
   tenant: { id: string; name: string; slug: string; settings: TenantSettings };
   membershipId: string;

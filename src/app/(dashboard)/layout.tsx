@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { IdleGuard } from "@/features/auth/components/idle-guard";
@@ -12,6 +14,8 @@ import { requireTenantContextOrRedirect } from "@/lib/tenant/get-tenant-context"
  */
 export default async function DashboardLayout({ children }: LayoutProps<"/">) {
   const ctx = await requireTenantContextOrRedirect();
+  // A temporary password (set by a manager) must be replaced before using the app.
+  if (ctx.user.mustChangePassword) redirect("/change-password");
 
   return (
     <TemperatureLabelsProvider

@@ -13,6 +13,7 @@ const h = vi.hoisted(() => {
       userId: "u-seller",
       role: "seller",
       branchId: "b1",
+      user: { mustChangePassword: false },
       tenant: { settings: { timezone: "America/Mexico_City" } },
     },
     prospect: {
