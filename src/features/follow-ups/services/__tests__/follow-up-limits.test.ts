@@ -4,6 +4,7 @@ import {
   DEFAULT_FOLLOW_UP_RESCHEDULE_DAYS,
   exceedsFollowUpHorizon,
   isOverdueLocked,
+  isPastDueAt,
   latestRescheduleDueAt,
   MAX_OVERDUE_RESCHEDULES,
   overdueReschedulesLeft,
@@ -86,5 +87,19 @@ describe("tenantFollowUpRescheduleDays()", () => {
       DEFAULT_FOLLOW_UP_RESCHEDULE_DAYS,
     );
     expect(tenantFollowUpRescheduleDays({})).toBe(DEFAULT_FOLLOW_UP_RESCHEDULE_DAYS);
+  });
+});
+
+describe("isPastDueAt()", () => {
+  const now = new Date("2026-12-16T18:00:42.000Z");
+
+  it("flags yesterday and an earlier minute today", () => {
+    expect(isPastDueAt(new Date("2026-12-15T18:00:00.000Z"), now)).toBe(true);
+    expect(isPastDueAt(new Date("2026-12-16T17:59:00.000Z"), now)).toBe(true);
+  });
+
+  it("accepts the current minute (the date input has no seconds) and later", () => {
+    expect(isPastDueAt(new Date("2026-12-16T18:00:00.000Z"), now)).toBe(false);
+    expect(isPastDueAt(new Date("2026-12-17T16:00:00.000Z"), now)).toBe(false);
   });
 });

@@ -389,6 +389,8 @@ function RescheduleDialog({
   onConfirm: (dueAtIso: string, reason?: string) => void;
 }) {
   const [value, setValue] = useState(toDateTimeLocalValue(current));
+  /** Past days are greyed out in the picker; the server refuses them as well. */
+  const [minDueAt] = useState(() => toDateTimeLocalValue(new Date()));
   const [reason, setReason] = useState("");
   const iso = dateTimeLocalToIso(value);
   const locked = lockedMaxDays !== null;
@@ -409,6 +411,7 @@ function RescheduleDialog({
           <Input
             id="reschedule-due"
             type="datetime-local"
+            min={minDueAt}
             value={value}
             onChange={(e) => setValue(e.target.value)}
           />

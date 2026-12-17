@@ -110,6 +110,8 @@ function FollowUpForm({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [serverError, setServerError] = useState<ActionError | null>(null);
+  /** Earliest pickable moment: the picker greys out past days (the server rejects them too). */
+  const [minDueAt] = useState(() => toDateTimeLocalValue(new Date()));
 
   const form = useForm<FollowUpFormValues>({
     resolver: zodResolver(followUpFormSchema),
@@ -196,6 +198,7 @@ function FollowUpForm({
                 <Input
                   id="fu-due"
                   type="datetime-local"
+                  min={minDueAt}
                   {...field}
                   aria-invalid={fieldState.invalid}
                 />

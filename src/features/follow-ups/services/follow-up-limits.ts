@@ -1,4 +1,4 @@
-import { addDays, addMonths, endOfDay } from "date-fns";
+import { addDays, addMonths, endOfDay, startOfMinute } from "date-fns";
 
 import type { TenantSettings } from "@/db/schema/tenants";
 import { can, type Actor } from "@/lib/permissions/can";
@@ -14,6 +14,7 @@ import { inZone } from "@/lib/utils/time-zone";
  *    happens at most `MAX_OVERDUE_RESCHEDULES` times, or the day limit could be renewed forever.
  *    These rules stay on after a reschedule, or moving it to tomorrow would lift them all.
  *    Managers (never blocked) are exempt.
+ *  - nobody schedules into the past: the follow-up would be overdue at once and block its seller.
  */
 export const MAX_FOLLOW_UP_MONTHS_AHEAD = 12;
 export const FOLLOW_UP_RESCHEDULE_DAYS_OPTIONS = [1, 3, 7, 15, 30, 60, 90] as const;
@@ -32,6 +33,13 @@ export function tenantFollowUpRescheduleDays(
   return (FOLLOW_UP_RESCHEDULE_DAYS_OPTIONS as readonly number[]).includes(v as number)
     ? (v as number)
     : DEFAULT_FOLLOW_UP_RESCHEDULE_DAYS;
+}
+
+export const PAST_DUE_AT_MESSAGE = "Esa fecha y hora ya pasaron: elige una a partir de ahora";
+
+/** Before the current minute (the date input has no seconds, so "now" itself is allowed). */
+export function isPastDueAt(dueAt: Date, now: Date): boolean {
+  return dueAt.getTime() < startOfMinute(now).getTime();
 }
 
 export function exceedsFollowUpHorizon(dueAt: Date, now: Date): boolean {

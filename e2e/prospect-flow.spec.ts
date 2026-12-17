@@ -33,10 +33,17 @@ test.describe("flujo comercial del vendedor", () => {
     await expect(dialog).toBeHidden();
     await expect(page.getByText("Llamada de prueba E2E")).toBeVisible();
 
-    // Follow-up
+    // Follow-up: a past date is refused next to the field; the default (tomorrow) goes through
     await page.getByRole("button", { name: "Programar seguimiento" }).click();
     const fuDialog = page.getByRole("dialog");
     await fuDialog.getByLabel("Título").fill("Seguimiento E2E");
+    const due = fuDialog.getByLabel("Fecha y hora");
+    await expect(due).toHaveAttribute("min", /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
+    const tomorrow = await due.inputValue();
+    await due.fill("2020-01-01T10:00");
+    await fuDialog.getByRole("button", { name: "Programar" }).click();
+    await expect(fuDialog.getByText("Esa fecha y hora ya pasaron")).toBeVisible();
+    await due.fill(tomorrow);
     await fuDialog.getByRole("button", { name: "Programar" }).click();
     await expect(fuDialog).toBeHidden();
     await expect(page.getByText("Seguimiento E2E")).toBeVisible();
