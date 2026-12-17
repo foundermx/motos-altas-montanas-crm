@@ -28,6 +28,8 @@ export async function changeProspectStage(input: unknown) {
         revalidatePath("/prospects");
         revalidatePath(`/prospects/${input.prospectId}`);
         revalidatePath("/pipeline");
+        revalidatePath("/follow-ups"); // a sale / lost lead cancels its pending follow-ups
+        revalidatePath("/dashboard");
         return { prospectId: input.prospectId, stageId: toStage.id, changed: result.changed };
       },
     },
