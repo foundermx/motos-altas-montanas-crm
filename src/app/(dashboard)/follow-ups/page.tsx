@@ -24,7 +24,6 @@ import {
   isOverdue,
   weekStartOf,
 } from "@/features/follow-ups/services/bucket-follow-ups";
-import { canDeleteFollowUp } from "@/features/follow-ups/services/can-delete-follow-up";
 import {
   isOverdueLocked,
   overdueReschedulesLeft,
@@ -67,7 +66,6 @@ export default async function FollowUpsPage(props: PageProps<"/follow-ups">) {
     assignedUserImage: r.assignedUserImage,
     isOverdue: r.status === "pending" && isOverdue(r.dueAt, now),
     canManage: true,
-    canDelete: canDeleteFollowUp(ctx, r),
     overdueLocked: isOverdueLocked(ctx, r, cutoff),
     rescheduleMaxDays,
     overdueReschedulesLeft: overdueReschedulesLeft(r.overdueRescheduleCount),

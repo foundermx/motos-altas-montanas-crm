@@ -8,6 +8,8 @@ import {
   uuidSchema,
 } from "@/lib/validation/common";
 
+import { MIN_OVERDUE_NOTE_LENGTH } from "../services/follow-up-limits";
+
 /** Optional uuid coming from a form ("" → null). */
 const optionalUuid = z
   .string()
@@ -69,6 +71,18 @@ export const completeFollowUpSchema = z.object({
 export type CompleteFollowUpInput = z.infer<typeof completeFollowUpSchema>;
 
 export const followUpIdSchema = z.object({ id: uuidSchema });
+
+const CANCEL_REASON_SHORT = `Escribe el motivo (mínimo ${MIN_OVERDUE_NOTE_LENGTH} caracteres)`;
+
+/** Follow-ups are never deleted: cancelling one needs a reason (kept on the row and in the log). */
+export const cancelFollowUpSchema = z.object({
+  id: uuidSchema,
+  reason: z
+    .string({ error: CANCEL_REASON_SHORT })
+    .trim()
+    .min(MIN_OVERDUE_NOTE_LENGTH, CANCEL_REASON_SHORT)
+    .max(500, "Máximo 500 caracteres"),
+});
 
 /** `overdue` = pending and due before today (tenant time zone): what blocks a seller. */
 export const followUpStatusFilterSchema = z.enum([
