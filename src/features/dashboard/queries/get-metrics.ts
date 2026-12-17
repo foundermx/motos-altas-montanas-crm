@@ -24,9 +24,11 @@ export type DashboardMetrics = {
   inFollowUp: number;
   /** Current stage category = not_interested. */
   notInterested: number;
-  /** `convertedAt` inside the period. */
+  /** `convertedAt` inside the period (sales of the period, whenever the lead was created). */
   converted: number;
-  /** converted / newInPeriod × 100, or null when nothing was created in the period. */
+  /** Created in the period and already a sale. */
+  convertedOfNew: number;
+  /** convertedOfNew / newInPeriod × 100 (≤ 100), or null when nothing was created in the period. */
   conversionRate: number | null;
   /** Pending follow-ups due on or before the end of the period (overdue included). */
   pendingFollowUps: number;
@@ -60,6 +62,9 @@ export const getDashboardMetrics = cache(async function getDashboardMetrics(
       inFollowUp: count(sql`${pipelineStages.category} = 'follow_up'`),
       notInterested: count(sql`${pipelineStages.category} = 'not_interested'`),
       converted: count(inRange(prospects.convertedAt)),
+      convertedOfNew: count(
+        sql`${inRange(prospects.createdAt)} and ${prospects.convertedAt} is not null`,
+      ),
     })
     .from(prospects)
     .innerJoin(
@@ -87,6 +92,7 @@ export const getDashboardMetrics = cache(async function getDashboardMetrics(
 
   const newInPeriod = p?.newInPeriod ?? 0;
   const converted = p?.converted ?? 0;
+  const convertedOfNew = p?.convertedOfNew ?? 0;
   return {
     totalProspects: p?.totalProspects ?? 0,
     newInPeriod,
@@ -94,7 +100,8 @@ export const getDashboardMetrics = cache(async function getDashboardMetrics(
     inFollowUp: p?.inFollowUp ?? 0,
     notInterested: p?.notInterested ?? 0,
     converted,
-    conversionRate: conversionRate(converted, newInPeriod),
+    convertedOfNew,
+    conversionRate: conversionRate(convertedOfNew, newInPeriod),
     pendingFollowUps: f?.pendingFollowUps ?? 0,
     overdueFollowUps: f?.overdueFollowUps ?? 0,
   };

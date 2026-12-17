@@ -20,6 +20,11 @@ export function leavesNewWithoutHistory(
   return from === NEW_CATEGORY && to !== NEW_CATEGORY && interactionCount === 0;
 }
 
+/** A lead registered past Nuevo was contacted at registration: that is its last contact. */
+export function initialLastContactAt(category: PipelineStageCategory, now: Date): Date | null {
+  return category === NEW_CATEGORY ? null : now;
+}
+
 /** Stage categories an interaction outcome may lead to. */
 export const OUTCOME_STAGE_CATEGORIES: readonly PipelineStageCategory[] = [
   "contacted",

@@ -1,6 +1,6 @@
 "use client";
 
-import { Bar, BarChart, LabelList, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, LabelList, Rectangle, XAxis, YAxis, type RectangleProps } from "recharts";
 
 import {
   ChartContainer,
@@ -37,7 +37,15 @@ export function FunnelChart({ funnel, lost }: { funnel: FunnelStep[]; lost: numb
             tick={<AxisLabelTick />}
           />
           <ChartTooltip cursor={false} content={<ChartTooltipContent hideIndicator />} />
-          <Bar dataKey="count" fill="var(--color-count)" radius={[0, 4, 4, 0]} maxBarSize={22}>
+          {/* A custom shape keeps 0-length bars (Recharts drops them otherwise) so every
+              category shows its count, 0 included. */}
+          <Bar
+            dataKey="count"
+            fill="var(--color-count)"
+            radius={[0, 4, 4, 0]}
+            maxBarSize={22}
+            shape={(props: RectangleProps) => <Rectangle {...props} />}
+          >
             <LabelList
               dataKey="count"
               position="right"

@@ -106,3 +106,33 @@ test.describe("zona horaria del negocio", () => {
     await expect(due).toHaveAttribute("min", "2026-12-16T20:00");
   });
 });
+
+test.describe("dashboard y último contacto", () => {
+  test("alta directa en Contactado: el último contacto es el momento del alta", async ({
+    page,
+  }) => {
+    await login(page, USERS.sellerCentro1);
+    await page.goto("/prospects/new");
+    await fillProspectForm(page, { firstName: `E2E${uniqueSuffix()}`, phone: uniquePhone() });
+    await page.getByLabel("Etapa inicial").click();
+    await page.getByRole("option", { name: "Contactado", exact: true }).click();
+    await page.getByRole("button", { name: "Crear prospecto" }).click();
+    await page.waitForURL(/\/prospects\/[0-9a-f-]{36}$/);
+    const lastContact = page
+      .locator("dt", { hasText: "Último contacto" })
+      .locator("xpath=following-sibling::dd[1]");
+    await expect(lastContact).toHaveText(/^hoy \d{2}:\d{2}$/);
+  });
+
+  test("el embudo muestra un valor por categoría, también los ceros", async ({ page }) => {
+    await login(page, USERS.sellerCentro1);
+    await page.goto("/?period=custom&from=2026-01-01&to=2026-12-31");
+    const funnel = page
+      .locator("[data-slot=card]")
+      .filter({ hasText: "Perdidos (no interesados)" });
+    await expect(funnel.locator(".recharts-label-list text")).toHaveCount(5);
+    await expect(
+      page.getByText(/\d+ de \d+ prospectos? del periodo ya (es|son) venta/),
+    ).toBeVisible();
+  });
+});

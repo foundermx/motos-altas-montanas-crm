@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import type { PipelineStageCategory } from "@/db/schema/catalogs";
 
-import { leavesNewWithoutHistory, outcomeStageOffer } from "../stage-history-rules";
+import {
+  initialLastContactAt,
+  leavesNewWithoutHistory,
+  outcomeStageOffer,
+} from "../stage-history-rules";
 
 const st = (id: string, category: PipelineStageCategory, sortOrder: number, isActive = true) => ({
   id,
@@ -58,5 +62,19 @@ describe("outcomeStageOffer()", () => {
   it("ignores an unmapped or inactive stage", () => {
     expect(outcomeStageOffer(NEW, null)).toBeNull();
     expect(outcomeStageOffer(NEW, { ...INTERESTED, isActive: false })).toBeNull();
+  });
+});
+
+describe("initialLastContactAt()", () => {
+  const now = new Date("2026-12-16T18:00:00.000Z");
+
+  it("registering a lead past Nuevo means the contact happened right then", () => {
+    for (const c of ["contacted", "interested", "follow_up", "converted"] as const) {
+      expect(initialLastContactAt(c, now)).toBe(now);
+    }
+  });
+
+  it("a lead registered in Nuevo has not been contacted yet", () => {
+    expect(initialLastContactAt("new", now)).toBeNull();
   });
 });
