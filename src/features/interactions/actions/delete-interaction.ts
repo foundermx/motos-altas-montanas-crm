@@ -1,10 +1,12 @@
 "use server";
 
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
 import { db } from "@/db/client";
+import { followUps } from "@/db/schema/follow-ups";
 import { interactions } from "@/db/schema/interactions";
+import { prospects } from "@/db/schema/prospects";
 import { recordActivity } from "@/lib/audit";
 import { AppError } from "@/lib/errors/app-error";
 import { runAction } from "@/lib/actions/run-action";
@@ -15,7 +17,8 @@ import { deleteInteractionSchema } from "../schemas/interaction-schema";
 
 /**
  * Soft-deletes an interaction (managers and admins only): the row is marked with when and by whom
- * and disappears from the app, but stays in the database as part of the lead's history.
+ * and disappears from the app, but stays in the database as part of the lead's history. The lead's
+ * "Último contacto" is recomputed from what is left; the deletion shows in the lead's history.
  */
 export async function deleteInteraction(input: unknown) {
   return runAction(
@@ -40,6 +43,26 @@ export async function deleteInteraction(input: unknown) {
             )
             .returning({ id: interactions.id });
           if (marked.length === 0) throw AppError.notFound("Interacción");
+          // Same sources that move it forward: interactions and completed follow-ups (null when
+          // none is left). ponytail: an alta made directly outside Nuevo also counted as contact;
+          // read the stage of `prospect.created` if losing it after deleting every call matters.
+          await tx
+            .update(prospects)
+            .set({
+              lastContactAt: sql`greatest(
+                (select max(${interactions.occurredAt}) from ${interactions}
+                  where ${interactions.tenantId} = ${ctx.tenantId}
+                    and ${interactions.prospectId} = ${prospect.id}
+                    and ${interactions.deletedAt} is null),
+                (select max(${followUps.completedAt}) from ${followUps}
+                  where ${followUps.tenantId} = ${ctx.tenantId}
+                    and ${followUps.prospectId} = ${prospect.id}
+                    and ${followUps.status} = 'completed')
+              )`,
+              // A correction, not activity on the lead: "Última actividad" must not move.
+              updatedAt: sql`${prospects.updatedAt}`,
+            })
+            .where(and(eq(prospects.id, prospect.id), eq(prospects.tenantId, ctx.tenantId)));
           await recordActivity(tx, {
             tenantId: ctx.tenantId,
             actorUserId: ctx.userId,
@@ -58,6 +81,7 @@ export async function deleteInteraction(input: unknown) {
         });
 
         revalidatePath(`/prospects/${prospect.id}`);
+        revalidatePath("/prospects");
         return { id: interaction.id };
       },
     },

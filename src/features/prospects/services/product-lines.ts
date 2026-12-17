@@ -12,6 +12,9 @@ export const MAX_PRODUCT_QUANTITY = 999;
 
 export type ProductLinesIssue = { message: string };
 
+export const ONE_UNIT_UNLESS_CASH =
+  "Más de una moto (o más de una unidad) solo se permite de contado. Con financiamiento es una sola moto.";
+
 export function totalUnits(lines: readonly ProductLine[]): number {
   return lines.reduce((sum, l) => sum + l.quantity, 0);
 }
@@ -26,13 +29,8 @@ export function productLinesIssues(
   if (new Set(ids).size !== ids.length) {
     return [{ message: "Cada moto aparece una sola vez; ajusta su cantidad" }];
   }
-  if (totalUnits(lines) > 1 && paymentMethod !== "cash") {
-    return [
-      {
-        message:
-          "Más de una moto (o más de una unidad) solo se permite de contado. Con financiamiento es una sola moto.",
-      },
-    ];
+  if (totalUnits(lines) > 1 && !allowsMultipleProducts(paymentMethod)) {
+    return [{ message: ONE_UNIT_UNLESS_CASH }];
   }
   return [];
 }

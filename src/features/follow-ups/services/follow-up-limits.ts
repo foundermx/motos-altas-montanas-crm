@@ -12,7 +12,7 @@ import { inZone } from "@/lib/utils/time-zone";
  *  - nobody schedules further than `MAX_FOLLOW_UP_MONTHS_AHEAD`: a pending follow-up counts as
  *    activity until its due date, so a far-future one would make the lead undeletable;
  *  - an overdue follow-up blocks its seller from registering prospects, so the seller may not make
- *    it disappear: no cancelling or deleting, completing needs a note saying what happened, and
+ *    it disappear: no cancelling or deleting, and
  *    rescheduling needs a written reason, stays within the tenant's `followUpRescheduleDays` and
  *    happens at most `MAX_OVERDUE_RESCHEDULES` times, or the day limit could be renewed forever.
  *    These rules stay on after a reschedule, or moving it to tomorrow would lift them all.
@@ -23,6 +23,8 @@ export const MAX_FOLLOW_UP_MONTHS_AHEAD = 12;
 export const FOLLOW_UP_RESCHEDULE_DAYS_OPTIONS = [1, 3, 7, 15, 30, 60, 90] as const;
 export const DEFAULT_FOLLOW_UP_RESCHEDULE_DAYS = 7;
 export const MIN_OVERDUE_NOTE_LENGTH = 5;
+/** Completing any follow-up (overdue or not) needs a note of how it went. */
+export const MIN_COMPLETION_NOTE_LENGTH = 10;
 export const MAX_OVERDUE_RESCHEDULES = 2;
 
 export function overdueReschedulesLeft(usedCount: number): number {

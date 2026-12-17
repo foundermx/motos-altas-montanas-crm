@@ -266,7 +266,8 @@ las sucursales, campos obligatorios (teléfono, origen, moto), temperatura frío
 de pago, bloqueo de alta por seguimientos vencidos con autorización (`/authorizations`), notificaciones in-app + cron
 diario `daily-prospect-jobs` (recordatorios y auto-eliminación por inactividad), eliminación manual solo tras N meses
 sin actividad, gráficas de temperatura y eliminados por mes. Parte 2 (ADR 010): cancelar un lead = etapa
-`not_interested`, solo su vendedor y con motivo (`cancel-rules.ts`); temperaturas renombrables (Catálogos →
+`not_interested`, su vendedor o un gerente en su alcance (`prospects:cancel_any`), siempre con motivo
+(`cancel-rules.ts`); convertir exige vendedor asignado; temperaturas renombrables (Catálogos →
 Temperaturas, `TemperatureLabelsProvider`); cierre de sesión por inactividad (`lib/auth/session-idle.ts`,
 `sessions.last_active_at` + `IdleGuard`); baja de usuario con transferencia de leads/pendientes; tablero de
 seguimientos; desempeño por vendedor, cambios de temperatura y cancelados en el dashboard; WhatsApp vía Meta Cloud

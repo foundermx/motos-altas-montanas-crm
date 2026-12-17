@@ -8,7 +8,7 @@ import {
   uuidSchema,
 } from "@/lib/validation/common";
 
-import { MIN_OVERDUE_NOTE_LENGTH } from "../services/follow-up-limits";
+import { MIN_COMPLETION_NOTE_LENGTH, MIN_OVERDUE_NOTE_LENGTH } from "../services/follow-up-limits";
 
 /** Optional uuid coming from a form ("" → null). */
 const optionalUuid = z
@@ -64,9 +64,16 @@ export const updateFollowUpSchema = z
   );
 export type UpdateFollowUpInput = z.infer<typeof updateFollowUpSchema>;
 
+const COMPLETION_NOTE_SHORT = `Escribe cómo fue (mínimo ${MIN_COMPLETION_NOTE_LENGTH} caracteres)`;
+
+/** Completing needs a note of how it went: it is the record of that contact. */
 export const completeFollowUpSchema = z.object({
   id: uuidSchema,
-  notes: optionalTrimmed(2000),
+  notes: z
+    .string({ error: COMPLETION_NOTE_SHORT })
+    .trim()
+    .min(MIN_COMPLETION_NOTE_LENGTH, COMPLETION_NOTE_SHORT)
+    .max(2000, "Máximo 2000 caracteres"),
 });
 export type CompleteFollowUpInput = z.infer<typeof completeFollowUpSchema>;
 

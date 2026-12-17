@@ -34,16 +34,20 @@ export async function provisionTenant(executor: DbExecutor, input: ProvisionTena
     .returning();
   if (!tenant) throw new Error("Tenant insert returned no row");
 
-  await executor.insert(pipelineStages).values(
-    DEFAULT_PIPELINE_STAGES.map((s, i) => ({
-      tenantId: tenant.id,
-      name: s.name,
-      color: s.color,
-      category: s.category,
-      sortOrder: (i + 1) * 10,
-      isDefault: s.isDefault ?? false,
-    })),
-  );
+  const stages = await executor
+    .insert(pipelineStages)
+    .values(
+      DEFAULT_PIPELINE_STAGES.map((s, i) => ({
+        tenantId: tenant.id,
+        name: s.name,
+        color: s.color,
+        category: s.category,
+        sortOrder: (i + 1) * 10,
+        isDefault: s.isDefault ?? false,
+      })),
+    )
+    .returning({ id: pipelineStages.id, category: pipelineStages.category });
+  const stageOf = new Map(stages.map((s) => [s.category, s.id]));
 
   const catalogRows = (
     Object.keys(DEFAULT_CATALOG_ITEMS) as Array<keyof typeof DEFAULT_CATALOG_ITEMS>
@@ -53,6 +57,7 @@ export async function provisionTenant(executor: DbExecutor, input: ProvisionTena
       type,
       label: item.label,
       color: item.color ?? null,
+      stageId: item.stageCategory ? (stageOf.get(item.stageCategory) ?? null) : null,
       sortOrder: (i + 1) * 10,
     })),
   );

@@ -3,18 +3,23 @@ import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatRelative, formatTime } from "@/lib/utils/format";
+import { formatDateTime, formatTime } from "@/lib/utils/format";
 
-import type { TodayFollowUp } from "../queries/get-today-follow-ups";
+import type { TodayFollowUps as TodayData } from "../queries/get-today-follow-ups";
 
-/** Seller's agenda for today: overdue + due-today pending follow-ups (top N), linking to /follow-ups. */
-export function TodayFollowUps({ items }: { items: TodayFollowUp[] }) {
+/** The day's agenda: overdue first, then due today (top N), with the same counts as the KPI. */
+export function TodayFollowUps({ data }: { data: TodayData }) {
+  const { items, overdue, today } = data;
   return (
     <Card className="min-w-0" data-testid="today-follow-ups">
       <CardHeader className="flex items-start justify-between gap-2">
         <div>
           <CardTitle>Hoy</CardTitle>
-          <CardDescription>Seguimientos pendientes para hoy y vencidos</CardDescription>
+          <CardDescription>
+            {items.length > 0
+              ? `${overdue} ${overdue === 1 ? "vencido" : "vencidos"} · ${today} para hoy`
+              : "Seguimientos pendientes para hoy y vencidos"}
+          </CardDescription>
         </div>
         <Link href="/follow-ups" className="shrink-0 text-lg text-(--primary-text) hover:underline">
           Ver todos
@@ -24,7 +29,7 @@ export function TodayFollowUps({ items }: { items: TodayFollowUp[] }) {
         {items.length === 0 ? (
           <div className="text-muted-foreground flex min-h-24 flex-1 flex-col items-center justify-center gap-1 rounded-2xl border border-dashed text-sm">
             <CalendarCheck2 className="size-5" aria-hidden />
-            Sin seguimientos pendientes para hoy
+            Sin seguimientos vencidos ni para hoy
           </div>
         ) : (
           <ul className="flex flex-col gap-2.5">
@@ -40,11 +45,13 @@ export function TodayFollowUps({ items }: { items: TodayFollowUp[] }) {
                   >
                     {f.prospectName}
                   </Link>
-                  <p className="text-muted-foreground truncate text-sm">{f.title}</p>
+                  <p className="text-muted-foreground truncate text-sm">
+                    {f.overdue ? `${f.title} · ${formatDateTime(f.dueAt)}` : f.title}
+                  </p>
                 </div>
                 {f.overdue ? (
                   <Badge variant="destructive" className="shrink-0">
-                    Vencido · {formatRelative(f.dueAt)}
+                    Vencido
                   </Badge>
                 ) : (
                   <Badge variant="secondary" className="shrink-0 tabular-nums">

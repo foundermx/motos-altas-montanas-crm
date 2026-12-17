@@ -39,7 +39,8 @@ import { changeProspectStage } from "../actions/change-prospect-stage";
 import { DeleteProspectDialog } from "./delete-prospect-dialog";
 import { deleteProspect } from "../actions/delete-prospect";
 import { transferProspectBranch } from "../actions/transfer-prospect-branch";
-import { conversionBlocker, REOPEN_FORBIDDEN_MESSAGE } from "../services/convert-rules";
+import { CANCEL_FORBIDDEN_MESSAGE } from "../services/cancel-rules";
+import { REOPEN_FORBIDDEN_MESSAGE, stageConversionBlocker } from "../services/convert-rules";
 import { NEEDS_INTERACTION_MESSAGE } from "../services/stage-history-rules";
 import { CancelProspectDialog } from "./cancel-prospect-dialog";
 import { ProspectForm, type ProspectFormInitial, type ProspectFormOptions } from "./prospect-form";
@@ -67,6 +68,8 @@ type Props = {
     canTransfer: boolean;
     canDelete: boolean;
     canReopenConverted: boolean;
+    /** Cancel any lead in scope, not only own ones (`prospects:cancel_any`). */
+    canCancelAny: boolean;
   };
 };
 
@@ -123,15 +126,16 @@ export function ProspectDetailActions({
           className="w-[180px]"
           onChange={(stageId) => {
             if (!stageId || stageId === prospect.stageId) return;
-            // Same rules as `applyStageChange`: a sale needs its down payment and forma de pago,
-            // and only managers may undo one.
+            // Same rules as `applyStageChange`: a sale needs its down payment, forma de pago and
+            // seller, and only managers may undo one.
             const toConverted = options.convertedStageIds.includes(stageId);
             const blocker =
               toConverted && !prospect.isConverted
-                ? conversionBlocker({
+                ? stageConversionBlocker({
                     hasDownPayment: initial.hasDownPayment ?? false,
                     paymentInstrument: (initial.paymentInstrument ||
                       null) as PaymentInstrument | null,
+                    assignedUserId: prospect.assignedUserId,
                   })
                 : prospect.isConverted && !toConverted && !capabilities.canReopenConverted
                   ? REOPEN_FORBIDDEN_MESSAGE
@@ -149,8 +153,8 @@ export function ProspectDetailActions({
               options.cancelStageIds.includes(stageId) &&
               !options.cancelStageIds.includes(prospect.stageId);
             if (cancels) {
-              if (prospect.assignedUserId !== currentUserId) {
-                toast.error("Solo el vendedor responsable puede cancelar el prospecto");
+              if (prospect.assignedUserId !== currentUserId && !capabilities.canCancelAny) {
+                toast.error(CANCEL_FORBIDDEN_MESSAGE);
                 return;
               }
               setCancelStageId(stageId);

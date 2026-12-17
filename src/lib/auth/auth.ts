@@ -9,6 +9,7 @@ import { accounts, sessions, users, verifications } from "@/db/schema/auth";
 import { env } from "@/lib/env";
 
 import { HTTP_BLOCKED_AUTH_PATHS } from "./blocked-paths";
+import { refuseInactiveMember } from "./membership-gate";
 import {
   PASSWORD_RESET_CODE_LENGTH,
   PASSWORD_RESET_CODE_TTL_SECONDS,
@@ -18,7 +19,8 @@ import { sendPasswordResetEmail } from "./password-reset-email";
 
 /**
  * Better Auth = identity only (who is this user?).
- * Tenancy, roles and permissions live in the CRM domain (`memberships`), never here.
+ * Tenancy, roles and permissions live in the CRM domain (`memberships`), never here. The one
+ * exception is a gate: no session opens without an active membership (`membership-gate.ts`).
  *
  * Self sign-up is not a product feature: users are created by tenant admins through
  * `features/users`, which calls `auth.api.signUpEmail` server-side. The public
@@ -79,6 +81,8 @@ export const auth = betterAuth({
     // (deactivation, password reset) takes effect immediately instead of after the cache TTL.
     cookieCache: { enabled: false },
   },
+  // A deactivated member never gets a session, whatever the sign-in route.
+  databaseHooks: { session: { create: { before: refuseInactiveMember } } },
   hooks: {
     // Defense in depth for the proxy rule: sign-up (and self-service profile edits) over HTTP are
     // rejected inside Better Auth too. Server-side calls (`auth.api.signUpEmail` from user

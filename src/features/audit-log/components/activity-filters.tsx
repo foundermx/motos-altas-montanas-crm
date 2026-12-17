@@ -18,7 +18,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-import { ACTION_GROUPS, ACTIVITY_ENTITY_TYPES, ENTITY_TYPE_LABELS } from "../action-labels";
+import { ACTION_GROUPS, ENTITY_TYPE_LABELS } from "../action-labels";
+import type { ActivityEntityType } from "@/lib/audit/record-activity";
 import { SYSTEM_ACTOR } from "../schemas/activity-filters-schema";
 
 export type ActorOption = { id: string; name: string };
@@ -28,13 +29,15 @@ type Props = {
   actors: ActorOption[];
   /** Shows the CSV download link (server re-checks `activity_log:export`). */
   canExport: boolean;
+  /** Entity types the viewer's log can hold (a branch manager's never has tenant-level ones). */
+  entityTypes: readonly ActivityEntityType[];
 };
 
 const ALL = "all";
 const FILTER_KEYS = ["entityType", "action", "actorUserId", "from", "to", "q"] as const;
 
 /** URL-driven filter bar: every control writes to the query string; the page re-queries server-side. */
-export function ActivityFilters({ actors, canExport }: Props) {
+export function ActivityFilters({ actors, canExport, entityTypes }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -46,10 +49,10 @@ export function ActivityFilters({ actors, canExport }: Props) {
   const to = searchParams.get("to") ?? "";
   const hasFilters = FILTER_KEYS.some((k) => Boolean(searchParams.get(k)));
 
-  // When an entity type is chosen only its actions are offered.
-  const groups = entityType
-    ? ACTION_GROUPS.filter((g) => g.entityType === entityType)
-    : ACTION_GROUPS;
+  // Only actions the viewer's log can hold; with an entity type chosen, only its actions.
+  const groups = ACTION_GROUPS.filter(
+    (g) => entityTypes.includes(g.entityType) && (!entityType || g.entityType === entityType),
+  );
 
   function update(patch: Record<string, string | null>) {
     const sp = new URLSearchParams(searchParams.toString());
@@ -81,7 +84,7 @@ export function ActivityFilters({ actors, canExport }: Props) {
         </SelectTrigger>
         <SelectContent>
           <SelectItem value={ALL}>Todas las entidades</SelectItem>
-          {ACTIVITY_ENTITY_TYPES.map((t) => (
+          {entityTypes.map((t) => (
             <SelectItem key={t} value={t}>
               {ENTITY_TYPE_LABELS[t]}
             </SelectItem>

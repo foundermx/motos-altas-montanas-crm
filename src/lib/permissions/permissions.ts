@@ -28,6 +28,8 @@ export const PERMISSIONS = [
   "prospects:export",
   /** Move a converted lead (a closed sale) back to another stage. */
   "prospects:reopen_converted",
+  /** Mark any lead in scope as not interested, with or without a seller (not only own leads). */
+  "prospects:cancel_any",
   /** Register prospects even with overdue follow-ups (the block only targets sellers). */
   "prospects:bypass_overdue_block",
   /** Approve / reject a blocked seller's request to register one prospect. */
@@ -64,6 +66,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "prospects:transfer_branch",
     "prospects:export",
     "prospects:reopen_converted",
+    "prospects:cancel_any",
     "prospects:bypass_overdue_block",
     "prospects:authorize_exception",
     "interactions:create",
@@ -88,6 +91,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "prospects:delete",
     "prospects:assign",
     "prospects:reopen_converted",
+    "prospects:cancel_any",
     "prospects:bypass_overdue_block",
     "prospects:authorize_exception",
     "interactions:create",

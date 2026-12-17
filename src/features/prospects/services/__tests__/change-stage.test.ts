@@ -5,6 +5,7 @@ import { AppError } from "@/lib/errors/app-error";
 import type { TenantContext } from "@/lib/tenant/types";
 
 import { applyStageChange } from "../change-stage";
+import { CONVERT_NEEDS_SELLER } from "../convert-rules";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/features/catalogs/queries/get-catalog-options", () => ({
@@ -129,6 +130,20 @@ describe("applyStageChange()", () => {
         }),
       ).rejects.toMatchObject({ code: "BUSINESS_RULE" } satisfies Partial<AppError>);
     }
+    expect(updates).toHaveLength(0);
+  });
+
+  it("refuses to convert a lead without a seller: the sale would be credited to nobody", async () => {
+    const { tx, updates } = fakeTx();
+    await expect(
+      applyStageChange(
+        tx,
+        ctx,
+        prospect({ ...SALE, assignedUserId: null, stageId: "s-int" }),
+        stage("s-won", "converted"),
+        { fromStage: stage("s-int", "interested") },
+      ),
+    ).rejects.toMatchObject({ code: "BUSINESS_RULE", message: CONVERT_NEEDS_SELLER });
     expect(updates).toHaveLength(0);
   });
 

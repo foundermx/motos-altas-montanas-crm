@@ -70,6 +70,7 @@ export default async function PipelinePage(props: PageProps<"/pipeline">) {
               canReorder={canManageCatalogs}
               inactiveStageIds={inactiveStageIds}
               currentUserId={ctx.userId}
+              canCancelAny={can(ctx, "prospects:cancel_any")}
             />
           </>
         )}

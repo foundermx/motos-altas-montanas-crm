@@ -13,7 +13,9 @@ bajas y transferencia = admin y supervisor; **cancelar** un lead = solo su vende
 
 - **Cancelar = pasar a una etapa de categoría `not_interested`**. Regla única en
   `features/prospects/services/cancel-rules.ts`, aplicada en `applyStageChange` (detalle y Kanban):
-  solo el responsable (`assignedUserId === ctx.userId`), motivo de texto ≥ 10 caracteres. Se guarda en
+  el responsable (`assignedUserId === ctx.userId`) o, desde la tercera revisión de QA (2026-12-17), un
+  gerente o admin con `prospects:cancel_any` en su alcance (también sin vendedor); motivo de texto ≥ 10
+  caracteres, y el historial registra quién lo hizo. Se guarda en
   `prospects.lost_reason/lost_at` y en la metadata de `prospect.stage_changed`; salir de la categoría
   limpia el campo (el historial lo conserva). Un prospecto nuevo no puede iniciar cancelado.
 - **Temperaturas configurables**: siguen siendo 3 niveles con reglas fijas (`temperature.ts`); el
@@ -48,5 +50,7 @@ bajas y transferencia = admin y supervisor; **cancelar** un lead = solo su vende
 - Para activar WhatsApp falta: cuenta de WhatsApp Business en Meta, número verificado, plantilla
   aprobada (categoría utilidad) con 4 variables y botón URL `{APP_URL}/{{1}}`, y las variables
   `META_*` en Vercel. Verificar en ese momento la versión vigente de la Graph API.
-- Un gerente ya no puede "cancelar" leads de su equipo: reasigna o, tras la inactividad mínima, elimina.
+- ~~Un gerente ya no puede "cancelar" leads de su equipo~~. Desde 2026-12-17 el gerente cancela leads de
+  su sucursal (con motivo): un lead "Sin asignar" no tenía quién lo cancelara. Convertir sí exige un
+  vendedor asignado, para que la venta se le acredite (`stageConversionBlocker`).
 - Con 5 minutos por defecto, formularios largos se protegen con el ping del `IdleGuard`.

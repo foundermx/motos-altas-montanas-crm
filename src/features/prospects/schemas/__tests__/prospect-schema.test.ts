@@ -28,6 +28,18 @@ function issuePaths(r: { success: boolean; error?: { issues: { path: PropertyKey
 }
 
 describe("createProspectSchema — required fields", () => {
+  it("names each missing field with the right gender", () => {
+    const r = createProspectSchema.safeParse({
+      ...BASE,
+      sourceId: "",
+      products: [{ productId: "", quantity: 1 }],
+    });
+    expect(r.error?.issues.map((i) => i.message)).toEqual([
+      "Origen del lead es requerido",
+      "Moto de interés es requerida",
+    ]);
+  });
+
   it("accepts the minimum cold prospect and defaults temperature to cold", () => {
     const r = createProspectSchema.safeParse(BASE);
     expect(r.success).toBe(true);
@@ -358,6 +370,59 @@ describe("phone is stored as digits only", () => {
 describe("prospectFormSchemaFor() — the server's create checks, in the first submit", () => {
   const WON = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
   const FORM = { ...BASE, products: [{ productId: UUID2, quantity: "1" }], temperature: "cold" };
+
+  it("asks for the first interaction when the lead starts past Nuevo", () => {
+    const NEW = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+    const CONTACTED = "ffffffff-ffff-4fff-8fff-ffffffffffff";
+    const schema = prospectFormSchemaFor({
+      convertedStageIds: [],
+      newStageIds: [NEW],
+      previousPurchaseDate: null,
+    });
+    const r = schema.safeParse({ ...FORM, stageId: CONTACTED });
+    expect(r.error?.issues.map((i) => [i.path.join("."), i.message])).toEqual([
+      ["firstInteractionTypeId", "Tipo de la primera interacción es requerido"],
+      ["firstInteractionOutcomeId", "Resultado de la primera interacción es requerido"],
+    ]);
+    const done = { firstInteractionTypeId: UUID, firstInteractionOutcomeId: UUID3 };
+    expect(schema.safeParse({ ...FORM, stageId: CONTACTED, ...done }).success).toBe(true);
+    expect(schema.safeParse({ ...FORM, stageId: NEW }).success).toBe(true);
+  });
+
+  it("an empty create form shows every required error at once, Vendedor included", () => {
+    const schema = prospectFormSchemaFor({
+      convertedStageIds: [],
+      previousPurchaseDate: null,
+      requireAssignee: true,
+    });
+    const r = schema.safeParse({
+      firstName: "",
+      phone: "",
+      sourceId: "",
+      assignedUserId: "",
+      products: [{ productId: "", quantity: "1" }],
+      temperature: "cold",
+    });
+    expect(issuePaths(r)).toEqual(
+      expect.arrayContaining([
+        "firstName",
+        "phone",
+        "sourceId",
+        "products.0.productId",
+        "assignedUserId",
+      ]),
+    );
+    expect(r.error?.issues.find((i) => i.path.join(".") === "assignedUserId")?.message).toBe(
+      "Elige al vendedor responsable",
+    );
+  });
+
+  it("a seller (pinned to themselves) or an edit never asks for it", () => {
+    const schema = prospectFormSchemaFor({ convertedStageIds: [], previousPurchaseDate: null });
+    expect(issuePaths(schema.safeParse({ ...FORM, assignedUserId: "" }))).not.toContain(
+      "assignedUserId",
+    );
+  });
 
   it("adds a past purchase date and a sale without down payment to the field errors", () => {
     const schema = prospectFormSchemaFor({ convertedStageIds: [WON], previousPurchaseDate: null });

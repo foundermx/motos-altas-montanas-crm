@@ -18,6 +18,7 @@ const h = vi.hoisted(() => {
   });
   const S = {
     NEW: stage(id(1), "new", 10),
+    CONTACTED: stage(id(9), "contacted", 20),
     INTERESTED: stage(id(2), "interested", 30),
     FOLLOW_UP: stage(id(3), "follow_up", 40),
   };
@@ -103,6 +104,23 @@ describe("createInteraction() moving the stage the outcome leads to", () => {
       h.prospect,
       h.S.INTERESTED,
       { fromStage: h.S.NEW },
+    );
+  });
+
+  it("an Interesado outcome from Contactado lands in Interesado too", async () => {
+    h.prospect.stageId = h.S.CONTACTED.id;
+    const r = await createInteraction({
+      ...base(),
+      outcomeId: h.OUTCOME_INTERESTED,
+      stageId: h.S.INTERESTED.id,
+    });
+    expect(r).toMatchObject({ status: "success" });
+    expect(h.applyStageChange).toHaveBeenCalledWith(
+      expect.anything(),
+      h.ctx,
+      h.prospect,
+      h.S.INTERESTED,
+      { fromStage: h.S.CONTACTED },
     );
   });
 

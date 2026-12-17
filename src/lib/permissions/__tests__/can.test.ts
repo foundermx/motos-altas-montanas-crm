@@ -64,6 +64,13 @@ describe("can()", () => {
     expect(can({ role: "admin" }, "prospects:reopen_converted")).toBe(true);
   });
 
+  it("managers and admins cancel any lead they can see; sellers only their own", () => {
+    expect(can({ role: "seller" }, "prospects:cancel_any")).toBe(false);
+    expect(can({ role: "branch_manager" }, "prospects:cancel_any")).toBe(true);
+    expect(can({ role: "general_manager" }, "prospects:cancel_any")).toBe(true);
+    expect(can({ role: "admin" }, "prospects:cancel_any")).toBe(true);
+  });
+
   it("general manager has tenant-wide commercial access", () => {
     expect(can({ role: "general_manager" }, "prospects:view")).toBe(true);
     expect(can({ role: "general_manager" }, "prospects:transfer_branch")).toBe(true);

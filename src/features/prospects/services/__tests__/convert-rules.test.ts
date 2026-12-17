@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { conversionBlocker, isConversion, isReopening } from "../convert-rules";
+import {
+  conversionBlocker,
+  CONVERT_NEEDS_SELLER,
+  isConversion,
+  isReopening,
+  stageConversionBlocker,
+} from "../convert-rules";
 
 describe("conversionBlocker()", () => {
   it("asks for the down payment and the forma de pago", () => {
@@ -17,6 +23,25 @@ describe("conversionBlocker()", () => {
 
   it("lets a lead with both convert", () => {
     expect(conversionBlocker({ hasDownPayment: true, paymentInstrument: "cash" })).toBeNull();
+  });
+});
+
+describe("stageConversionBlocker()", () => {
+  const sale = { hasDownPayment: true, paymentInstrument: "cash" } as const;
+
+  it("a lead without a seller cannot become a sale: nobody would be credited", () => {
+    expect(stageConversionBlocker({ ...sale, assignedUserId: null })).toBe(CONVERT_NEEDS_SELLER);
+    expect(stageConversionBlocker({ ...sale, assignedUserId: "u1" })).toBeNull();
+  });
+
+  it("asks for the missing sale data first", () => {
+    expect(
+      stageConversionBlocker({
+        hasDownPayment: false,
+        paymentInstrument: null,
+        assignedUserId: null,
+      }),
+    ).toMatch(/enganche/);
   });
 });
 
