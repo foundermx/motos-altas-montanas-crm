@@ -20,18 +20,29 @@ export type Bucketed<T> = Record<AgendaBucket, T[]>;
 export const UPCOMING_DAYS = 7;
 
 /**
- * Classifies one due date:
- *  - overdue  → before the start of today
- *  - today    → any time today (including earlier today)
+ * The ONE definition of the agenda buckets, shared by the lists, board, week, counters, dashboard,
+ * the seller block and the daily digest (SQL callers use these instants):
+ *  - overdue  → before now (whatever the day: today 12:00 is overdue at 12:01)
+ *  - today    → now … end of today
  *  - upcoming → tomorrow … today + 7 days (end of day)
  *  - later    → anything after that
+ * Days are calendar days in `tz` (the tenant's zone).
  */
-export function bucketFor(dueAt: Date, now: Date = new Date(), tz?: string): AgendaBucket {
+export function agendaBounds(now: Date = new Date(), tz?: string) {
   const base = tz ? inZone(now, tz) : now;
+  return {
+    overdueBefore: new Date(now.getTime()),
+    todayEnd: new Date(endOfDay(base).getTime()),
+    upcomingEnd: new Date(endOfDay(addDays(base, UPCOMING_DAYS)).getTime()),
+  };
+}
+
+export function bucketFor(dueAt: Date, now: Date = new Date(), tz?: string): AgendaBucket {
+  const b = agendaBounds(now, tz);
   const t = dueAt.getTime();
-  if (t < startOfDay(base).getTime()) return "overdue";
-  if (t <= endOfDay(base).getTime()) return "today";
-  if (t <= endOfDay(addDays(base, UPCOMING_DAYS)).getTime()) return "upcoming";
+  if (t < b.overdueBefore.getTime()) return "overdue";
+  if (t <= b.todayEnd.getTime()) return "today";
+  if (t <= b.upcomingEnd.getTime()) return "upcoming";
   return "later";
 }
 
@@ -81,7 +92,7 @@ export function groupByWeekDay<T extends { dueAt: Date }>(
   return days;
 }
 
-/** Whether a pending follow-up is past due (used for overdue styling). */
+/** Whether a pending follow-up is past due (same rule as the "Vencidos" bucket). */
 export function isOverdue(dueAt: Date, now: Date = new Date()): boolean {
-  return dueAt.getTime() < now.getTime();
+  return bucketFor(dueAt, now) === "overdue";
 }

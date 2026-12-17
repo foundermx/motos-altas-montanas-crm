@@ -1,6 +1,6 @@
 import "server-only";
 
-import { endOfDay, format, startOfDay, subDays } from "date-fns";
+import { format, startOfDay, subDays } from "date-fns";
 import { and, asc, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 
 import { db } from "@/db/client";
@@ -16,6 +16,7 @@ import { memberCoversBranch } from "@/lib/permissions/scope";
 import { fullName } from "@/lib/utils/format";
 import { DEFAULT_TIME_ZONE, inZone } from "@/lib/utils/time-zone";
 
+import { agendaBounds } from "@/features/follow-ups/services/bucket-follow-ups";
 import { getWhatsAppProvider, whatsAppDigestTemplate } from "@/lib/integrations/whatsapp";
 
 import { notify, type NewNotification } from "./notify";
@@ -99,8 +100,10 @@ async function remindTenant(
 ): Promise<{ notified: number; whatsappSent: number; whatsappFailed: number }> {
   const local = inZone(now, timeZone || DEFAULT_TIME_ZONE);
   const dayStartAt = new Date(startOfDay(local).getTime());
-  const dayStart = dayStartAt.toISOString();
-  const dayEnd = endOfDay(local).toISOString();
+  // Same buckets as the agenda: overdue = past due right now, today = from now to end of day.
+  const bounds = agendaBounds(now, timeZone || DEFAULT_TIME_ZONE);
+  const dayStart = bounds.overdueBefore.toISOString();
+  const dayEnd = bounds.todayEnd.toISOString();
   const dayKey = format(local, "yyyy-MM-dd");
 
   const counts = await db
