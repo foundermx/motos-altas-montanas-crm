@@ -3,7 +3,12 @@ import "server-only";
 import { and, asc, eq, isNull, sql, type SQL } from "drizzle-orm";
 
 import { db, type DbExecutor } from "@/db/client";
-import { catalogItems, type CatalogItem, type CatalogType } from "@/db/schema/catalogs";
+import {
+  catalogItems,
+  pipelineStages,
+  type CatalogItem,
+  type CatalogType,
+} from "@/db/schema/catalogs";
 import { followUps } from "@/db/schema/follow-ups";
 import { interactions } from "@/db/schema/interactions";
 import { prospects } from "@/db/schema/prospects";
@@ -17,6 +22,9 @@ export type CatalogItemWithUsage = {
   color: string | null;
   sortOrder: number;
   isActive: boolean;
+  /** Outcomes: stage the outcome leads to ("Lleva a la etapa"). */
+  stageId: string | null;
+  stageName: string | null;
   /** Rows referencing the item (what is counted depends on the type). */
   usageCount: number;
 };
@@ -72,9 +80,18 @@ export async function listCatalogItemsWithUsage(
       color: catalogItems.color,
       sortOrder: catalogItems.sortOrder,
       isActive: catalogItems.isActive,
+      stageId: catalogItems.stageId,
+      stageName: pipelineStages.name,
       usageCount: sql<number>`(${usage})::int`,
     })
     .from(catalogItems)
+    .leftJoin(
+      pipelineStages,
+      and(
+        eq(pipelineStages.id, catalogItems.stageId),
+        eq(pipelineStages.tenantId, catalogItems.tenantId),
+      ),
+    )
     .where(and(eq(catalogItems.tenantId, ctx.tenantId), eq(catalogItems.type, type)))
     .orderBy(asc(catalogItems.sortOrder), asc(catalogItems.label));
 }

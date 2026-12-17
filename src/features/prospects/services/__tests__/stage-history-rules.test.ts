@@ -1,0 +1,62 @@
+import { describe, expect, it } from "vitest";
+
+import type { PipelineStageCategory } from "@/db/schema/catalogs";
+
+import { leavesNewWithoutHistory, outcomeStageOffer } from "../stage-history-rules";
+
+const st = (id: string, category: PipelineStageCategory, sortOrder: number, isActive = true) => ({
+  id,
+  category,
+  sortOrder,
+  isActive,
+});
+const NEW = st("s-new", "new", 10);
+const CONTACTED = st("s-contacted", "contacted", 20);
+const INTERESTED = st("s-interested", "interested", 30);
+const FOLLOW_UP = st("s-follow-up", "follow_up", 40);
+const LOST = st("s-lost", "not_interested", 50);
+const WON = st("s-won", "converted", 60);
+
+describe("leavesNewWithoutHistory()", () => {
+  it("blocks every way out of Nuevo while the lead has no interaction", () => {
+    for (const to of [
+      "contacted",
+      "interested",
+      "follow_up",
+      "not_interested",
+      "converted",
+    ] as const) {
+      expect(leavesNewWithoutHistory("new", to, 0)).toBe(true);
+    }
+  });
+
+  it("allows it once an interaction is logged and never applies to other stages", () => {
+    expect(leavesNewWithoutHistory("new", "contacted", 1)).toBe(false);
+    expect(leavesNewWithoutHistory("contacted", "interested", 0)).toBe(false);
+    expect(leavesNewWithoutHistory("new", "new", 0)).toBe(false);
+  });
+});
+
+describe("outcomeStageOffer()", () => {
+  it("offers the outcome's stage when it is further along the pipeline", () => {
+    expect(outcomeStageOffer(NEW, INTERESTED)).toBe(INTERESTED);
+    expect(outcomeStageOffer(CONTACTED, FOLLOW_UP)).toBe(FOLLOW_UP);
+  });
+
+  it("offers nothing when the lead is already there or further", () => {
+    expect(outcomeStageOffer(INTERESTED, INTERESTED)).toBeNull();
+    expect(outcomeStageOffer(FOLLOW_UP, INTERESTED)).toBeNull();
+  });
+
+  it("never reopens a closed lead nor jumps to a sale or a cancellation", () => {
+    expect(outcomeStageOffer({ ...LOST, sortOrder: 5 }, INTERESTED)).toBeNull();
+    expect(outcomeStageOffer({ ...WON, sortOrder: 5 }, INTERESTED)).toBeNull();
+    expect(outcomeStageOffer(NEW, WON)).toBeNull();
+    expect(outcomeStageOffer(NEW, LOST)).toBeNull();
+  });
+
+  it("ignores an unmapped or inactive stage", () => {
+    expect(outcomeStageOffer(NEW, null)).toBeNull();
+    expect(outcomeStageOffer(NEW, { ...INTERESTED, isActive: false })).toBeNull();
+  });
+});

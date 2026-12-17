@@ -26,6 +26,8 @@ export const createInteractionSchema = z.object({
   outcomeId: optionalUuid,
   occurredAt: dateSchema.refine((d) => isNotFarFuture(d), FUTURE_MESSAGE),
   notes: optionalTrimmed(2000),
+  /** "Mover a <etapa>": the stage the outcome leads to, when the user keeps the box checked. */
+  stageId: optionalUuid,
 });
 export type CreateInteractionInput = z.infer<typeof createInteractionSchema>;
 

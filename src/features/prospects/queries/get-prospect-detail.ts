@@ -4,6 +4,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 
 import { db } from "@/db/client";
 import type { PipelineStageCategory } from "@/db/schema/catalogs";
+import { interactions } from "@/db/schema/interactions";
 import {
   prospects,
   type CreditStatus,
@@ -58,6 +59,8 @@ export type ProspectDetail = {
   deleteAvailableAt: Date;
   deletableNow: boolean;
   isConverted: boolean;
+  /** At least one logged interaction (leaving Nuevo needs one). */
+  hasInteractions: boolean;
   stage: {
     id: string;
     name: string;
@@ -155,6 +158,7 @@ export async function getProspectDetail(
     .select({
       lastActivityAt: sql<string>`${prospectPastActivityAt}`,
       retentionActivityAt: sql<string>`${prospectLastActivityAt}`,
+      hasInteractions: sql<boolean>`exists (select 1 from ${interactions} where ${interactions.tenantId} = ${prospects.tenantId} and ${interactions.prospectId} = ${prospects.id})`,
     })
     .from(prospects)
     .where(and(eq(prospects.id, prospectId), eq(prospects.tenantId, ctx.tenantId)));
@@ -196,6 +200,7 @@ export async function getProspectDetail(
     deleteAvailableAt: manualDeleteAvailableAt(retentionActivityAt, deleteAfterMonths),
     deletableNow: canDeleteProspectNow(retentionActivityAt, deleteAfterMonths, new Date()),
     isConverted: row.stage.category === "converted",
+    hasInteractions: activity?.hasInteractions ?? false,
     stage: row.stage,
     branch: row.branch,
     assignedUser: row.assignedUser,

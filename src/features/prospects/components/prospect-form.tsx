@@ -79,6 +79,8 @@ export type ProspectFormOptions = {
   cancelStageIds: string[];
   /** Sale stages: entering one needs the down payment and the forma de pago. */
   convertedStageIds: string[];
+  /** Nuevo stages: leaving one needs a logged interaction. */
+  newStageIds: string[];
   products: SelectOption[];
   /** Branch options for tenant-wide roles; `null` when the branch is pinned. */
   branches: SelectOption[] | null;

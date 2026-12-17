@@ -40,6 +40,7 @@ import { DeleteProspectDialog } from "./delete-prospect-dialog";
 import { deleteProspect } from "../actions/delete-prospect";
 import { transferProspectBranch } from "../actions/transfer-prospect-branch";
 import { conversionBlocker, REOPEN_FORBIDDEN_MESSAGE } from "../services/convert-rules";
+import { NEEDS_INTERACTION_MESSAGE } from "../services/stage-history-rules";
 import { CancelProspectDialog } from "./cancel-prospect-dialog";
 import { ProspectForm, type ProspectFormInitial, type ProspectFormOptions } from "./prospect-form";
 
@@ -54,6 +55,8 @@ type Props = {
     deleteAvailableAt: string;
     deletableNow: boolean;
     isConverted: boolean;
+    /** At least one logged interaction (leaving Nuevo needs one). */
+    hasInteractions: boolean;
   };
   initial: ProspectFormInitial;
   options: ProspectFormOptions;
@@ -132,7 +135,12 @@ export function ProspectDetailActions({
                   })
                 : prospect.isConverted && !toConverted && !capabilities.canReopenConverted
                   ? REOPEN_FORBIDDEN_MESSAGE
-                  : null;
+                  : // Same rule as `leavesNewWithoutHistory`.
+                    options.newStageIds.includes(prospect.stageId) &&
+                      !options.newStageIds.includes(stageId) &&
+                      !prospect.hasInteractions
+                    ? NEEDS_INTERACTION_MESSAGE
+                    : null;
             if (blocker) {
               toast.error(blocker);
               return;

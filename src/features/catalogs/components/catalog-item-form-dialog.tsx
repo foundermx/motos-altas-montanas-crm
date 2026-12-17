@@ -7,6 +7,7 @@ import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 
 import { FormError } from "@/components/shared/form-error";
+import { OptionSelect, type SelectOption } from "@/components/shared/option-select";
 import { SubmitButton } from "@/components/shared/submit-button";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,7 +18,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import type { CatalogType } from "@/db/schema/catalogs";
 import type { ActionError } from "@/lib/actions/action-result";
@@ -28,16 +29,23 @@ import { CATALOG_TYPE_SINGULAR } from "../catalog-type-labels";
 import { catalogItemFormSchema, type CatalogItemFormValues } from "../schemas/catalog-item-schema";
 import { ColorField } from "./color-field";
 
-export type CatalogItemFormData = { id: string; label: string; color: string | null };
+export type CatalogItemFormData = {
+  id: string;
+  label: string;
+  color: string | null;
+  stageId?: string | null;
+};
 
 type Props = {
   type: CatalogType;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   item?: CatalogItemFormData | null;
+  /** Interaction outcomes: stages it may lead to ("Lleva a la etapa"). */
+  stageOptions?: SelectOption[];
 };
 
-export function CatalogItemFormDialog({ type, open, onOpenChange, item }: Props) {
+export function CatalogItemFormDialog({ type, open, onOpenChange, item, stageOptions }: Props) {
   const noun = CATALOG_TYPE_SINGULAR[type];
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -49,7 +57,12 @@ export function CatalogItemFormDialog({ type, open, onOpenChange, item }: Props)
           </DialogDescription>
         </DialogHeader>
         {open ? (
-          <CatalogItemForm type={type} item={item} onDone={() => onOpenChange(false)} />
+          <CatalogItemForm
+            type={type}
+            item={item}
+            stageOptions={stageOptions}
+            onDone={() => onOpenChange(false)}
+          />
         ) : null}
       </DialogContent>
     </Dialog>
@@ -59,10 +72,12 @@ export function CatalogItemFormDialog({ type, open, onOpenChange, item }: Props)
 function CatalogItemForm({
   type,
   item,
+  stageOptions,
   onDone,
 }: {
   type: CatalogType;
   item?: CatalogItemFormData | null;
+  stageOptions?: SelectOption[];
   onDone: () => void;
 }) {
   const router = useRouter();
@@ -70,7 +85,11 @@ function CatalogItemForm({
   const [serverError, setServerError] = useState<ActionError | null>(null);
   const form = useForm<CatalogItemFormValues>({
     resolver: zodResolver(catalogItemFormSchema),
-    defaultValues: { label: item?.label ?? "", color: item?.color ?? "" },
+    defaultValues: {
+      label: item?.label ?? "",
+      color: item?.color ?? "",
+      stageId: item?.stageId ?? "",
+    },
   });
 
   function onSubmit(values: CatalogItemFormValues) {
@@ -123,6 +142,30 @@ function CatalogItemForm({
             </Field>
           )}
         />
+        {stageOptions ? (
+          <Controller
+            control={form.control}
+            name="stageId"
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
+                <FieldLabel htmlFor="ci-stage">Lleva a la etapa (opcional)</FieldLabel>
+                <OptionSelect
+                  id="ci-stage"
+                  value={field.value ?? ""}
+                  onChange={field.onChange}
+                  options={stageOptions}
+                  emptyLabel="Ninguna"
+                  invalid={fieldState.invalid}
+                />
+                <FieldDescription>
+                  Al registrar una interacción con este resultado se ofrece mover el prospecto a esa
+                  etapa, si está más adelante en el pipeline.
+                </FieldDescription>
+                {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
+              </Field>
+            )}
+          />
+        ) : null}
       </FieldGroup>
       <FormError error={serverError} />
       <DialogFooter>

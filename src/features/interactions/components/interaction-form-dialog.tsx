@@ -4,13 +4,14 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 
 import { dateTimeLocalToIso, toDateTimeLocalValue } from "@/components/shared/datetime-local";
 import { FormError } from "@/components/shared/form-error";
 import { SubmitButton } from "@/components/shared/submit-button";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogClose,
@@ -36,7 +37,13 @@ import { applyFieldErrors } from "@/lib/forms/apply-field-errors";
 import { createInteraction } from "../actions/create-interaction";
 import { interactionFormSchema, type InteractionFormValues } from "../schemas/interaction-schema";
 
-export type InteractionOption = { id: string; label: string; color?: string | null };
+export type InteractionOption = {
+  id: string;
+  label: string;
+  color?: string | null;
+  /** Outcomes: stage it leads to when further along than the prospect's ("Mover a …"). */
+  offer?: { id: string; name: string } | null;
+};
 
 type Props = {
   prospectId: string;
@@ -81,6 +88,8 @@ function InteractionForm({ prospectId, types, outcomes, onDone }: Props & { onDo
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [serverError, setServerError] = useState<ActionError | null>(null);
+  /** "Mover a <etapa>" starts checked whenever the chosen outcome offers a stage. */
+  const [moveStage, setMoveStage] = useState(true);
 
   const form = useForm<InteractionFormValues>({
     resolver: zodResolver(interactionFormSchema),
@@ -92,8 +101,12 @@ function InteractionForm({ prospectId, types, outcomes, onDone }: Props & { onDo
     },
   });
 
+  const outcomeId = useWatch({ control: form.control, name: "outcomeId" });
+  const offer = outcomes.find((o) => o.id === outcomeId)?.offer ?? null;
+
   function onSubmit(values: InteractionFormValues) {
     setServerError(null);
+    const moveTo = offer && moveStage ? offer : null;
     startTransition(async () => {
       const result = await createInteraction({
         prospectId,
@@ -101,6 +114,7 @@ function InteractionForm({ prospectId, types, outcomes, onDone }: Props & { onDo
         outcomeId: values.outcomeId ?? "",
         occurredAt: dateTimeLocalToIso(values.occurredAt),
         notes: values.notes ?? "",
+        stageId: moveTo?.id ?? "",
       });
       if (result.status === "error") {
         applyFieldErrors(form.setError, result.error);
@@ -109,7 +123,9 @@ function InteractionForm({ prospectId, types, outcomes, onDone }: Props & { onDo
         if (!keys.some((k) => known.includes(k))) setServerError(result.error);
         return;
       }
-      toast.success("Interacción registrada");
+      toast.success(
+        moveTo ? `Interacción registrada · Etapa: ${moveTo.name}` : "Interacción registrada",
+      );
       onDone();
       router.refresh();
     });
@@ -153,7 +169,10 @@ function InteractionForm({ prospectId, types, outcomes, onDone }: Props & { onDo
                 <FieldLabel htmlFor="interaction-outcome">Resultado</FieldLabel>
                 <Select
                   value={field.value ? field.value : NONE}
-                  onValueChange={(v) => field.onChange(v === NONE ? "" : v)}
+                  onValueChange={(v) => {
+                    field.onChange(v === NONE ? "" : v);
+                    setMoveStage(true);
+                  }}
                 >
                   <SelectTrigger id="interaction-outcome" className="w-full">
                     <SelectValue placeholder="Sin resultado" />
@@ -177,6 +196,16 @@ function InteractionForm({ prospectId, types, outcomes, onDone }: Props & { onDo
             )}
           />
         </div>
+        {offer ? (
+          <Field orientation="horizontal">
+            <Checkbox
+              id="interaction-move-stage"
+              checked={moveStage}
+              onCheckedChange={(v) => setMoveStage(v === true)}
+            />
+            <FieldLabel htmlFor="interaction-move-stage">Mover a {offer.name}</FieldLabel>
+          </Field>
+        ) : null}
         <Controller
           control={form.control}
           name="occurredAt"

@@ -16,6 +16,14 @@ export const catalogItemFieldsSchema = z.object({
   type: catalogTypeSchema,
   label: requiredTrimmed(80, "Etiqueta"),
   color: optionalColorSchema,
+  /** Outcomes only ("Lleva a la etapa"): "" or absent → null. Ignored for other types. */
+  stageId: z
+    .string()
+    .trim()
+    .transform((v) => (v === "" ? null : v))
+    .pipe(uuidSchema.nullable())
+    .nullable()
+    .optional(),
 });
 
 export const createCatalogItemSchema = catalogItemFieldsSchema;
@@ -47,5 +55,6 @@ export const catalogItemFormSchema = z.object({
     .regex(/^(#[0-9a-fA-F]{6})?$/, "Usa un color hexadecimal, ej. #22c55e")
     .optional()
     .default(""),
+  stageId: z.string().optional().default(""),
 });
 export type CatalogItemFormValues = z.input<typeof catalogItemFormSchema>;

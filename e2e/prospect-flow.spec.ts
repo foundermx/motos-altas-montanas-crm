@@ -22,6 +22,12 @@ test.describe("flujo comercial del vendedor", () => {
     ).toBeVisible();
     const prospectUrl = page.url();
 
+    // Leaving Nuevo without any interaction is refused
+    await page.getByRole("combobox", { name: "Etapa" }).click();
+    await page.getByRole("option", { name: "Contactado" }).click();
+    await expect(page.getByText("Registra al menos una interacción")).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "Etapa" })).toContainText("Nuevo");
+
     // Interaction
     await page.getByRole("button", { name: "Registrar interacción" }).click();
     const dialog = page.getByRole("dialog");

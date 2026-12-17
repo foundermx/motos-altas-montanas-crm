@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { DataTableShell } from "@/components/shared/data-table-shell";
+import type { SelectOption } from "@/components/shared/option-select";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,14 +25,18 @@ import type { ActionResult } from "@/lib/actions/action-result";
 import { reorderCatalogItems, setCatalogItemActive } from "../actions/catalog-item-actions";
 import { CATALOG_TYPE_USAGE_LABEL } from "../catalog-type-labels";
 import type { CatalogItemWithUsage } from "../queries/list-catalog-items-with-usage";
+
 import { CatalogItemFormDialog, type CatalogItemFormData } from "./catalog-item-form-dialog";
 
 export function CatalogItemsTable({
   type,
   items,
+  stageOptions,
 }: {
   type: CatalogType;
   items: CatalogItemWithUsage[];
+  /** Interaction outcomes: stages an outcome may lead to. */
+  stageOptions?: SelectOption[];
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -114,6 +119,11 @@ export function CatalogItemsTable({
                   ) : (
                     <span className="font-medium">{item.label}</span>
                   )}
+                  {item.stageName ? (
+                    <span className="text-muted-foreground ml-2 text-sm">
+                      Lleva a {item.stageName}
+                    </span>
+                  ) : null}
                 </TableCell>
                 <TableCell className="text-right tabular-nums">{item.usageCount}</TableCell>
                 <TableCell>
@@ -129,7 +139,12 @@ export function CatalogItemsTable({
                       aria-label="Editar"
                       disabled={pending}
                       onClick={() => {
-                        setEditing({ id: item.id, label: item.label, color: item.color });
+                        setEditing({
+                          id: item.id,
+                          label: item.label,
+                          color: item.color,
+                          stageId: item.stageId,
+                        });
                         setFormOpen(true);
                       }}
                     >
@@ -158,6 +173,7 @@ export function CatalogItemsTable({
         open={formOpen}
         onOpenChange={setFormOpen}
         item={editing}
+        stageOptions={stageOptions}
       />
       <ConfirmDialog
         open={Boolean(toggling)}

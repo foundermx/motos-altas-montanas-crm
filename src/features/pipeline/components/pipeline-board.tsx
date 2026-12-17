@@ -35,6 +35,10 @@ import {
   isReopening,
   REOPEN_FORBIDDEN_MESSAGE,
 } from "@/features/prospects/services/convert-rules";
+import {
+  leavesNewWithoutHistory,
+  NEEDS_INTERACTION_MESSAGE,
+} from "@/features/prospects/services/stage-history-rules";
 
 import { moveCard, moveColumn, type PipelineColumn as ColumnModel } from "../lib/board-state";
 import { PipelineCardBody, type StageTarget } from "./pipeline-card";
@@ -129,8 +133,13 @@ export function PipelineBoard({
         : isReopening(fromColumn.category, target.category) && !canReopenConverted
           ? REOPEN_FORBIDDEN_MESSAGE
           : null;
-      if (blocker) {
-        toast.error(blocker);
+      const noHistory = leavesNewWithoutHistory(
+        fromColumn.category,
+        target.category,
+        card.hasInteractions ? 1 : 0,
+      );
+      if (blocker || noHistory) {
+        toast.error(blocker ?? NEEDS_INTERACTION_MESSAGE);
         return;
       }
     }
