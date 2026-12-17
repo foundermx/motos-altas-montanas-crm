@@ -90,6 +90,20 @@ test.describe("gerente: tercera revisión", () => {
     await expect(page).toHaveURL(/\/login$/);
   });
 
+  test("el panel Hoy del gerente muestra los vencidos que cuenta el indicador", async ({
+    page,
+  }) => {
+    // The seed always leaves vendedor2 (Centro) with overdue follow-ups.
+    await login(page, USERS.branchManagerCentro);
+    const kpi = page.getByText(/^\d+ vencidos$/).first();
+    const panel = page.getByTestId("today-follow-ups");
+    await expect(panel.getByText("Vencido").first()).toBeVisible();
+    const kpiOverdue = Number((await kpi.innerText()).split(" ")[0]);
+    await expect(
+      panel.getByText(new RegExp(`^${kpiOverdue} vencidos? · \\d+ para hoy$`)),
+    ).toBeVisible();
+  });
+
   test("el gerente cancela un prospecto de su sucursal y se cierran sus seguimientos", async ({
     page,
   }) => {
