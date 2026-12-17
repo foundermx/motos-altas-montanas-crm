@@ -158,7 +158,9 @@ export async function getProspectDetail(
     .select({
       lastActivityAt: sql<string>`${prospectPastActivityAt}`,
       retentionActivityAt: sql<string>`${prospectLastActivityAt}`,
-      hasInteractions: sql<boolean>`exists (select 1 from ${interactions} where ${interactions.tenantId} = ${prospects.tenantId} and ${interactions.prospectId} = ${prospects.id} and ${interactions.deletedAt} is null)`,
+      // Nested `sql` keeps the table names (see prospect-activity.ts): flat, the subquery compared
+      // `interactions` with itself and a prospect never had interactions, blocking it in Nuevo.
+      hasInteractions: sql<boolean>`${sql`exists (select 1 from ${interactions} where ${interactions.tenantId} = ${prospects.tenantId} and ${interactions.prospectId} = ${prospects.id} and ${interactions.deletedAt} is null)`}`,
     })
     .from(prospects)
     .where(and(eq(prospects.id, prospectId), eq(prospects.tenantId, ctx.tenantId)));
