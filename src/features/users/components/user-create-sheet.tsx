@@ -53,8 +53,8 @@ export function UserCreateSheet({ open, onOpenChange, assignableRoles, branches 
         <SheetHeader>
           <SheetTitle>Nuevo usuario</SheetTitle>
           <SheetDescription>
-            Crea el acceso y asigna rol y sucursal. Si el correo ya existe en otra organización,
-            solo se agrega la membresía y se conserva su contraseña actual.
+            Crea el acceso y asigna rol y sucursal. Un correo que ya pertenece a otra organización
+            no se puede agregar.
           </SheetDescription>
         </SheetHeader>
         {open ? (

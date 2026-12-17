@@ -86,11 +86,14 @@ export async function createInteraction(input: unknown) {
             .returning({ id: interactions.id });
           if (!row) throw new Error("insert returned no row");
 
-          // Last contact only moves forward (a backdated interaction never rewinds it).
+          // Last contact only moves forward (a backdated interaction never rewinds it). The lead
+          // itself is not edited: `updatedAt` stays, so deleting this interaction later leaves no
+          // trace in "Última actividad".
           await tx
             .update(prospects)
             .set({
               lastContactAt: sql`greatest(coalesce(${prospects.lastContactAt}, ${occurredAtIso}::timestamptz), ${occurredAtIso}::timestamptz)`,
+              updatedAt: sql`${prospects.updatedAt}`,
             })
             .where(and(eq(prospects.id, prospect.id), eq(prospects.tenantId, ctx.tenantId)));
 

@@ -15,6 +15,7 @@ import { listProspects } from "@/features/prospects/queries/list-prospects";
 import {
   hasActiveProspectFilters,
   parseProspectFilters,
+  UNASSIGNED,
 } from "@/features/prospects/schemas/prospect-filters-schema";
 import { getSellerOptions } from "@/features/users/queries/get-assignable-users";
 import { can } from "@/lib/permissions/can";
@@ -76,7 +77,12 @@ export default async function ProspectsPage(props: PageProps<"/prospects">) {
           }
           branchLabel={scope.kind === "tenant" ? null : (ctx.branchName ?? null)}
           sellers={
-            scope.kind === "own" ? null : sellers.map((u) => ({ value: u.id, label: u.name }))
+            scope.kind === "own"
+              ? null
+              : [
+                  { value: UNASSIGNED, label: "Sin asignar" },
+                  ...sellers.map((u) => ({ value: u.id, label: u.name })),
+                ]
           }
           stages={stages.map((s) => ({ value: s.id, label: s.name, color: s.color }))}
           products={products.map((p) => ({ value: p.id, label: p.name }))}

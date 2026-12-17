@@ -167,6 +167,19 @@ export type ActionGroup = {
 };
 
 /** Actions grouped by entity, in the order of `ACTIVITY_ENTITY_TYPES` (for grouped selects). */
+/**
+ * Entity types whose entries carry a branch: all that a branch manager's log can hold (it only
+ * shows rows of their branch). Organization, branches, products, catalogs and stages are
+ * tenant-level, so their filters are not offered to them.
+ */
+export const BRANCH_ENTITY_TYPES = [
+  "user",
+  "prospect",
+  "prospect_exception",
+  "interaction",
+  "follow_up",
+] as const satisfies readonly ActivityEntityType[];
+
 export const ACTION_GROUPS: ActionGroup[] = ACTIVITY_ENTITY_TYPES.map((entityType) => ({
   entityType,
   label: ENTITY_TYPE_LABELS[entityType],

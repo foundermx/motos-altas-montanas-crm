@@ -1,3 +1,5 @@
+import type { SQL } from "drizzle-orm";
+import { PgDialect } from "drizzle-orm/pg-core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
@@ -77,5 +79,20 @@ describe("deleteInteraction()", () => {
       deletedByUserId: "u-manager",
     });
     expect(h.deletes).toBe(0);
+  });
+
+  it("recomputes the lead's last contact from what is left; its last activity does not move", async () => {
+    h.ctx.role = "branch_manager";
+    h.ctx.userId = "u-manager";
+    await deleteInteraction({ id: h.interaction.id });
+    const lead = h.updates[1]!;
+    const dialect = new PgDialect();
+    const contact = dialect.sqlToQuery(lead.lastContactAt as SQL);
+    // Latest remaining interaction (the deleted one excluded) or completed follow-up; null if none.
+    expect(contact.sql).toMatch(/^greatest\(/);
+    expect(contact.sql).toMatch(/"interactions"."deletedAt" is null/);
+    expect(contact.sql).toMatch(/"follow_ups"."status" = 'completed'/);
+    expect(contact.params).toEqual([h.ctx.tenantId, "p1", h.ctx.tenantId, "p1"]);
+    expect(dialect.sqlToQuery(lead.updatedAt as SQL).sql).toBe('"prospects"."updatedAt"');
   });
 });

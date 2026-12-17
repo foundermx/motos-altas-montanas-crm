@@ -70,8 +70,8 @@ export async function DashboardChartsSection({
   ] = await Promise.all([
     getDashboardMetrics(ctx, filters),
     getDashboardCharts(ctx, filters, { includeSellerSeries: !isOwnScope }),
-    // Everyone gets their own "Hoy" list (managers also carry follow-ups).
-    getTodayFollowUps(ctx, 5),
+    // Same scope and filters as the follow-ups KPI: a manager sees the team's day.
+    getTodayFollowUps(ctx, filters, 5),
     getProspectsBySource(ctx, filters),
     getRecentProspects(ctx, filters, 6),
     getDeletedByMonth(ctx, filters),
@@ -104,7 +104,7 @@ export async function DashboardChartsSection({
       </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <TodayFollowUps items={today} />
+        <TodayFollowUps data={today} />
         <RecentProspects items={recent} showBranch={showBranch} showSeller={!isOwnScope} />
       </div>
 

@@ -77,7 +77,12 @@ export default async function UsersPage(props: PageProps<"/users">) {
       <AppHeader title="Usuarios" />
       <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">
         <PageHeader
-          description="Miembros de la organización, sus roles y sucursales."
+          description={
+            // Bajas stay with admin/supervisor (ADR 010): say so where a branch manager looks for it.
+            canCreate && !can(ctx, "users:set_active")
+              ? "Miembros de tu sucursal. Para dar de baja a alguien, pídelo a un supervisor o a un administrador."
+              : "Miembros de la organización, sus roles y sucursales."
+          }
           actions={
             canCreate ? <UserCreateButton assignableRoles={roles} branches={branches} /> : undefined
           }

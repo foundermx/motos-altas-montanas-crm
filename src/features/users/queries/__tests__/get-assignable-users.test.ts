@@ -44,6 +44,16 @@ describe("seller pickers", () => {
     expect(sql().params).toContain("seller");
   });
 
+  it("a deactivated seller is refused on the server: only active memberships are read", async () => {
+    // The query filters inactive members out, so the deactivated seller comes back absent.
+    await expect(
+      assertAssignable(ctx, "u-baja", "b1", { sellersOnly: true }),
+    ).rejects.toMatchObject({ code: "VALIDATION" });
+    const q = sql();
+    expect(q.sql).toMatch(/"memberships"."isActive" = \$\d+/);
+    expect(q.params).toContain(true);
+  });
+
   it("a prospect can only be given to a seller (validated on the server)", async () => {
     await expect(assertAssignable(ctx, "m2", "b1", { sellersOnly: true })).rejects.toMatchObject({
       code: "VALIDATION",

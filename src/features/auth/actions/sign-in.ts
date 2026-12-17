@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 
 import { auth } from "@/lib/auth/auth";
+import { INACTIVE_MEMBER_CODE, INACTIVE_MEMBER_MESSAGE } from "@/lib/auth/membership-gate";
 import type { ActionResult } from "@/lib/actions/action-result";
 
 import { signInSchema } from "../schemas/sign-in-schema";
@@ -58,6 +59,13 @@ async function attempt(
     }>;
   } catch (error) {
     if (error instanceof APIError) {
+      // Right password, deactivated member: say why instead of "incorrect".
+      if (error.body?.code === INACTIVE_MEMBER_CODE) {
+        return {
+          status: "error",
+          error: { code: "FORBIDDEN", message: INACTIVE_MEMBER_MESSAGE },
+        } satisfies ActionResult<{ redirectTo: string }>;
+      }
       return {
         status: "error",
         error: { code: "UNAUTHENTICATED", message: "Correo o contraseña incorrectos" },

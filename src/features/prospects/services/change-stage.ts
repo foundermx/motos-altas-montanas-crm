@@ -15,11 +15,11 @@ import { getStageOrThrow, type StageOption } from "@/features/catalogs/queries/g
 
 import { assertCanCancel, CANCELLED_CATEGORY, isCancellation } from "./cancel-rules";
 import {
-  conversionBlocker,
   CONVERTED_CATEGORY,
   isConversion,
   isReopening,
   REOPEN_FORBIDDEN_MESSAGE,
+  stageConversionBlocker,
 } from "./convert-rules";
 import {
   leavesNewWithoutHistory,
@@ -43,9 +43,9 @@ export async function applyStageChange(
   if (prospect.stageId === toStage.id) return { changed: false, convertedAt: prospect.convertedAt };
 
   const fromStage = opts.fromStage ?? (await getStageOrThrow(ctx, prospect.stageId));
-  // A sale needs its down payment and forma de pago, and only managers may undo one.
+  // A sale needs its down payment, forma de pago and seller, and only managers may undo one.
   if (isConversion(fromStage.category, toStage.category)) {
-    const blocker = conversionBlocker(prospect);
+    const blocker = stageConversionBlocker(prospect);
     if (blocker) throw AppError.businessRule(blocker);
   }
   if (
@@ -72,10 +72,10 @@ export async function applyStageChange(
   const now = new Date();
   const convertedAt =
     toStage.category === CONVERTED_CATEGORY ? (prospect.convertedAt ?? now) : null;
-  // Cancelling requires the responsible seller + a written reason; leaving the cancelled
+  // Cancelling requires its seller or a manager + a written reason; leaving the cancelled
   // category clears it (the reason stays in the audit trail).
   const cancelling = isCancellation(fromStage.category, toStage.category);
-  const lostReason = cancelling ? assertCanCancel(ctx.userId, prospect, opts.lostReason) : null;
+  const lostReason = cancelling ? assertCanCancel(ctx, prospect, opts.lostReason) : null;
   const lost =
     toStage.category === CANCELLED_CATEGORY
       ? cancelling

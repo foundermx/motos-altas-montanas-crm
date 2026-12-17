@@ -156,6 +156,7 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
         convertedStageIds: mode === "create" ? options.convertedStageIds : [],
         newStageIds: mode === "create" ? options.newStageIds : null,
         previousPurchaseDate: initial?.expectedPurchaseDate || null,
+        requireAssignee: mode === "create" && !options.assigneeLocked,
       }),
     ),
   );

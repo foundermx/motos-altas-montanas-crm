@@ -11,6 +11,7 @@ import {
   inArray,
   isNull,
   lte,
+  or,
   sql,
   type SQL,
 } from "drizzle-orm";
@@ -204,12 +205,22 @@ export async function getEntityActivity(
   entityId: string,
   limit = 20,
 ): Promise<ActivityListItem[]> {
+  const own = and(eq(activityLogs.entityType, entityType), eq(activityLogs.entityId, entityId));
   const rows = await baseSelect()
     .where(
       and(
         activityScopeCondition(ctx),
-        eq(activityLogs.entityType, entityType),
-        eq(activityLogs.entityId, entityId),
+        entityType === "prospect"
+          ? // A deleted interaction leaves the lead's list: its deletion shows in the lead's history.
+            or(
+              own,
+              and(
+                eq(activityLogs.entityType, "interaction"),
+                eq(activityLogs.action, "interaction.deleted"),
+                sql`${activityLogs.metadata}->>'prospectId' = ${entityId}`,
+              ),
+            )
+          : own,
       ),
     )
     .orderBy(desc(activityLogs.createdAt), desc(activityLogs.id))

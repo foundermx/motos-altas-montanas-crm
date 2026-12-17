@@ -30,3 +30,18 @@ export function conversionBlocker(p: {
   ].filter((m) => m !== null);
   return missing.length > 0 ? `Para convertir el prospecto registra ${missing.join(" y ")}` : null;
 }
+
+export const CONVERT_NEEDS_SELLER =
+  "Asigna un vendedor antes de convertir: la venta se le acredita";
+
+/**
+ * Why a lead cannot move to Convertido right now: its sale data, then the seller the sale is
+ * credited to (an old "Sin asignar" lead must get one first). `null` = it can convert.
+ */
+export function stageConversionBlocker(p: {
+  hasDownPayment: boolean;
+  paymentInstrument: PaymentInstrument | null;
+  assignedUserId: string | null;
+}): string | null {
+  return conversionBlocker(p) ?? (p.assignedUserId ? null : CONVERT_NEEDS_SELLER);
+}
