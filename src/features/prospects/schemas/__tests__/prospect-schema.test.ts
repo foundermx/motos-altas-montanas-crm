@@ -389,6 +389,41 @@ describe("prospectFormSchemaFor() — the server's create checks, in the first s
     expect(schema.safeParse({ ...FORM, stageId: NEW }).success).toBe(true);
   });
 
+  it("an empty create form shows every required error at once, Vendedor included", () => {
+    const schema = prospectFormSchemaFor({
+      convertedStageIds: [],
+      previousPurchaseDate: null,
+      requireAssignee: true,
+    });
+    const r = schema.safeParse({
+      firstName: "",
+      phone: "",
+      sourceId: "",
+      assignedUserId: "",
+      products: [{ productId: "", quantity: "1" }],
+      temperature: "cold",
+    });
+    expect(issuePaths(r)).toEqual(
+      expect.arrayContaining([
+        "firstName",
+        "phone",
+        "sourceId",
+        "products.0.productId",
+        "assignedUserId",
+      ]),
+    );
+    expect(r.error?.issues.find((i) => i.path.join(".") === "assignedUserId")?.message).toBe(
+      "Elige al vendedor responsable",
+    );
+  });
+
+  it("a seller (pinned to themselves) or an edit never asks for it", () => {
+    const schema = prospectFormSchemaFor({ convertedStageIds: [], previousPurchaseDate: null });
+    expect(issuePaths(schema.safeParse({ ...FORM, assignedUserId: "" }))).not.toContain(
+      "assignedUserId",
+    );
+  });
+
   it("adds a past purchase date and a sale without down payment to the field errors", () => {
     const schema = prospectFormSchemaFor({ convertedStageIds: [WON], previousPurchaseDate: null });
     const r = schema.safeParse({

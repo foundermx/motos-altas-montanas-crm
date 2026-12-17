@@ -145,6 +145,18 @@ test.describe("gerente: tercera revisión", () => {
     await expect(history.getByText("Carla Centro").first()).toBeVisible();
   });
 
+  test("alta vacía: el error de Vendedor sale en el primer envío, con los demás", async ({
+    page,
+  }) => {
+    await login(page, USERS.branchManagerCentro);
+    await page.goto("/prospects/new");
+    await page.getByRole("button", { name: "Crear prospecto" }).click();
+    await expect(page.getByText("Nombre es requerido")).toBeVisible();
+    await expect(page.getByText("Origen del lead es requerido")).toBeVisible();
+    await expect(page.getByText("Elige al vendedor responsable")).toBeVisible();
+    await expect(page.getByLabel("Nombre", { exact: true })).toBeFocused();
+  });
+
   test("el gerente cancela un prospecto de su sucursal y se cierran sus seguimientos", async ({
     page,
   }) => {

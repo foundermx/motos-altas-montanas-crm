@@ -19,6 +19,7 @@ import {
   uuidSchema,
 } from "@/lib/validation/common";
 
+import { ASSIGNEE_REQUIRED } from "../services/assignee-rules";
 import { conversionBlocker } from "../services/convert-rules";
 import { MAX_PRODUCT_QUANTITY, productLinesIssues } from "../services/product-lines";
 import { isPurchaseDatePast, PURCHASE_DATE_PAST_MESSAGE } from "../services/purchase-date";
@@ -291,8 +292,13 @@ export function prospectFormSchemaFor(opts: {
   newStageIds?: readonly string[] | null;
   /** The saved date: an old date that did not change is not an error. */
   previousPurchaseDate: string | null;
+  /** Create mode for someone who must name the seller (sellers are pinned to themselves). */
+  requireAssignee?: boolean;
 }) {
   return prospectFormSchema.superRefine((v, ctx) => {
+    if (opts.requireAssignee && !v.assignedUserId) {
+      ctx.addIssue({ code: "custom", message: ASSIGNEE_REQUIRED, path: ["assignedUserId"] });
+    }
     if (isPurchaseDatePast(v.expectedPurchaseDate, opts.previousPurchaseDate, DISPLAY_TIME_ZONE)) {
       ctx.addIssue({
         code: "custom",
