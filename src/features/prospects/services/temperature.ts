@@ -28,13 +28,15 @@ const financed = (p: TemperatureProfile) => p.paymentMethod === "financed";
 const WARM_REQUIREMENTS: readonly {
   field: keyof TemperatureProfile;
   label: string;
+  /** Grammatical gender of the label: "es requerida" vs "es requerido". */
+  feminine?: true;
   when?: (p: TemperatureProfile) => boolean;
 }[] = [
   { field: "email", label: "Correo" },
-  { field: "productId", label: "Moto de interés" },
-  { field: "expectedPurchaseDate", label: "Fecha estimada de compra" },
+  { field: "productId", label: "Moto de interés", feminine: true },
+  { field: "expectedPurchaseDate", label: "Fecha estimada de compra", feminine: true },
   { field: "paymentMethod", label: "Método de pago" },
-  { field: "financingCompanyId", label: "Financiera", when: financed },
+  { field: "financingCompanyId", label: "Financiera", feminine: true, when: financed },
   { field: "creditStatus", label: "Estatus del crédito", when: financed },
 ];
 const HOT_REQUIREMENT = "crédito aprobado o enganche";
@@ -47,7 +49,10 @@ export function temperatureIssues(
   // Messages never name the level: tenants may rename them (`resolveTemperatureLabels`).
   const issues: TemperatureIssue[] = WARM_REQUIREMENTS.filter(
     (r) => (r.when?.(p) ?? true) && !p[r.field],
-  ).map((r) => ({ field: r.field, message: `${r.label} es requerido para esta temperatura` }));
+  ).map((r) => ({
+    field: r.field,
+    message: `${r.label} es ${r.feminine ? "requerida" : "requerido"} para esta temperatura`,
+  }));
   // A credit status left over from switching to cash does not count: it is cleared on save.
   if (temperature === "hot" && !forcedTemperature(p) && !p.hasDownPayment) {
     issues.push({

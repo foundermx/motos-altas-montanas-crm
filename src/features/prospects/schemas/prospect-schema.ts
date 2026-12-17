@@ -47,12 +47,9 @@ const optionalUserId = z
   .nullable()
   .optional();
 
-const requiredUuid = (label: string) =>
-  z
-    .string({ error: `${label} es requerido` })
-    .trim()
-    .min(1, `${label} es requerido`)
-    .pipe(uuidSchema);
+/** `message`: the full "X es requerido/a", so each field keeps its gender. */
+const requiredUuid = (message: string) =>
+  z.string({ error: message }).trim().min(1, message).pipe(uuidSchema);
 
 /** Phone is required and must be a national number (optional Mexican prefix). */
 const requiredPhoneSchema = z
@@ -89,9 +86,12 @@ const quantitySchema = z.coerce
 
 /** Motos of the lead; the first one is the principal (`prospects.product_id`). */
 const productLinesSchema = z
-  .array(z.object({ productId: requiredUuid("Moto de interés"), quantity: quantitySchema }), {
-    error: "Moto de interés es requerida",
-  })
+  .array(
+    z.object({ productId: requiredUuid("Moto de interés es requerida"), quantity: quantitySchema }),
+    {
+      error: "Moto de interés es requerida",
+    },
+  )
   .min(1, "Moto de interés es requerida");
 
 /**
@@ -116,7 +116,7 @@ export const prospectFieldsSchema = z.object({
   phone: requiredPhoneSchema.transform((v) => normalizePhone(v) ?? v),
   email: prospectEmailSchema,
   contactMethodId: optionalUuid,
-  sourceId: requiredUuid("Origen del lead"),
+  sourceId: requiredUuid("Origen del lead es requerido"),
   /** One moto by default; several models / units only for cash (`product-lines.ts`). */
   products: productLinesSchema,
   temperature: z.enum(leadTemperatureEnum.enumValues).default("cold"),

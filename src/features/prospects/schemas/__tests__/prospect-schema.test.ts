@@ -28,6 +28,18 @@ function issuePaths(r: { success: boolean; error?: { issues: { path: PropertyKey
 }
 
 describe("createProspectSchema — required fields", () => {
+  it("names each missing field with the right gender", () => {
+    const r = createProspectSchema.safeParse({
+      ...BASE,
+      sourceId: "",
+      products: [{ productId: "", quantity: 1 }],
+    });
+    expect(r.error?.issues.map((i) => i.message)).toEqual([
+      "Origen del lead es requerido",
+      "Moto de interés es requerida",
+    ]);
+  });
+
   it("accepts the minimum cold prospect and defaults temperature to cold", () => {
     const r = createProspectSchema.safeParse(BASE);
     expect(r.success).toBe(true);
