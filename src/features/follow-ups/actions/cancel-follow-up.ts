@@ -35,7 +35,7 @@ export async function cancelFollowUp(input: unknown) {
             .update(followUps)
             .set({
               status: "cancelled",
-              notes: sql`concat_ws(E'\n', ${followUps.notes}, ${`Cancelado: ${input.reason}`})`,
+              notes: sql`concat_ws(E'\n', ${followUps.notes}, ${`Cancelado: ${input.reason}`}::text)`,
             })
             .where(
               and(
