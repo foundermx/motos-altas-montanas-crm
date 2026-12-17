@@ -1,7 +1,13 @@
 "use client";
 
 import { Plus, Trash2 } from "lucide-react";
-import { Controller, useFieldArray, type Control, type FieldErrors } from "react-hook-form";
+import {
+  Controller,
+  useFieldArray,
+  useWatch,
+  type Control,
+  type FieldErrors,
+} from "react-hook-form";
 
 import { OptionCombobox } from "@/components/shared/option-combobox";
 import type { SelectOption } from "@/components/shared/option-select";
@@ -10,6 +16,7 @@ import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input";
 
 import type { ProspectFormValues } from "../schemas/prospect-schema";
+import { ONE_UNIT_UNLESS_CASH } from "../services/product-lines";
 
 type Props = {
   control: Control<ProspectFormValues>;
@@ -33,7 +40,14 @@ export function ProductLinesField({
   onLinesChange,
 }: Props) {
   const { fields, append, remove } = useFieldArray({ control, name: "products" });
-  const listError = errors.products?.root?.message ?? errors.products?.message;
+  // A second unit without cash is flagged while typing, not only on submit (same rule as the server).
+  const lines = useWatch({ control, name: "products" });
+  const tooMany =
+    !allowMultiple && lines.reduce((sum, l) => sum + (Number(l.quantity) || 0), 0) > 1;
+  const listError =
+    errors.products?.root?.message ??
+    errors.products?.message ??
+    (tooMany ? ONE_UNIT_UNLESS_CASH : undefined);
 
   return (
     <Field data-invalid={Boolean(listError)} className="min-w-0 sm:col-span-2">
@@ -78,8 +92,9 @@ export function ProductLinesField({
                       type="number"
                       inputMode="numeric"
                       min={1}
+                      max={allowMultiple ? undefined : 1}
                       aria-label="Cantidad"
-                      aria-invalid={fieldState.invalid}
+                      aria-invalid={fieldState.invalid || tooMany}
                     />
                     {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
                   </div>
