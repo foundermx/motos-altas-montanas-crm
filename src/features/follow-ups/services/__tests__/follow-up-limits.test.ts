@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import { toDateTimeLocalValue } from "@/components/shared/datetime-local";
+
 import {
+  defaultFollowUpDueAt,
   DEFAULT_FOLLOW_UP_RESCHEDULE_DAYS,
   exceedsFollowUpHorizon,
   isOverdueLocked,
@@ -101,5 +104,22 @@ describe("isPastDueAt()", () => {
   it("accepts the current minute (the date input has no seconds) and later", () => {
     expect(isPastDueAt(new Date("2026-12-16T18:00:00.000Z"), now)).toBe(false);
     expect(isPastDueAt(new Date("2026-12-17T16:00:00.000Z"), now)).toBe(false);
+  });
+});
+
+describe("defaultFollowUpDueAt()", () => {
+  it("is tomorrow at 10:00 in Mexico City, also after 18:00 there (already tomorrow in UTC)", () => {
+    process.env.TZ = "UTC";
+    const at8pm = new Date("2026-12-17T02:00:00.000Z"); // 20:00 on 16 Dec in Mexico City
+    const due = defaultFollowUpDueAt(at8pm, "America/Mexico_City");
+    expect(due.toISOString()).toBe("2026-12-17T16:00:00.000Z");
+    expect(toDateTimeLocalValue(due, "America/Mexico_City")).toBe("2026-12-17T10:00");
+  });
+
+  it("is still tomorrow early in the morning", () => {
+    const at7am = new Date("2026-12-16T13:00:00.000Z"); // 07:00 on 16 Dec in Mexico City
+    expect(defaultFollowUpDueAt(at7am, "America/Mexico_City").toISOString()).toBe(
+      "2026-12-17T16:00:00.000Z",
+    );
   });
 });

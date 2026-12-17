@@ -29,6 +29,7 @@ import { applyFieldErrors } from "@/lib/forms/apply-field-errors";
 import { createFollowUp } from "../actions/create-follow-up";
 import { updateFollowUp } from "../actions/update-follow-up";
 import { followUpFormSchema, type FollowUpFormValues } from "../schemas/follow-up-schema";
+import { defaultFollowUpDueAt } from "../services/follow-up-limits";
 
 export type FollowUpFormContext = {
   prospectId: string;
@@ -118,7 +119,7 @@ function FollowUpForm({
     defaultValues: {
       title: followUp?.title ?? "",
       typeId: followUp?.typeId ?? "",
-      dueAt: toDateTimeLocalValue(followUp?.dueAt ?? defaultDueAt()),
+      dueAt: toDateTimeLocalValue(followUp?.dueAt ?? defaultFollowUpDueAt(new Date())),
       assignedUserId: followUp?.assignedUserId ?? context.defaultAssigneeId,
       notes: followUp?.notes ?? "",
     },
@@ -246,12 +247,4 @@ function FollowUpForm({
       </DialogFooter>
     </form>
   );
-}
-
-/** Tomorrow at 10:00 local time — a sensible default for a new task. */
-function defaultDueAt(): Date {
-  const d = new Date();
-  d.setDate(d.getDate() + 1);
-  d.setHours(10, 0, 0, 0);
-  return d;
 }

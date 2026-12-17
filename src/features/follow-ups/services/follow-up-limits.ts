@@ -1,7 +1,10 @@
 import { addDays, addMonths, endOfDay, startOfMinute } from "date-fns";
 
 import type { TenantSettings } from "@/db/schema/tenants";
+import { TZDate } from "@date-fns/tz";
+
 import { can, type Actor } from "@/lib/permissions/can";
+import { DISPLAY_TIME_ZONE } from "@/lib/utils/format";
 import { inZone } from "@/lib/utils/time-zone";
 
 /**
@@ -40,6 +43,20 @@ export const PAST_DUE_AT_MESSAGE = "Esa fecha y hora ya pasaron: elige una a par
 /** Before the current minute (the date input has no seconds, so "now" itself is allowed). */
 export function isPastDueAt(dueAt: Date, now: Date): boolean {
   return dueAt.getTime() < startOfMinute(now).getTime();
+}
+
+/** Default for a new follow-up: tomorrow at 10:00 in the business time zone. */
+export function defaultFollowUpDueAt(now: Date, timeZone = DISPLAY_TIME_ZONE): Date {
+  const today = new TZDate(now, timeZone);
+  const due = new TZDate(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate() + 1,
+    10,
+    0,
+    timeZone,
+  );
+  return new Date(due.getTime());
 }
 
 export function exceedsFollowUpHorizon(dueAt: Date, now: Date): boolean {

@@ -86,3 +86,23 @@ test.describe("flujo comercial del vendedor", () => {
     await expect(page.getByRole("button", { name: "Eliminar interacción" })).toBeVisible();
   });
 });
+
+test.describe("zona horaria del negocio", () => {
+  // A browser outside Mexico: "tomorrow" must still be Mexico City's tomorrow.
+  test.use({ timezoneId: "UTC" });
+
+  test("a las 20:00 en México el seguimiento nuevo propone mañana a las 10:00", async ({
+    page,
+  }) => {
+    await login(page, USERS.sellerCentro1);
+    await page.goto("/prospects");
+    await page.locator('a[href^="/prospects/"][href*="-"]').first().click();
+    await page.waitForURL(/\/prospects\/[0-9a-f-]{36}$/);
+
+    await page.clock.setFixedTime(new Date("2026-12-17T02:00:00.000Z")); // 20:00, 16 Dec in CDMX
+    await page.getByRole("button", { name: "Programar seguimiento" }).click();
+    const due = page.getByRole("dialog").getByLabel("Fecha y hora");
+    await expect(due).toHaveValue("2026-12-17T10:00");
+    await expect(due).toHaveAttribute("min", "2026-12-16T20:00");
+  });
+});

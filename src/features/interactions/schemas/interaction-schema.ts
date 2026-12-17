@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { parseDateTimeLocalValue } from "@/components/shared/datetime-local";
 import { dateSchema, optionalTrimmed, uuidSchema } from "@/lib/validation/common";
 
 /** An interaction may be logged "right now" with some clock drift, never in the future. */
@@ -41,10 +42,10 @@ export const interactionFormSchema = z.object({
   occurredAt: z
     .string()
     .min(1, "La fecha es requerida")
-    .refine((v) => !Number.isNaN(new Date(v).getTime()), "Fecha inválida")
+    .refine((v) => parseDateTimeLocalValue(v) !== null, "Fecha inválida")
     .refine((v) => {
-      const d = new Date(v);
-      return Number.isNaN(d.getTime()) || isNotFarFuture(d);
+      const d = parseDateTimeLocalValue(v);
+      return d === null || isNotFarFuture(d);
     }, FUTURE_MESSAGE),
   notes: z.string().trim().max(2000, "Máximo 2000 caracteres").optional().default(""),
 });
