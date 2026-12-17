@@ -29,7 +29,7 @@ usuarios solo por admin/supervisor, catálogo de motos editable por admin/superv
 - **Temperatura** (`cold|warm|hot`) la fija el vendedor; reglas puras en
   `features/prospects/services/temperature.ts` compartidas por formulario y servidor: Tibio exige correo, fecha
   estimada de compra, moto y método de pago (financiado ⇒ financiera + estatus de crédito); Caliente además
-  crédito aprobado o enganche. El formulario sugiere la temperatura que soportan los datos. Financieras =
+  crédito aprobado o enganche (desde 2026-12-17: enganche y, si es financiado, crédito aprobado; ADR 012). El formulario sugiere la temperatura que soportan los datos. Financieras =
   catálogo editable `financing_company` (sin valores por defecto).
 - **Bloqueo por pendientes**: solo seguimientos **vencidos** (antes de hoy, zona del tenant) bloquean, y solo a
   quien no tiene `prospects:bypass_overdue_block` (vendedores). El vendedor solicita autorización
