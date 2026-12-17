@@ -38,6 +38,8 @@ test.describe("flujo comercial del vendedor", () => {
     await dialog.getByRole("button", { name: "Registrar", exact: true }).click();
     await expect(dialog).toBeHidden();
     await expect(page.getByText("Llamada de prueba E2E")).toBeVisible();
+    // Sellers never delete history, not even what they logged.
+    await expect(page.getByRole("button", { name: "Eliminar interacción" })).toHaveCount(0);
 
     // Follow-up: a past date is refused next to the field; the default (tomorrow) goes through
     await page.getByRole("button", { name: "Programar seguimiento" }).click();
@@ -81,5 +83,6 @@ test.describe("flujo comercial del vendedor", () => {
       page.getByRole("heading", { name: new RegExp(`#\\d+ · ${firstName} Prueba`) }),
     ).toBeVisible();
     await expect(page.getByText("Historial de cambios")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Eliminar interacción" })).toBeVisible();
   });
 });

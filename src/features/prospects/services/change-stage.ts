@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, count, eq } from "drizzle-orm";
+import { and, count, eq, isNull } from "drizzle-orm";
 
 import type { DbExecutor } from "@/db/client";
 import { interactions } from "@/db/schema/interactions";
@@ -58,7 +58,11 @@ export async function applyStageChange(
       .select({ total: count() })
       .from(interactions)
       .where(
-        and(eq(interactions.tenantId, ctx.tenantId), eq(interactions.prospectId, prospect.id)),
+        and(
+          eq(interactions.tenantId, ctx.tenantId),
+          eq(interactions.prospectId, prospect.id),
+          isNull(interactions.deletedAt),
+        ),
       );
     if (leavesNewWithoutHistory(fromStage.category, toStage.category, logged?.total ?? 0)) {
       throw AppError.businessRule(NEEDS_INTERACTION_MESSAGE);

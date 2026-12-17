@@ -139,7 +139,7 @@ export async function getPipelineBoard(
         hasDownPayment: ranked.hasDownPayment,
         paymentInstrument: ranked.paymentInstrument,
         primaryProductName: productSummarySql(products.name, ranked.id),
-        hasInteractions: sql<boolean>`exists (select 1 from ${interactions} where ${interactions.tenantId} = ${ctx.tenantId} and ${interactions.prospectId} = ${ranked.id})`,
+        hasInteractions: sql<boolean>`exists (select 1 from ${interactions} where ${interactions.tenantId} = ${ctx.tenantId} and ${interactions.prospectId} = ${ranked.id} and ${interactions.deletedAt} is null)`,
         nextFollowUpAt: pendingFollowUps.nextDueAt,
         hasOverdueFollowUp: pendingFollowUps.hasOverdue,
       })

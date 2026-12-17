@@ -53,7 +53,7 @@ export async function ProspectInteractionsSection({
     userImage: r.userImage,
     occurredAt: r.occurredAt,
     notes: r.notes,
-    canDelete: canEdit && canDeleteInteraction(ctx, r),
+    canDelete: canEdit && canDeleteInteraction(ctx),
   }));
 
   return (

@@ -64,6 +64,13 @@
       "when": 1797471245786,
       "tag": "0008_outcome_stage",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797471819053,
+      "tag": "0009_interaction_soft_delete",
+      "breakpoints": true
     }
   ]
 }

@@ -33,6 +33,8 @@ export const PERMISSIONS = [
   /** Approve / reject a blocked seller's request to register one prospect. */
   "prospects:authorize_exception",
   "interactions:create",
+  /** Soft-delete an interaction (marked with who and when). Sellers never delete history. */
+  "interactions:delete",
   "follow_ups:manage",
   "follow_ups:export",
   "dashboard:view",
@@ -65,6 +67,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "prospects:bypass_overdue_block",
     "prospects:authorize_exception",
     "interactions:create",
+    "interactions:delete",
     "follow_ups:manage",
     "follow_ups:export",
     "dashboard:view",
@@ -88,6 +91,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "prospects:bypass_overdue_block",
     "prospects:authorize_exception",
     "interactions:create",
+    "interactions:delete",
     "follow_ups:manage",
     "dashboard:view",
     "activity_log:view",

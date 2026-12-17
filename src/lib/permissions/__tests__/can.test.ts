@@ -33,6 +33,12 @@ describe("can()", () => {
     expect(can({ role: "branch_manager" }, "users:manage_branch_sellers")).toBe(true);
   });
 
+  it("only admins and managers delete interactions; sellers never", () => {
+    for (const role of ROLES) {
+      expect(can({ role }, "interactions:delete")).toBe(role !== "seller");
+    }
+  });
+
   it("everyone but sellers authorizes exceptions (branch managers within their branch)", () => {
     for (const role of ROLES) {
       expect(can({ role }, "prospects:authorize_exception")).toBe(role !== "seller");
