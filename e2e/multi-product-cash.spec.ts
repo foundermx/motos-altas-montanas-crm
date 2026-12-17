@@ -47,7 +47,7 @@ test.describe("varias motos por lead (solo de contado)", () => {
 });
 
 test.describe("crédito aprobado", () => {
-  test("al aprobarse el crédito el lead pasa solo a Caliente y se le avisa al vendedor", async ({
+  test("al aprobarse el crédito el lead pasa solo a Tibio y se le avisa al vendedor", async ({
     page,
   }) => {
     const firstName = `E2E${uniqueSuffix()}`;
@@ -64,8 +64,8 @@ test.describe("crédito aprobado", () => {
     await page.getByLabel("Estatus del crédito").click();
     await page.getByRole("option", { name: "Aprobado" }).click();
 
-    await expect(page.getByText(/el lead cambió automáticamente a Caliente/)).toBeVisible();
-    await expect(page.getByRole("radio", { name: "Caliente" })).toHaveAttribute(
+    await expect(page.getByText(/el lead cambió automáticamente a Tibio/)).toBeVisible();
+    await expect(page.getByRole("radio", { name: "Tibio" })).toHaveAttribute(
       "aria-checked",
       "true",
     );
@@ -74,6 +74,6 @@ test.describe("crédito aprobado", () => {
     await page.getByRole("button", { name: "Crear prospecto" }).click();
     await page.waitForURL(/\/prospects\/[0-9a-f-]{36}$/);
     await expect(page.getByText("· Tarjeta")).toBeVisible();
-    await expect(page.getByText("Caliente").first()).toBeVisible();
+    await expect(page.getByText("Tibio").first()).toBeVisible();
   });
 });
