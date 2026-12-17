@@ -130,7 +130,8 @@ test.describe("dashboard y último contacto", () => {
     await page.getByLabel("Tipo de la primera interacción").click();
     await page.getByRole("option", { name: "Llamada" }).click();
     await page.getByLabel("Resultado de la primera interacción").click();
-    await page.getByRole("option", { name: "Contestó" }).click();
+    // Exact: "No contestó" contains it too.
+    await page.getByRole("option", { name: "Contestó", exact: true }).click();
     await page.getByRole("button", { name: "Crear prospecto" }).click();
     await page.waitForURL(/\/prospects\/[0-9a-f-]{36}$/);
     await expect(page.getByText(/Llamada/).first()).toBeVisible();
