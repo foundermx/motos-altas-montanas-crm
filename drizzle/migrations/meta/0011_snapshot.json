@@ -1,5 +1,5 @@
 {
-  "id": "cf6e17e8-91e2-4de8-a70b-c4364ff0b4ba",
+  "id": "28d49e92-2404-47fd-a5e6-4b984740d358",
   "prevId": "6cd6c360-7be1-4dd9-bfd0-134e3f7cb4f0",
   "version": "7",
   "dialect": "postgresql",
@@ -269,13 +269,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "must_change_password": {
-          "name": "must_change_password",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "created_at": {
           "name": "created_at",
@@ -639,6 +632,27 @@
         }
       },
       "indexes": {
+        "memberships_tenant_whatsapp_unique": {
+          "name": "memberships_tenant_whatsapp_unique",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "nullif(right(regexp_replace(\"whatsapp_phone\", '\\D', '', 'g'), 10), '')",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "memberships_user_id_idx": {
           "name": "memberships_user_id_idx",
           "columns": [
