@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "memberships_tenant_whatsapp_unique" ON "memberships" USING btree ("tenant_id",nullif(right(regexp_replace("whatsapp_phone", '\D', '', 'g'), 10), ''));
