@@ -44,6 +44,8 @@ import {
   FIRST_INTERACTION_TYPE_REQUIRED,
   initialLastContactAt,
   needsFirstInteraction,
+  NEW_CATEGORY,
+  NO_CONTACT_OUTCOME_MESSAGE,
 } from "../services/stage-history-rules";
 
 /** The first contact of a lead registered past Nuevo: type and outcome, both of this tenant. */
@@ -58,7 +60,13 @@ async function assertFirstInteraction(ctx: TenantContext, input: CreateProspectI
   }
   assertCan(ctx, "interactions:create");
   await assertCatalogItem(ctx, "interaction_type", typeId);
-  await assertCatalogItem(ctx, "interaction_outcome", outcomeId);
+  const outcome = await assertCatalogItem(ctx, "interaction_outcome", outcomeId);
+  // A lead registered past Nuevo was contacted: "No contestó" (outcome → Nuevo) does not say so.
+  if (outcome.stageId && (await getStageOrThrow(ctx, outcome.stageId)).category === NEW_CATEGORY) {
+    throw AppError.validation(NO_CONTACT_OUTCOME_MESSAGE, {
+      firstInteractionOutcomeId: [NO_CONTACT_OUTCOME_MESSAGE],
+    });
+  }
   const labels = await getCatalogLabels(ctx, [typeId, outcomeId]);
   return {
     typeId,

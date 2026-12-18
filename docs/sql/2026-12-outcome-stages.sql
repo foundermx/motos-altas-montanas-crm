@@ -1,6 +1,7 @@
 -- Hallazgo 27 · "Lleva a la etapa" de los resultados de interacción en un tenant que ya existe.
 -- Hace lo mismo que un admin en Catálogos → Resultados: Contestó → Contactado,
--- Interesado → Interesado, Cita agendada → En seguimiento, No interesado → No interesado (pide motivo)
+-- Interesado → Interesado, Cita agendada → En seguimiento, No interesado → No interesado (pide motivo),
+-- No contestó / Incontactable → Nuevo (no cuentan como contacto: no sirven para avanzar la etapa)
 -- (por categoría de etapa, no por nombre).
 -- Solo toca resultados SIN etapa; no borra nada. Los tenants nuevos ya nacen así (default-catalogs.ts).
 -- Diferencia con hacerlo desde la app: esto no queda en la bitácora.
@@ -19,7 +20,7 @@ set stage_id = (
     updated_at = now()
 from tenants t,
      (values ('Contestó', 'contacted'), ('Interesado', 'interested'), ('Cita agendada', 'follow_up'),
-             ('No interesado', 'not_interested'))
+             ('No interesado', 'not_interested'), ('No contestó', 'new'), ('Incontactable', 'new'))
        as m(label, category)
 where t.slug = 'motos-altas-montanas'
   and c.tenant_id = t.id

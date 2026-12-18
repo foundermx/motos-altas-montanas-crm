@@ -160,7 +160,8 @@ function CatalogItemForm({
                 <FieldDescription>
                   Al registrar una interacción con este resultado se ofrece mover el prospecto a esa
                   etapa, si está más adelante en el pipeline. Una etapa de cancelación se ofrece
-                  siempre y pide el motivo.
+                  siempre y pide el motivo. Nuevo significa que no hubo contacto (ej. No contestó):
+                  esa interacción no sirve para avanzar la etapa.
                 </FieldDescription>
                 {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
               </Field>

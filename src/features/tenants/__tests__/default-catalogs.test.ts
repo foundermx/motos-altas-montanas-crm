@@ -9,12 +9,14 @@ describe("default interaction outcomes", () => {
     .filter((o) => o.stageCategory)
     .map((o) => [o.label, o.stageCategory]);
 
-  it("lead to a stage: Contestó, Interesado, No interesado and Cita agendada", () => {
+  it("lead to a stage; No contestó and Incontactable to Nuevo (no contact)", () => {
     expect(mapped).toEqual([
       ["Contestó", "contacted"],
+      ["No contestó", "new"],
       ["Interesado", "interested"],
       ["No interesado", "not_interested"],
       ["Cita agendada", "follow_up"],
+      ["Incontactable", "new"],
     ]);
   });
 

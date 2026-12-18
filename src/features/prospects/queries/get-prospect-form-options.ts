@@ -45,6 +45,7 @@ export async function getProspectFormOptions(ctx: TenantContext): Promise<Prospe
     getCatalogOptions(ctx, "interaction_outcome"),
   ]);
 
+  const newStageIds = stages.filter((s) => s.category === NEW_CATEGORY).map((s) => s.id);
   const pinnedBranch =
     scope.kind === "tenant" ? null : (branches.find((b) => b.id === scope.branchId) ?? null);
 
@@ -54,7 +55,7 @@ export async function getProspectFormOptions(ctx: TenantContext): Promise<Prospe
     financingCompanies: financingCompanies.map((c) => ({ value: c.id, label: c.label })),
     stages: stages.map((s) => ({ value: s.id, label: s.name, color: s.color })),
     cancelStageIds: stages.filter((s) => s.category === CANCELLED_CATEGORY).map((s) => s.id),
-    newStageIds: stages.filter((s) => s.category === NEW_CATEGORY).map((s) => s.id),
+    newStageIds,
     convertedStageIds: stages.filter((s) => s.category === CONVERTED_CATEGORY).map((s) => s.id),
     products: products.map((p) => ({ value: p.id, label: productLabel(p) })),
     branches:
@@ -69,6 +70,9 @@ export async function getProspectFormOptions(ctx: TenantContext): Promise<Prospe
     assigneeLocked: scope.kind === "own",
     defaultStageId: defaultStage.id,
     interactionTypes: interactionTypes.map((c) => ({ value: c.id, label: c.label })),
-    interactionOutcomes: interactionOutcomes.map((c) => ({ value: c.id, label: c.label })),
+    // Only for the alta's first interaction past Nuevo: outcomes without contact cannot be it.
+    interactionOutcomes: interactionOutcomes
+      .filter((c) => !c.stageId || !newStageIds.includes(c.stageId))
+      .map((c) => ({ value: c.id, label: c.label })),
   };
 }

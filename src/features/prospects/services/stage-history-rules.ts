@@ -34,6 +34,9 @@ export function needsFirstInteraction(category: PipelineStageCategory): boolean 
 export const FIRST_INTERACTION_TYPE_REQUIRED = "Tipo de la primera interacción es requerido";
 export const FIRST_INTERACTION_OUTCOME_REQUIRED =
   "Resultado de la primera interacción es requerido";
+/** An outcome leading to Nuevo ("No contestó") is an attempt: the lead can only start in Nuevo. */
+export const NO_CONTACT_OUTCOME_MESSAGE =
+  "Con ese resultado no hubo contacto: regístralo en Nuevo o elige otro resultado";
 
 /** ...and that first interaction, logged at registration, is its last contact. */
 export function initialLastContactAt(category: PipelineStageCategory, now: Date): Date | null {

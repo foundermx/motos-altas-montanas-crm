@@ -24,6 +24,8 @@ const h = vi.hoisted(() => {
     CONTACTED: stage(id(2), "contacted", 20),
     TYPE: id(3),
     OUTCOME: id(4),
+    /** "No contestó": leads to Nuevo, so it is not contact. */
+    NO_CONTACT: id(8),
     ctx: {
       tenantId: id(5),
       userId: "u-seller",
@@ -47,7 +49,7 @@ vi.mock("@/features/branches/queries/get-branches", () => ({
 vi.mock("@/features/catalogs/queries/get-catalog-options", () => ({
   assertCatalogItem: async (_ctx: unknown, _type: string, itemId: string) => ({
     id: itemId,
-    stageId: null,
+    stageId: itemId === h.NO_CONTACT ? h.NEW.id : null,
   }),
   getDefaultStage: async () => h.NEW,
   getStageOrThrow: async (_ctx: unknown, sid: string) =>
@@ -112,6 +114,22 @@ beforeEach(() => {
 });
 
 describe("createProspect() with an initial stage past Nuevo", () => {
+  it("refuses a first interaction without contact (outcome → Nuevo, e.g. No contestó) (45)", async () => {
+    const r = await createProspect({
+      ...base(h.CONTACTED.id),
+      firstInteractionTypeId: h.TYPE,
+      firstInteractionOutcomeId: h.NO_CONTACT,
+    });
+    expect(r).toMatchObject({
+      status: "error",
+      error: {
+        code: "VALIDATION",
+        fieldErrors: { firstInteractionOutcomeId: [expect.stringMatching(/no hubo contacto/)] },
+      },
+    });
+    expect(h.inserts).toEqual([]);
+  });
+
   it("refuses Contactado without the first interaction, naming both fields", async () => {
     const r = await createProspect(base(h.CONTACTED.id));
     expect(r).toMatchObject({
