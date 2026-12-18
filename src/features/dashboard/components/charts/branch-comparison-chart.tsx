@@ -15,7 +15,7 @@ import type { BranchPoint } from "../../queries/get-charts";
 
 const config = {
   openCount: { label: "Leads activos", color: "var(--chart-3)" },
-  newCount: { label: "Nuevos", color: "var(--chart-2)" },
+  newCount: { label: "Creados", color: "var(--chart-2)" },
   convertedCount: { label: "Convertidos", color: "var(--chart-4)" },
   pendingFollowUps: { label: "Seguimientos pendientes", color: "var(--chart-1)" },
 } satisfies ChartConfig;

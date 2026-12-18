@@ -22,6 +22,7 @@ export function describeMatch(actor: ScopeActor, m: DuplicateMatch): string {
  * Tenant-wide duplicate rules (run inside the write transaction):
  *  - same phone ⇒ VALIDATION on `phone` (hard block, every branch);
  *  - same full name ⇒ CONFLICT on `firstName` unless the user confirmed (homonyms exist).
+ * Returns the name matches the user confirmed, for the history (44); empty when not looked up.
  */
 export async function assertNoDuplicateProspect(
   tx: DbExecutor,
@@ -36,12 +37,12 @@ export async function assertNoDuplicateProspect(
     phoneUnchanged?: boolean;
   },
   excludeId?: string,
-): Promise<void> {
+): Promise<DuplicateMatch[]> {
   const checkPhone = Boolean(input.phoneNormalized) && !input.phoneUnchanged;
   if (checkPhone && input.phoneNormalized) {
     await lockProspectPhone(tx, ctx.tenantId, input.phoneNormalized);
   }
-  if (!checkPhone && input.confirmDuplicateName) return;
+  if (!checkPhone && input.confirmDuplicateName) return [];
   const dup = await findProspectDuplicates(
     ctx,
     { ...input, phone: checkPhone ? input.phone : null },
@@ -57,4 +58,16 @@ export async function assertNoDuplicateProspect(
       fieldErrors: { firstName: dup.name.map((m) => `Mismo nombre: ${describeMatch(ctx, m)}`) },
     });
   }
+  return dup.name;
+}
+
+/** "#7 Andrea Rivas Molina" for the history; another branch's lead only by folio. */
+export function homonymLabel(actor: ScopeActor, matches: DuplicateMatch[]): string {
+  return matches
+    .map((m) =>
+      canAccessBranch(actor, m.branchId)
+        ? `${formatFolio(m.folio)} ${m.fullName}`
+        : `${formatFolio(m.folio)} (otra sucursal)`,
+    )
+    .join(", ");
 }

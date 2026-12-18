@@ -77,6 +77,7 @@ export type AuditedField =
   | "assignedUser"
   | "assignedUserId"
   | "blockedAssignee"
+  | "homonymOf"
   | "branch"
   | "brand"
   | "category"

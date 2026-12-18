@@ -4,17 +4,25 @@ import { and, eq, sql } from "drizzle-orm";
 
 import { db } from "@/db/client";
 import { followUps } from "@/db/schema/follow-ups";
+import { interactions } from "@/db/schema/interactions";
 import { prospects } from "@/db/schema/prospects";
+import { assertCatalogItem } from "@/features/catalogs/queries/get-catalog-options";
+import { getCatalogLabels } from "@/features/interactions/queries/get-interaction-or-throw";
 import { recordActivity } from "@/lib/audit";
 import { AppError } from "@/lib/errors/app-error";
 import { runAction } from "@/lib/actions/run-action";
 import { canAccessRecord } from "@/lib/permissions/scope";
+import { fullName } from "@/lib/utils/format";
 
 import { getFollowUpOrThrow } from "../queries/get-follow-up-or-throw";
-import { completeFollowUpSchema } from "../schemas/follow-up-schema";
+import { COMPLETION_TYPE_REQUIRED, completeFollowUpSchema } from "../schemas/follow-up-schema";
 import { revalidateFollowUpPaths } from "../services/revalidate";
 
-/** Marks a pending follow-up as completed, appending the required note of how it went. */
+/**
+ * Marks a pending follow-up as completed, appending the required note of how it went. Completing
+ * is a contact: it logs an interaction (the follow-up's type, or the one chosen) with that note, so
+ * the history and "Último contacto" agree (47).
+ */
 export async function completeFollowUp(input: unknown) {
   return runAction(
     {
@@ -25,6 +33,20 @@ export async function completeFollowUp(input: unknown) {
         if (followUp.status !== "pending") {
           throw AppError.businessRule("El seguimiento ya no está pendiente");
         }
+        // Only when the actor sees the lead (not when they reach the follow-up only as its assignee).
+        const logsContact = canAccessRecord(ctx, prospect);
+        const typeId = followUp.typeId ?? input.typeId ?? null;
+        if (logsContact) {
+          if (!typeId) {
+            throw AppError.validation(COMPLETION_TYPE_REQUIRED, {
+              typeId: [COMPLETION_TYPE_REQUIRED],
+            });
+          }
+          await assertCatalogItem(ctx, "interaction_type", typeId);
+        }
+        const typeLabel = typeId
+          ? ((await getCatalogLabels(ctx, [typeId])).get(typeId) ?? "Interacción")
+          : null;
         const now = new Date();
         const nowIso = now.toISOString();
         // The schema requires the note (MIN_COMPLETION_NOTE_LENGTH), overdue or not.
@@ -48,8 +70,35 @@ export async function completeFollowUp(input: unknown) {
             throw AppError.businessRule("El seguimiento ya no está pendiente");
           }
           // Completing a follow-up counts as contact; last contact only moves forward.
-          // Skipped when the actor only reaches the follow-up as its assignee (prospect out of scope).
-          if (canAccessRecord(ctx, prospect))
+          if (logsContact && typeId) {
+            const [logged] = await tx
+              .insert(interactions)
+              .values({
+                tenantId: ctx.tenantId,
+                prospectId: prospect.id,
+                userId: ctx.userId,
+                typeId,
+                occurredAt: now,
+                notes: `${followUp.title}: ${input.notes}`,
+              })
+              .returning({ id: interactions.id });
+            await recordActivity(tx, {
+              tenantId: ctx.tenantId,
+              actorUserId: ctx.userId,
+              action: "interaction.created",
+              entityType: "interaction",
+              entityId: logged?.id ?? followUp.id,
+              entityLabel: `${typeLabel} · ${fullName(prospect.firstName, prospect.lastName)}`,
+              branchId: prospect.branchId,
+              metadata: {
+                prospectId: prospect.id,
+                typeLabel,
+                occurredAt: nowIso,
+                followUpId: followUp.id,
+              },
+            });
+          }
+          if (logsContact)
             await tx
               .update(prospects)
               .set({

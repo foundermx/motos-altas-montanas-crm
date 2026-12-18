@@ -81,24 +81,30 @@ export function ProductLinesField({
               <Controller
                 control={control}
                 name={`products.${index}.quantity`}
-                render={({ field, fieldState }) => (
-                  <div className="w-20 shrink-0">
-                    <Input
-                      {...field}
-                      onChange={(e) => {
-                        field.onChange(e);
-                        onLinesChange?.();
-                      }}
-                      type="number"
-                      inputMode="numeric"
-                      min={1}
-                      max={allowMultiple ? undefined : 1}
-                      aria-label="Cantidad"
-                      aria-invalid={fieldState.invalid || tooMany}
-                    />
-                    {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
-                  </div>
-                )}
+                render={({ field, fieldState }) => {
+                  // 0 (or less) is flagged while typing too, like a second unit (47); server: min 1.
+                  const typed = String(lines[index]?.quantity ?? "");
+                  const tooFew = typed !== "" && !(Number(typed) >= 1);
+                  const error = fieldState.error?.message ?? (tooFew ? "Mínimo 1" : undefined);
+                  return (
+                    <div className="w-20 shrink-0">
+                      <Input
+                        {...field}
+                        onChange={(e) => {
+                          field.onChange(e);
+                          onLinesChange?.();
+                        }}
+                        type="number"
+                        inputMode="numeric"
+                        min={1}
+                        max={allowMultiple ? undefined : 1}
+                        aria-label="Cantidad"
+                        aria-invalid={Boolean(error) || tooMany}
+                      />
+                      {error ? <FieldError>{error}</FieldError> : null}
+                    </div>
+                  );
+                }}
               />
               {fields.length > 1 ? (
                 <Button

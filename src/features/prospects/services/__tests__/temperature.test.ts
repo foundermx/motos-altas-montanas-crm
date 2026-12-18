@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { CreditStatus, LeadTemperature, PaymentMethod } from "@/db/schema/prospects";
 
 import {
-  forcedTemperature,
+  effectiveTemperature,
   isBelowSuggestion,
   suggestTemperature,
   temperatureAfterCreditChange,
@@ -41,7 +41,7 @@ describe("temperatureIssues()", () => {
       "Moto de interés es requerida para esta temperatura",
       "Fecha estimada de compra es requerida para esta temperatura",
       "Financiera es requerida para esta temperatura",
-      "Estatus del crédito es requerido para esta temperatura",
+      "Tibio requiere crédito aprobado por la financiera",
     ]);
   });
 
@@ -52,7 +52,7 @@ describe("temperatureIssues()", () => {
     expect(fields).toEqual(["financingCompanyId", "creditStatus"]);
   });
 
-  it("hot requires an approved credit or a down payment", () => {
+  it("hot requires a down payment and, if financed, an approved credit", () => {
     expect(temperatureIssues("hot", WARM).map((i) => i.field)).toEqual(["hasDownPayment"]);
     expect(temperatureIssues("hot", { ...WARM, hasDownPayment: true })).toEqual([]);
     const financed = {
@@ -60,10 +60,28 @@ describe("temperatureIssues()", () => {
       paymentMethod: "financed" as const,
       financingCompanyId: "f1",
     };
-    expect(
-      temperatureIssues("hot", { ...financed, creditStatus: "pending" }).map((i) => i.field),
-    ).toEqual(["creditStatus"]);
-    expect(temperatureIssues("hot", { ...financed, creditStatus: "approved" })).toEqual([]);
+    const fields = (p: TemperatureProfile) => temperatureIssues("hot", p).map((i) => i.field);
+    expect(fields({ ...financed, creditStatus: "pending" })).toEqual([
+      "creditStatus",
+      "hasDownPayment",
+    ]);
+    expect(fields({ ...financed, creditStatus: "pending", hasDownPayment: true })).toEqual([
+      "creditStatus",
+    ]);
+    expect(fields({ ...financed, creditStatus: "approved", hasDownPayment: true })).toEqual([]);
+  });
+
+  it("client case: credit approved but no down payment yet is Tibio, not Caliente", () => {
+    const p = {
+      ...WARM,
+      paymentMethod: "financed" as const,
+      financingCompanyId: "f1",
+      creditStatus: "approved" as const,
+    };
+    expect(temperatureIssues("hot", p).map((i) => i.message)).toEqual([
+      "Caliente requiere enganche o apartado",
+    ]);
+    expect(suggestTemperature(p)).toBe("warm");
   });
 
   it("an approved credit does not count for a cash purchase", () => {
@@ -86,53 +104,60 @@ describe("suggestTemperature()", () => {
         financingCompanyId: "f1",
         creditStatus: "rejected",
       }),
-    ).toBe("warm");
+    ).toBe("cold");
   });
 });
 
-describe("forcedTemperature()", () => {
-  it("an approved financed credit forces hot; anything else leaves it to the seller", () => {
-    expect(forcedTemperature({ paymentMethod: "financed", creditStatus: "approved" })).toBe("hot");
-    expect(forcedTemperature({ paymentMethod: "financed", creditStatus: "pending" })).toBeNull();
-    expect(forcedTemperature({ paymentMethod: "cash", creditStatus: "approved" })).toBeNull();
-    expect(forcedTemperature({})).toBeNull();
+describe("effectiveTemperature()", () => {
+  it("an approved financed credit lifts Frío to Tibio; anything else keeps the seller's pick", () => {
+    const approved = { paymentMethod: "financed" as const, creditStatus: "approved" as const };
+    expect(effectiveTemperature("cold", approved)).toBe("warm");
+    expect(effectiveTemperature("warm", approved)).toBe("warm");
+    expect(effectiveTemperature("hot", approved)).toBe("hot");
+    expect(
+      effectiveTemperature("cold", { paymentMethod: "financed", creditStatus: "pending" }),
+    ).toBe("cold");
+    expect(effectiveTemperature("cold", { paymentMethod: "cash", creditStatus: "approved" })).toBe(
+      "cold",
+    );
+    expect(effectiveTemperature("cold", {})).toBe("cold");
   });
 });
 
 describe("temperatureAfterCreditChange()", () => {
   const financed = { ...WARM, paymentMethod: "financed" as const, financingCompanyId: "f1" };
 
-  it("approving the credit raises the lead to hot", () => {
-    expect(temperatureAfterCreditChange("warm", { ...financed, creditStatus: "approved" })).toBe(
-      "hot",
-    );
-    expect(
-      temperatureAfterCreditChange("hot", { ...financed, creditStatus: "approved" }),
-    ).toBeNull();
+  it("approving the credit lifts Frío to Tibio and never to Caliente on its own", () => {
+    const approved = { ...financed, creditStatus: "approved" as const };
+    expect(temperatureAfterCreditChange("cold", approved)).toBe("warm");
+    expect(temperatureAfterCreditChange("warm", approved)).toBeNull();
+    expect(temperatureAfterCreditChange("hot", { ...approved, hasDownPayment: true })).toBeNull();
+    // A Caliente from the old rule (approved, no down payment) drops to Tibio.
+    expect(temperatureAfterCreditChange("hot", approved)).toBe("warm");
   });
 
-  it("losing the approval drops hot to what the data supports", () => {
+  it("losing the approval drops a financed lead to Frío (no Tibio without approval)", () => {
     expect(temperatureAfterCreditChange("hot", { ...financed, creditStatus: "pending" })).toBe(
-      "warm",
+      "cold",
     );
     expect(temperatureAfterCreditChange("hot", { ...financed, creditStatus: "rejected" })).toBe(
-      "warm",
+      "cold",
+    );
+    expect(temperatureAfterCreditChange("warm", { ...financed, creditStatus: "pending" })).toBe(
+      "cold",
     );
     expect(temperatureAfterCreditChange("hot", { ...financed, creditStatus: null })).toBe("cold");
     expect(temperatureAfterCreditChange("hot", { ...WARM, creditStatus: "approved" })).toBe("warm");
   });
 
-  it("keeps hot backed by a down payment and never touches lower temperatures", () => {
+  it("a down payment alone does not keep a financed lead hot; Frío stays", () => {
     expect(
       temperatureAfterCreditChange("hot", {
         ...financed,
         creditStatus: "pending",
         hasDownPayment: true,
       }),
-    ).toBeNull();
-    expect(
-      temperatureAfterCreditChange("warm", { ...financed, creditStatus: "rejected" }),
-    ).toBeNull();
+    ).toBe("cold");
     expect(
       temperatureAfterCreditChange("cold", { ...financed, creditStatus: "pending" }),
     ).toBeNull();
@@ -142,12 +167,13 @@ describe("temperatureAfterCreditChange()", () => {
 const LABELS = { cold: { label: "Frío" }, warm: { label: "Tibio" }, hot: { label: "Caliente" } };
 
 describe("temperatureHelp()", () => {
-  it("states what each level requires, financed included", () => {
+  it("states the client's rule for each level, financed included", () => {
     expect(temperatureHelp(LABELS)).toBe(
       "Frío: solo datos básicos. Tibio: correo, moto de interés, fecha estimada de compra y " +
-        "método de pago; si es financiado, también financiera y estatus del crédito. Caliente: " +
-        "lo de Tibio más crédito aprobado o enganche. Se sugiere la temperatura que cumplen los " +
-        "datos; puedes guardar una menor.",
+        "método de pago; si es financiado, también financiera y crédito aprobado por la " +
+        "financiera (ya autorizado, pero aún sin enganche). Caliente: lo de Tibio más enganche o " +
+        "apartado (ya tiene el dinero, listo para cerrar). Se sugiere la temperatura que cumplen " +
+        "los datos; puedes guardar una menor.",
     );
   });
 
@@ -186,11 +212,11 @@ describe("validation, help and suggestion agree", () => {
     hot: null,
   };
   const help = temperatureHelp(LABELS).toLowerCase();
-  /** "Financiera es requerida para…" → "financiera"; the hot rule → "crédito aprobado o enganche". */
+  /** "Financiera es requerida para…" → "financiera"; the hot rules → "enganche o apartado"… */
   const subject = (message: string) =>
     message
       .replace(/ es requerid[ao] para esta temperatura$/, "")
-      .replace(/^La temperatura más alta requiere (.*) apartado$/, "$1")
+      .replace(/^\S+ requiere /, "")
       .toLowerCase();
 
   it("for every combination of captured data", () => {
@@ -216,7 +242,9 @@ describe("validation, help and suggestion agree", () => {
       "financingCompanyId",
       "creditStatus",
     ]);
-    expect(help).toContain("si es financiado, también financiera y estatus del crédito");
+    expect(help).toContain(
+      "si es financiado, también financiera y crédito aprobado por la financiera",
+    );
     expect(suggestTemperature(p)).toBe("cold");
   });
 
@@ -242,5 +270,66 @@ describe("temperatureRequiredFields() — the asterisks follow the same rules", 
     expect(temperatureRequiredFields("hot", { paymentMethod: "financed" })).toContain(
       "financingCompanyId",
     );
+  });
+});
+
+/**
+ * Point 42: the client's rule as a table of cases (método × crédito × enganche × fecha), with every
+ * other Tibio datum captured. `min`: what the lead is stored as at least (an approved credit lifts
+ * Frío); `max`: the highest level the data allows (the suggestion). Server and form share these
+ * functions, so this is the rule the server applies.
+ */
+describe("temperature table of cases (42)", () => {
+  const BASE = { email: "a@b.mx", productId: "p1", financingCompanyId: "f1" };
+  type Row = [
+    method: PaymentMethod,
+    credit: CreditStatus | null,
+    downPayment: boolean,
+    date: boolean,
+    min: LeadTemperature,
+    max: LeadTemperature,
+  ];
+  const CASES: Row[] = [
+    // Contado: Tibio with its data, Caliente with the enganche.
+    ["cash", null, false, true, "cold", "warm"],
+    ["cash", null, true, true, "cold", "hot"],
+    ["cash", null, true, false, "cold", "cold"],
+    // Financiado sin aprobar (pendiente o rechazado): Frío, con o sin enganche.
+    ["financed", "pending", false, true, "cold", "cold"],
+    ["financed", "pending", true, true, "cold", "cold"],
+    ["financed", "rejected", true, true, "cold", "cold"],
+    ["financed", null, true, true, "cold", "cold"],
+    // Aprobado: al menos Tibio; Caliente solo con enganche (la fecha sola no basta).
+    ["financed", "approved", false, true, "warm", "warm"],
+    ["financed", "approved", true, true, "warm", "hot"],
+    // Aprobado sin fecha: es Tibio, y Tibio pide la fecha estimada antes de guardar.
+    ["financed", "approved", false, false, "warm", "cold"],
+  ];
+
+  it.each(CASES)("%s · crédito %s · enganche %s · fecha %s ⇒ mín %s, máx %s", (...row) => {
+    const [method, credit, downPayment, date, min, max] = row;
+    const p: TemperatureProfile = {
+      ...BASE,
+      paymentMethod: method,
+      creditStatus: credit,
+      hasDownPayment: downPayment,
+      expectedPurchaseDate: date ? "2027-02-15" : null,
+    };
+    expect(effectiveTemperature("cold", p)).toBe(min);
+    expect(suggestTemperature(p)).toBe(max);
+    // Anything above `max` is refused with the reason.
+    if (max !== "hot") expect(temperatureIssues("hot", p).length).toBeGreaterThan(0);
+  });
+
+  it("approved without a date: Tibio is forced and the form asks for the date", () => {
+    const p = { ...BASE, paymentMethod: "financed" as const, creditStatus: "approved" as const };
+    expect(temperatureIssues("warm", p).map((i) => i.field)).toEqual(["expectedPurchaseDate"]);
+  });
+
+  it("messages use the tenant's names for the levels", () => {
+    const custom = { cold: { label: "Bajo" }, warm: { label: "Medio" }, hot: { label: "Alto" } };
+    expect(temperatureIssues("hot", { ...WARM }, custom).map((i) => i.message)).toEqual([
+      "Alto requiere enganche o apartado",
+    ]);
   });
 });

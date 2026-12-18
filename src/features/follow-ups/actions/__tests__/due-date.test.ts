@@ -26,8 +26,11 @@ const h = vi.hoisted(() => {
       deletedAt: null,
     },
     followUp: {} as Record<string, unknown>,
+    inserts: [] as { table: unknown; values: Record<string, unknown> }[],
   };
 });
+/** An interaction type of the tenant (completing logs an interaction, 47). */
+const TYPE = "44444444-4444-4444-8444-444444444444";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/tenant/get-tenant-context", () => ({ requireTenantContext: async () => h.ctx }));
@@ -47,11 +50,19 @@ vi.mock("@/lib/audit", () => ({
   recordActivity: async () => undefined,
   diffChanges: () => ({ x: 1 }),
 }));
+vi.mock("@/features/interactions/queries/get-interaction-or-throw", () => ({
+  getCatalogLabels: async () => new Map([[TYPE, "Llamada"]]),
+}));
 vi.mock("@/features/follow-ups/services/revalidate", () => ({ revalidateFollowUpPaths: () => {} }));
 vi.mock("@/db/client", () => {
   const returning = async () => [{ id: "fu-1" }];
   const tx = {
-    insert: () => ({ values: () => ({ returning }) }),
+    insert: (table: unknown) => ({
+      values: (v: Record<string, unknown>) => {
+        h.inserts.push({ table, values: v });
+        return { returning };
+      },
+    }),
     update: () => ({ set: () => ({ where: () => ({ returning }) }) }),
   };
   return { db: { transaction: async (fn: (t: typeof tx) => unknown) => fn(tx) } };
@@ -73,6 +84,7 @@ beforeAll(() => {
 afterAll(() => vi.useRealTimers());
 
 beforeEach(() => {
+  h.inserts.length = 0;
   h.followUp = {
     id: "33333333-3333-4333-8333-333333333333",
     tenantId: h.ctx.tenantId,
@@ -147,8 +159,34 @@ describe("completeFollowUp() needs a note of how it went", () => {
   it("completes it with a note of 10 characters or more", async () => {
     h.followUp.dueAt = new Date(TOMORROW);
     expect(
-      await completeFollowUp({ id: h.followUp.id, notes: "Quiere la cotización de contado" }),
+      await completeFollowUp({
+        id: h.followUp.id,
+        notes: "Quiere la cotización de contado",
+        typeId: TYPE,
+      }),
     ).toMatchObject({ status: "success" });
+  });
+});
+
+describe("completeFollowUp() logs an interaction (47)", () => {
+  it("asks for the type when the follow-up has none", async () => {
+    const r = await completeFollowUp({ id: h.followUp.id, notes: "Le llamé, quiere cotización" });
+    expect(r).toMatchObject({
+      status: "error",
+      error: { code: "VALIDATION", fieldErrors: { typeId: ["Elige el tipo de interacción"] } },
+    });
+    expect(h.inserts).toHaveLength(0);
+  });
+
+  it("uses the follow-up's own type and the completion note", async () => {
+    h.followUp.typeId = TYPE;
+    const r = await completeFollowUp({ id: h.followUp.id, notes: "Le llamé, quiere cotización" });
+    expect(r).toMatchObject({ status: "success" });
+    expect(h.inserts[0]?.values).toMatchObject({
+      typeId: TYPE,
+      userId: "u-seller",
+      notes: "Llamar: Le llamé, quiere cotización",
+    });
   });
 });
 
@@ -156,7 +194,11 @@ describe("completeFollowUp() on an overdue follow-up", () => {
   it("still completes it with a note", async () => {
     h.followUp.dueAt = new Date(YESTERDAY);
     expect(
-      await completeFollowUp({ id: h.followUp.id, notes: "Le llamé, quiere cotización" }),
+      await completeFollowUp({
+        id: h.followUp.id,
+        notes: "Le llamé, quiere cotización",
+        typeId: TYPE,
+      }),
     ).toMatchObject({ status: "success" });
   });
 });

@@ -2,12 +2,16 @@ import {
   getActiveStages,
   getCatalogOptions,
 } from "@/features/catalogs/queries/get-catalog-options";
+import { CANCELLED_CATEGORY } from "@/features/prospects/services/cancel-rules";
 import { outcomeStageOffer } from "@/features/prospects/services/stage-history-rules";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireTenantContext } from "@/lib/tenant/get-tenant-context";
 
+import { tenantTimeZone } from "@/lib/utils/time-zone";
+
 import { listProspectInteractions } from "../queries/list-prospect-interactions";
+import { earliestInteractionAt } from "../schemas/interaction-schema";
 import { canDeleteInteraction } from "../services/can-delete-interaction";
 import { InteractionFormDialog } from "./interaction-form-dialog";
 import { InteractionsTimeline, type TimelineItem } from "./interactions-timeline";
@@ -18,10 +22,13 @@ import { InteractionsTimeline, type TimelineItem } from "./interactions-timeline
  */
 export async function ProspectInteractionsSection({
   prospectId,
+  createdAt,
   stageId,
   canEdit,
 }: {
   prospectId: string;
+  /** Alta of the prospect: no interaction may be dated before its day. */
+  createdAt: Date;
   /** Current stage: an outcome that leads further along offers "Mover a <etapa>". */
   stageId: string;
   canEdit: boolean;
@@ -41,7 +48,7 @@ export async function ProspectInteractionsSection({
           stages.find((s) => s.id === outcomeStageId),
         )
       : null;
-    return to ? { id: to.id, name: to.name } : null;
+    return to ? { id: to.id, name: to.name, cancels: to.category === CANCELLED_CATEGORY } : null;
   };
 
   const items: TimelineItem[] = rows.map((r) => ({
@@ -69,6 +76,8 @@ export async function ProspectInteractionsSection({
           <CardAction>
             <InteractionFormDialog
               prospectId={prospectId}
+              earliestAt={earliestInteractionAt(createdAt, tenantTimeZone(ctx)).toISOString()}
+              timeZone={tenantTimeZone(ctx)}
               types={types.map((t) => ({ id: t.id, label: t.label }))}
               outcomes={outcomes.map((o) => ({
                 id: o.id,

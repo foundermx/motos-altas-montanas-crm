@@ -33,17 +33,19 @@ import { tenantTimeZone } from "@/lib/utils/time-zone";
 
 import { createProspectSchema, type CreateProspectInput } from "../schemas/prospect-schema";
 import { allocateProspectFolio } from "../services/allocate-folio";
-import { assertNoDuplicateProspect } from "../services/assert-no-duplicates";
+import { assertNoDuplicateProspect, homonymLabel } from "../services/assert-no-duplicates";
 import { CANCELLED_CATEGORY } from "../services/cancel-rules";
 import { conversionBlocker, CONVERTED_CATEGORY } from "../services/convert-rules";
 import { commercialColumns } from "../services/prospect-fields";
-import { assertPurchaseDateNotPast } from "../services/purchase-date";
+import { assertPurchaseDateInRange } from "../services/purchase-date";
 import { replaceProductLines } from "../services/save-product-lines";
 import {
   FIRST_INTERACTION_OUTCOME_REQUIRED,
   FIRST_INTERACTION_TYPE_REQUIRED,
   initialLastContactAt,
   needsFirstInteraction,
+  NEW_CATEGORY,
+  NO_CONTACT_OUTCOME_MESSAGE,
 } from "../services/stage-history-rules";
 
 /** The first contact of a lead registered past Nuevo: type and outcome, both of this tenant. */
@@ -58,7 +60,13 @@ async function assertFirstInteraction(ctx: TenantContext, input: CreateProspectI
   }
   assertCan(ctx, "interactions:create");
   await assertCatalogItem(ctx, "interaction_type", typeId);
-  await assertCatalogItem(ctx, "interaction_outcome", outcomeId);
+  const outcome = await assertCatalogItem(ctx, "interaction_outcome", outcomeId);
+  // A lead registered past Nuevo was contacted: "No contestó" (outcome → Nuevo) does not say so.
+  if (outcome.stageId && (await getStageOrThrow(ctx, outcome.stageId)).category === NEW_CATEGORY) {
+    throw AppError.validation(NO_CONTACT_OUTCOME_MESSAGE, {
+      firstInteractionOutcomeId: [NO_CONTACT_OUTCOME_MESSAGE],
+    });
+  }
   const labels = await getCatalogLabels(ctx, [typeId, outcomeId]);
   return {
     typeId,
@@ -108,7 +116,7 @@ export async function createProspect(input: unknown) {
         });
 
         const blockedAssignee = await blockedAssigneeAudit(ctx, assignee);
-        assertPurchaseDateNotPast(input.expectedPurchaseDate, null, tenantTimeZone(ctx));
+        assertPurchaseDateInRange(input.expectedPurchaseDate, null, tenantTimeZone(ctx));
 
         // Stage: explicit active stage or the tenant default.
         const stage = input.stageId
@@ -145,7 +153,7 @@ export async function createProspect(input: unknown) {
         const phoneNormalized = normalizePhone(input.phone);
 
         const prospect = await db.transaction(async (tx) => {
-          await assertNoDuplicateProspect(tx, ctx, {
+          const homonyms = await assertNoDuplicateProspect(tx, ctx, {
             phone: input.phone,
             phoneNormalized,
             firstName: input.firstName,
@@ -193,7 +201,17 @@ export async function createProspect(input: unknown) {
             entityId: row.id,
             entityLabel: label,
             branchId,
-            ...(blockedAssignee ? { changes: blockedAssignee.changes } : {}),
+            // Who confirmed a homonym is the actor of this entry; the match stays named (44).
+            ...(blockedAssignee || homonyms.length > 0
+              ? {
+                  changes: {
+                    ...blockedAssignee?.changes,
+                    ...(homonyms.length > 0
+                      ? { homonymOf: { from: null, to: homonymLabel(ctx, homonyms) } }
+                      : {}),
+                  },
+                }
+              : {}),
             metadata: {
               ...blockedAssignee?.metadata,
               branchName: branch.name,

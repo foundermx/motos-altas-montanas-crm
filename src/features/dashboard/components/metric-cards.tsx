@@ -45,7 +45,7 @@ export function MetricCards({
     },
     {
       key: "newInPeriod",
-      label: "Nuevos",
+      label: "Creados",
       hint: periodLabel,
       icon: Sparkles,
       value: formatNumber(metrics.newInPeriod),

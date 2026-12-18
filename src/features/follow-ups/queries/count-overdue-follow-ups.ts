@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, count, eq, isNull, lt, type SQL } from "drizzle-orm";
+import { and, count, eq, isNotNull, isNull, lt, type SQL } from "drizzle-orm";
 
 import { db, type DbExecutor } from "@/db/client";
 import { followUps } from "@/db/schema/follow-ups";
@@ -47,4 +47,21 @@ export async function countOverdueFollowUps(
     )
     .where(and(blockingFollowUps(ctx), eq(followUps.assignedUserId, userId)));
   return row?.total ?? 0;
+}
+
+/** Overdue follow-ups (`blockingFollowUps`) per assigned user of the tenant: one grouped query. */
+export async function countOverdueByUser(
+  ctx: Pick<TenantContext, "tenantId" | "tenant">,
+  now = new Date(),
+): Promise<Map<string, number>> {
+  const rows = await db
+    .select({ userId: followUps.assignedUserId, total: count() })
+    .from(followUps)
+    .innerJoin(
+      prospects,
+      and(eq(prospects.id, followUps.prospectId), eq(prospects.tenantId, followUps.tenantId)),
+    )
+    .where(and(blockingFollowUps(ctx, now), isNotNull(followUps.assignedUserId)))
+    .groupBy(followUps.assignedUserId);
+  return new Map(rows.map((r) => [r.userId ?? "", r.total]));
 }

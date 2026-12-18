@@ -20,9 +20,14 @@ import { AppError } from "@/lib/errors/app-error";
 import { assertCan } from "@/lib/permissions/can";
 import type { TenantContext } from "@/lib/tenant/types";
 import { fullName } from "@/lib/utils/format";
+import { tenantTimeZone } from "@/lib/utils/time-zone";
 
 import { getCatalogLabels } from "../queries/get-interaction-or-throw";
-import { createInteractionSchema } from "../schemas/interaction-schema";
+import {
+  createInteractionSchema,
+  earliestInteractionAt,
+  interactionRangeMessage,
+} from "../schemas/interaction-schema";
 
 /** "Mover a <etapa>": only the stage the outcome leads to, when it is further along. */
 async function outcomeStageMove(
@@ -59,6 +64,12 @@ export async function createInteraction(input: unknown) {
       permission: "interactions:create",
       handler: async ({ input, ctx }) => {
         const prospect = await getProspectOrThrow(ctx, input.prospectId);
+        const timeZone = tenantTimeZone(ctx);
+        const earliest = earliestInteractionAt(prospect.createdAt, timeZone);
+        if (input.occurredAt < earliest) {
+          const message = interactionRangeMessage(earliest, timeZone);
+          throw AppError.validation(message, { occurredAt: [message] });
+        }
         await assertCatalogItem(ctx, "interaction_type", input.typeId);
         const outcome = input.outcomeId
           ? await assertCatalogItem(ctx, "interaction_outcome", input.outcomeId)
@@ -112,7 +123,12 @@ export async function createInteraction(input: unknown) {
               occurredAt: occurredAtIso,
             },
           });
-          if (move) await applyStageChange(tx, ctx, prospect, move.to, { fromStage: move.from });
+          if (move) {
+            await applyStageChange(tx, ctx, prospect, move.to, {
+              fromStage: move.from,
+              lostReason: input.lostReason ?? null,
+            });
+          }
           return row.id;
         });
 

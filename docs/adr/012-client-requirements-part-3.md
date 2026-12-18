@@ -35,6 +35,16 @@ mes; WhatsApp para todos menos administradores (pendiente de cuenta Meta); alcan
   aplicado por los schemas del servidor y por el formulario). Al marcar "Aprobado" el formulario cambia la temperatura,
   bloquea las otras y avisa al vendedor (toast + nota). Caliente sigue pidiendo los datos de Tibio (fecha de compra…).
   La migración 0005 pasa a Caliente los leads existentes con crédito aprobado (sin entrada en la bitácora).
+  > **Reemplazado el 2026-12-17** (aclaración del cliente: Tibio = autorizado por la financiera pero aún sin enganche
+  > o fecha; Caliente = banco aprobado y ya tiene el dinero). Crédito aprobado ⇒ **al menos Tibio** (`effectiveTemperature`:
+  > un Frío se guarda como Tibio y el formulario bloquea solo Frío). Caliente pide enganche/apartado y, si es
+  > financiado, crédito aprobado. Sin migración: en producción solo 2 Calientes quedaban fuera (folios 3 y 11); el
+  > formulario los baja a Tibio al tocar el crédito o pide el dato faltante al guardar.
+  > **Ajustado el mismo día (hallazgo 42, decisiones del usuario):** un financiado con el crédito pendiente o
+  > rechazado es **Frío**, con o sin enganche (Tibio empieza cuando la financiera autoriza); Caliente = Tibio +
+  > enganche/apartado, de contado o financiado; la fecha de compra sola nunca hace Caliente. Tabla de casos en
+  > `services/__tests__/temperature.test.ts`. Leads de producción afectados: `docs/sql/2026-12-temperature-unapproved-credit.sql`
+  > (escrito, sin correr).
 - **Forma de pago (tarjeta / efectivo).** Columna nueva `prospects.payment_instrument` (`card | cash`). Financiado ⇒
   siempre tarjeta (`commercialColumns` la fija; el formulario la muestra fija). Contado ⇒ el vendedor elige tarjeta o
   efectivo y es obligatoria. Sin método de pago queda vacía. La 0005 rellena tarjeta en los financiados; los de contado

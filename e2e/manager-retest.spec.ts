@@ -109,15 +109,16 @@ test.describe("gerente: tercera revisión", () => {
   test("borrar la interacción más reciente recalcula el último contacto y queda en el historial", async ({
     page,
   }) => {
-    const yesterday = new Intl.DateTimeFormat("en-CA", {
+    // Earlier today: an interaction cannot predate the lead's alta day (38).
+    const today = new Intl.DateTimeFormat("en-CA", {
       timeZone: "America/Mexico_City",
       year: "numeric",
       month: "2-digit",
       day: "2-digit",
-    }).format(new Date(Date.now() - 86_400_000));
+    }).format(new Date());
     await login(page, USERS.sellerCentro1);
     const id = await createLeadWithCall(page); // "Primera llamada E2E", now: the most recent
-    await logInteraction(page, "Llamada de ayer E2E", `${yesterday}T10:00`);
+    await logInteraction(page, "Llamada temprano E2E", `${today}T00:05`);
 
     await page.context().clearCookies();
     await login(page, USERS.branchManagerCentro);
@@ -130,7 +131,7 @@ test.describe("gerente: tercera revisión", () => {
     await page.getByRole("button", { name: "Eliminar", exact: true }).click();
     await expect(page.getByText("Primera llamada E2E")).toHaveCount(0);
 
-    // "Último contacto" falls back to the call that is left (yesterday 10:00).
+    // "Último contacto" falls back to the call that is left (today 00:05).
     const lead = await query<{ last: Date | null; kept: Date | null }>(
       (sql) => sql`
         select p.last_contact_at as last,

@@ -22,14 +22,14 @@ import {
 import { ASSIGNEE_REQUIRED } from "../services/assignee-rules";
 import { conversionBlocker } from "../services/convert-rules";
 import { MAX_PRODUCT_QUANTITY, productLinesIssues } from "../services/product-lines";
-import { isPurchaseDatePast, PURCHASE_DATE_PAST_MESSAGE } from "../services/purchase-date";
+import { purchaseDateIssue } from "../services/purchase-date";
 import {
   FIRST_INTERACTION_OUTCOME_REQUIRED,
   FIRST_INTERACTION_TYPE_REQUIRED,
 } from "../services/stage-history-rules";
 import { DELETION_NOTE_TOO_SHORT, MIN_DELETION_NOTE_LENGTH } from "../services/prospect-retention";
 import {
-  forcedTemperature,
+  effectiveTemperature,
   temperatureIssues,
   type TemperatureProfile,
 } from "../services/temperature";
@@ -144,13 +144,17 @@ type CommercialRefineInput = Omit<TemperatureProfile, "productId"> & {
 };
 
 /**
- * Adds one issue per missing field the effective temperature requires (an approved credit forces
- * Caliente), plus the payment-instrument and moto-lines rules.
+ * Adds one issue per missing field the effective temperature requires (an approved credit lifts
+ * Frío to Tibio), plus the payment-instrument and moto-lines rules.
  * The temperature's "moto" requirement is reported on `products`.
  */
-function refineCommercial(v: CommercialRefineInput, ctx: z.RefinementCtx): void {
+function refineCommercial(
+  v: CommercialRefineInput,
+  ctx: z.RefinementCtx,
+  labels?: Parameters<typeof temperatureIssues>[2],
+): void {
   const profile = { ...v, productId: v.products[0]?.productId ?? null };
-  const temperature = forcedTemperature(v) ?? v.temperature;
+  const temperature = effectiveTemperature(v.temperature, v);
   if (v.paymentMethod === "cash" && !v.paymentInstrument) {
     ctx.addIssue({
       code: "custom",
@@ -158,7 +162,7 @@ function refineCommercial(v: CommercialRefineInput, ctx: z.RefinementCtx): void 
       path: ["paymentInstrument"],
     });
   }
-  for (const issue of temperatureIssues(temperature, profile)) {
+  for (const issue of temperatureIssues(temperature, profile, labels)) {
     const path = issue.field === "productId" ? "products" : issue.field;
     ctx.addIssue({ code: "custom", message: issue.message, path: [path] });
   }
@@ -169,7 +173,7 @@ function refineCommercial(v: CommercialRefineInput, ctx: z.RefinementCtx): void 
 
 /** Stores the temperature the data imposes (approved credit ⇒ Caliente) over the one sent. */
 function applyForcedTemperature<T extends CommercialRefineInput>(v: T): T {
-  return { ...v, temperature: forcedTemperature(v) ?? v.temperature };
+  return { ...v, temperature: effectiveTemperature(v.temperature, v) };
 }
 
 export const createProspectSchema = prospectFieldsSchema
@@ -231,43 +235,45 @@ export const deleteProspectSchema = z.object({
 export type DeleteProspectInput = z.infer<typeof deleteProspectSchema>;
 
 /** Client-side form values (react-hook-form). Strings only; the server schema normalizes. */
-export const prospectFormSchema = z
-  .object({
-    firstName: z.string().trim().min(1, "Nombre es requerido").max(80, "Máximo 80 caracteres"),
-    lastName: z.string().trim().max(80, "Máximo 80 caracteres").optional().default(""),
-    phone: requiredPhoneSchema,
-    email: z
-      .string()
-      .trim()
-      .max(160, "Máximo 160 caracteres")
-      .refine((v) => v === "" || z.email().safeParse(v).success, "Correo inválido")
-      .optional()
-      .default(""),
-    contactMethodId: z.string().optional().default(""),
-    sourceId: z.string().min(1, "Origen del lead es requerido"),
-    branchId: z.string().optional().default(""),
-    assignedUserId: z.string().optional().default(""),
-    stageId: z.string().optional().default(""),
-    firstInteractionTypeId: z.string().optional().default(""),
-    firstInteractionOutcomeId: z.string().optional().default(""),
-    products: z
-      .array(
-        z.object({
-          productId: z.string().min(1, "Selecciona la moto"),
-          quantity: z.string().trim().regex(/^\d+$/, "Cantidad inválida"),
-        }),
-      )
-      .min(1, "Moto de interés es requerida"),
-    temperature: z.enum(leadTemperatureEnum.enumValues),
-    expectedPurchaseDate: z.string().optional().default(""),
-    paymentMethod: z.string().optional().default(""),
-    paymentInstrument: z.string().optional().default(""),
-    financingCompanyId: z.string().optional().default(""),
-    creditStatus: z.string().optional().default(""),
-    hasDownPayment: z.boolean().optional().default(false),
-    notes: z.string().trim().max(2000, "Máximo 2000 caracteres").optional().default(""),
-  })
-  .superRefine((v, ctx) =>
+const prospectFormObject = z.object({
+  firstName: z.string().trim().min(1, "Nombre es requerido").max(80, "Máximo 80 caracteres"),
+  lastName: z.string().trim().max(80, "Máximo 80 caracteres").optional().default(""),
+  phone: requiredPhoneSchema,
+  email: z
+    .string()
+    .trim()
+    .max(160, "Máximo 160 caracteres")
+    .refine((v) => v === "" || z.email().safeParse(v).success, "Correo inválido")
+    .optional()
+    .default(""),
+  contactMethodId: z.string().optional().default(""),
+  sourceId: z.string().min(1, "Origen del lead es requerido"),
+  branchId: z.string().optional().default(""),
+  assignedUserId: z.string().optional().default(""),
+  stageId: z.string().optional().default(""),
+  firstInteractionTypeId: z.string().optional().default(""),
+  firstInteractionOutcomeId: z.string().optional().default(""),
+  products: z
+    .array(
+      z.object({
+        productId: z.string().min(1, "Selecciona la moto"),
+        quantity: z.string().trim().regex(/^\d+$/, "Cantidad inválida"),
+      }),
+    )
+    .min(1, "Moto de interés es requerida"),
+  temperature: z.enum(leadTemperatureEnum.enumValues),
+  expectedPurchaseDate: z.string().optional().default(""),
+  paymentMethod: z.string().optional().default(""),
+  paymentInstrument: z.string().optional().default(""),
+  financingCompanyId: z.string().optional().default(""),
+  creditStatus: z.string().optional().default(""),
+  hasDownPayment: z.boolean().optional().default(false),
+  notes: z.string().trim().max(2000, "Máximo 2000 caracteres").optional().default(""),
+});
+
+/** The commercial rules on the form's string values; `labels`: the tenant's temperature names. */
+function refineForm(labels?: Parameters<typeof temperatureIssues>[2]) {
+  return (v: z.output<typeof prospectFormObject>, ctx: z.RefinementCtx) =>
     refineCommercial(
       {
         ...v,
@@ -276,8 +282,11 @@ export const prospectFormSchema = z
         creditStatus: (v.creditStatus || null) as CreditStatus | null,
       },
       ctx,
-    ),
-  );
+      labels,
+    );
+}
+
+export const prospectFormSchema = prospectFormObject.superRefine(refineForm());
 export type ProspectFormValues = z.input<typeof prospectFormSchema>;
 
 /**
@@ -294,45 +303,50 @@ export function prospectFormSchemaFor(opts: {
   previousPurchaseDate: string | null;
   /** Create mode for someone who must name the seller (sellers are pinned to themselves). */
   requireAssignee?: boolean;
+  /** The tenant's names for the levels, used in the temperature messages. */
+  temperatureLabels?: Parameters<typeof temperatureIssues>[2];
 }) {
-  return prospectFormSchema.superRefine((v, ctx) => {
-    if (opts.requireAssignee && !v.assignedUserId) {
-      ctx.addIssue({ code: "custom", message: ASSIGNEE_REQUIRED, path: ["assignedUserId"] });
-    }
-    if (isPurchaseDatePast(v.expectedPurchaseDate, opts.previousPurchaseDate, DISPLAY_TIME_ZONE)) {
-      ctx.addIssue({
-        code: "custom",
-        message: PURCHASE_DATE_PAST_MESSAGE,
-        path: ["expectedPurchaseDate"],
-      });
-    }
-    if (v.stageId && opts.convertedStageIds.includes(v.stageId)) {
-      const blocker = conversionBlocker({
-        hasDownPayment: v.hasDownPayment ?? false,
-        paymentInstrument:
-          v.paymentMethod === "financed"
-            ? "card"
-            : v.paymentMethod === "cash" && v.paymentInstrument
-              ? (v.paymentInstrument as PaymentInstrument)
-              : null,
-      });
-      if (blocker) ctx.addIssue({ code: "custom", message: blocker, path: ["stageId"] });
-    }
-    if (opts.newStageIds && v.stageId && !opts.newStageIds.includes(v.stageId)) {
-      if (!v.firstInteractionTypeId) {
-        ctx.addIssue({
-          code: "custom",
-          message: FIRST_INTERACTION_TYPE_REQUIRED,
-          path: ["firstInteractionTypeId"],
-        });
+  return prospectFormObject
+    .superRefine(refineForm(opts.temperatureLabels))
+    .superRefine((v, ctx) => {
+      if (opts.requireAssignee && !v.assignedUserId) {
+        ctx.addIssue({ code: "custom", message: ASSIGNEE_REQUIRED, path: ["assignedUserId"] });
       }
-      if (!v.firstInteractionOutcomeId) {
-        ctx.addIssue({
-          code: "custom",
-          message: FIRST_INTERACTION_OUTCOME_REQUIRED,
-          path: ["firstInteractionOutcomeId"],
-        });
+      const dateIssue = purchaseDateIssue(
+        v.expectedPurchaseDate,
+        opts.previousPurchaseDate,
+        DISPLAY_TIME_ZONE,
+      );
+      if (dateIssue) {
+        ctx.addIssue({ code: "custom", message: dateIssue, path: ["expectedPurchaseDate"] });
       }
-    }
-  });
+      if (v.stageId && opts.convertedStageIds.includes(v.stageId)) {
+        const blocker = conversionBlocker({
+          hasDownPayment: v.hasDownPayment ?? false,
+          paymentInstrument:
+            v.paymentMethod === "financed"
+              ? "card"
+              : v.paymentMethod === "cash" && v.paymentInstrument
+                ? (v.paymentInstrument as PaymentInstrument)
+                : null,
+        });
+        if (blocker) ctx.addIssue({ code: "custom", message: blocker, path: ["stageId"] });
+      }
+      if (opts.newStageIds && v.stageId && !opts.newStageIds.includes(v.stageId)) {
+        if (!v.firstInteractionTypeId) {
+          ctx.addIssue({
+            code: "custom",
+            message: FIRST_INTERACTION_TYPE_REQUIRED,
+            path: ["firstInteractionTypeId"],
+          });
+        }
+        if (!v.firstInteractionOutcomeId) {
+          ctx.addIssue({
+            code: "custom",
+            message: FIRST_INTERACTION_OUTCOME_REQUIRED,
+            path: ["firstInteractionOutcomeId"],
+          });
+        }
+      }
+    });
 }

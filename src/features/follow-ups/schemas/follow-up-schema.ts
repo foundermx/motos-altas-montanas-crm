@@ -67,6 +67,8 @@ export type UpdateFollowUpInput = z.infer<typeof updateFollowUpSchema>;
 const COMPLETION_NOTE_SHORT = `Escribe cómo fue (mínimo ${MIN_COMPLETION_NOTE_LENGTH} caracteres)`;
 
 /** Completing needs a note of how it went: it is the record of that contact. */
+export const COMPLETION_TYPE_REQUIRED = "Elige el tipo de interacción";
+
 export const completeFollowUpSchema = z.object({
   id: uuidSchema,
   notes: z
@@ -74,6 +76,8 @@ export const completeFollowUpSchema = z.object({
     .trim()
     .min(MIN_COMPLETION_NOTE_LENGTH, COMPLETION_NOTE_SHORT)
     .max(2000, "Máximo 2000 caracteres"),
+  /** Type of the interaction it logs, when the follow-up has none (47). */
+  typeId: uuidSchema.optional(),
 });
 export type CompleteFollowUpInput = z.infer<typeof completeFollowUpSchema>;
 

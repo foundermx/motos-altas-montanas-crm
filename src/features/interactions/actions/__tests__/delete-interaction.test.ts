@@ -23,6 +23,9 @@ const h = vi.hoisted(() => ({
   },
   updates: [] as Record<string, unknown>[],
   deletes: 0,
+  /** Interactions with contact of the lead: [all, without the one being deleted]. */
+  contacts: [2, 1] as number[],
+  stageCategory: "contacted",
 }));
 
 vi.mock("server-only", () => ({}));
@@ -31,9 +34,20 @@ vi.mock("@/lib/tenant/get-tenant-context", () => ({ requireTenantContext: async 
 vi.mock("@/features/interactions/queries/get-interaction-or-throw", () => ({
   getInteractionOrThrow: async () => ({
     interaction: h.interaction,
-    prospect: { id: "p1", branchId: "b1", firstName: "Ana", lastName: null },
+    prospect: { id: "p1", branchId: "b1", stageId: "s1", firstName: "Ana", lastName: null },
   }),
   getCatalogLabels: async () => new Map(),
+}));
+vi.mock("@/features/interactions/queries/contact-interactions", () => ({
+  countContactInteractions: async (
+    _tx: unknown,
+    _t: string,
+    _p: string,
+    o?: { excludeId?: string },
+  ) => (o?.excludeId ? h.contacts[1] : h.contacts[0]),
+}));
+vi.mock("@/features/catalogs/queries/get-catalog-options", () => ({
+  getStageOrThrow: async () => ({ id: "s1", name: "Contactado", category: h.stageCategory }),
 }));
 vi.mock("@/lib/audit", () => ({ recordActivity: async () => undefined }));
 vi.mock("@/db/client", () => {
@@ -57,6 +71,8 @@ import { deleteInteraction } from "../delete-interaction";
 beforeEach(() => {
   h.updates = [];
   h.deletes = 0;
+  h.contacts = [2, 1];
+  h.stageCategory = "contacted";
 });
 
 describe("deleteInteraction()", () => {
@@ -79,6 +95,32 @@ describe("deleteInteraction()", () => {
       deletedByUserId: "u-manager",
     });
     expect(h.deletes).toBe(0);
+  });
+
+  it("refuses to delete the only interaction with contact of a lead past Nuevo (34)", async () => {
+    h.ctx.role = "branch_manager";
+    h.ctx.userId = "u-manager";
+    h.contacts = [1, 0];
+    const r = await deleteInteraction({ id: h.interaction.id });
+    expect(r).toMatchObject({
+      status: "error",
+      error: {
+        code: "BUSINESS_RULE",
+        message: expect.stringMatching(/única interacción.*Contactado/),
+      },
+    });
+    expect(h.updates).toHaveLength(0);
+  });
+
+  it("deletes it in Nuevo, or when it was not the last contact", async () => {
+    h.ctx.role = "branch_manager";
+    h.ctx.userId = "u-manager";
+    h.contacts = [1, 0];
+    h.stageCategory = "new";
+    expect(await deleteInteraction({ id: h.interaction.id })).toMatchObject({ status: "success" });
+    h.stageCategory = "interested";
+    h.contacts = [0, 0]; // a 'No contestó' on a legacy lead: deleting it removes no contact
+    expect(await deleteInteraction({ id: h.interaction.id })).toMatchObject({ status: "success" });
   });
 
   it("recomputes the lead's last contact from what is left; its last activity does not move", async () => {

@@ -1,13 +1,19 @@
 import type { CreditStatus, LeadTemperature, PaymentMethod } from "@/db/schema/prospects";
 
+import { TEMPERATURE_LABELS } from "../prospect-labels";
+
 /**
  * Lead temperature rules (pure; shared by the form and the server):
  *  - Frío: basic data only.
  *  - Tibio: `WARM_REQUIREMENTS` (financed ⇒ financing company + credit status as well).
- *  - Caliente: Tibio + credit approved or down payment made — ready to close.
+ *  - Tibio, financed: only once the financiera approves the credit (client, 2026-12-17: "Tibio es el
+ *    que ya está autorizado por la financiera pero aún no tiene el enganche"). Not approved ⇒ Frío.
+ *  - Caliente: Tibio + down payment made ("ya tiene el dinero"), cash or financed. A purchase date
+ *    alone never makes it Caliente (decision 2026-12-17).
  * The seller sets the temperature; the system suggests the highest one the data meets, rejects
  * one whose data is missing and only warns when the seller keeps a lower one (ADR 009).
- * Exception: an approved credit moves the lead to Caliente automatically (`forcedTemperature`).
+ * Exception: an approved credit makes the lead at least Tibio (`effectiveTemperature`). Client,
+ * 2026-12-17: Tibio = approved by the financiera but no down payment or date yet.
  * The validation, the help text and the suggestion all read `WARM_REQUIREMENTS`.
  */
 export type TemperatureProfile = {
@@ -37,28 +43,40 @@ const WARM_REQUIREMENTS: readonly {
   { field: "expectedPurchaseDate", label: "Fecha estimada de compra", feminine: true },
   { field: "paymentMethod", label: "Método de pago" },
   { field: "financingCompanyId", label: "Financiera", feminine: true, when: financed },
-  { field: "creditStatus", label: "Estatus del crédito", when: financed },
 ];
-const HOT_REQUIREMENT = "crédito aprobado o enganche";
+/** Financed Tibio: the financiera already approved the credit. */
+const WARM_CREDIT = "crédito aprobado por la financiera";
+/** Caliente: the money is in, cash or financed. */
+const HOT_DOWN_PAYMENT = "enganche o apartado";
 
+type Labels = Record<LeadTemperature, { label: string }>;
+const DEFAULT_LABELS = Object.fromEntries(
+  Object.entries(TEMPERATURE_LABELS).map(([t, label]) => [t, { label }]),
+) as Labels;
+
+/**
+ * What the data lacks for `temperature`. Messages name the level with the tenant's labels when
+ * given (`resolveTemperatureLabels`; the form passes them), the default names otherwise.
+ */
 export function temperatureIssues(
   temperature: LeadTemperature,
   p: TemperatureProfile,
+  labels: Labels = DEFAULT_LABELS,
 ): TemperatureIssue[] {
   if (temperature === "cold") return [];
-  // Messages never name the level: tenants may rename them (`resolveTemperatureLabels`).
   const issues: TemperatureIssue[] = WARM_REQUIREMENTS.filter(
     (r) => (r.when?.(p) ?? true) && !p[r.field],
   ).map((r) => ({
     field: r.field,
     message: `${r.label} es ${r.feminine ? "requerida" : "requerido"} para esta temperatura`,
   }));
-  // A credit status left over from switching to cash does not count: it is cleared on save.
-  if (temperature === "hot" && !forcedTemperature(p) && !p.hasDownPayment) {
-    issues.push({
-      field: financed(p) ? "creditStatus" : "hasDownPayment",
-      message: `La temperatura más alta requiere ${HOT_REQUIREMENT} apartado`,
-    });
+  const level = labels[temperature].label;
+  // A status left over from switching to cash is cleared on save.
+  if (financed(p) && !creditApproved(p)) {
+    issues.push({ field: "creditStatus", message: `${level} requiere ${WARM_CREDIT}` });
+  }
+  if (temperature === "hot" && !p.hasDownPayment) {
+    issues.push({ field: "hasDownPayment", message: `${level} requiere ${HOT_DOWN_PAYMENT}` });
   }
   return issues;
 }
@@ -78,8 +96,8 @@ export function temperatureRequirements(
     WARM_REQUIREMENTS.filter((r) => Boolean(r.when) === when).map((r) => r.label.toLowerCase());
   return {
     cold: "solo datos básicos",
-    warm: `${joinEs(lower(false))}; si es financiado, también ${joinEs(lower(true))}`,
-    hot: `lo de ${labels.warm.label} más ${HOT_REQUIREMENT}`,
+    warm: `${joinEs(lower(false))}; si es financiado, también ${joinEs([...lower(true), WARM_CREDIT])} (ya autorizado, pero aún sin enganche)`,
+    hot: `lo de ${labels.warm.label} más ${HOT_DOWN_PAYMENT} (ya tiene el dinero, listo para cerrar)`,
   };
 }
 
@@ -99,7 +117,8 @@ export function temperatureRequiredFields(
   p: TemperatureProfile,
 ): Set<keyof TemperatureProfile> {
   if (temperature === "cold") return new Set();
-  return new Set(WARM_REQUIREMENTS.filter((r) => r.when?.(p) ?? true).map((r) => r.field));
+  const fields = WARM_REQUIREMENTS.filter((r) => r.when?.(p) ?? true).map((r) => r.field);
+  return new Set(financed(p) ? [...fields, "creditStatus" as const] : fields);
 }
 
 const RANK: Record<LeadTemperature, number> = { cold: 0, warm: 1, hot: 2 };
@@ -116,26 +135,30 @@ export function suggestTemperature(p: TemperatureProfile): LeadTemperature {
   return "cold";
 }
 
-/**
- * Temperature imposed by the data, whatever the seller picked: once the bank approves the credit
- * the lead is Caliente (client rule). `null` = the seller decides.
- */
-export function forcedTemperature(
+export function creditApproved(p: Pick<TemperatureProfile, "paymentMethod" | "creditStatus">) {
+  return p.paymentMethod === "financed" && p.creditStatus === "approved";
+}
+
+/** Temperature stored for the seller's pick: an approved credit lifts a Frío lead to Tibio. */
+export function effectiveTemperature(
+  picked: LeadTemperature,
   p: Pick<TemperatureProfile, "paymentMethod" | "creditStatus">,
-): LeadTemperature | null {
-  return p.paymentMethod === "financed" && p.creditStatus === "approved" ? "hot" : null;
+): LeadTemperature {
+  return picked === "cold" && creditApproved(p) ? "warm" : picked;
 }
 
 /**
- * Temperature after the credit data changes: an approved credit raises the lead to Caliente and
- * losing it drops a Caliente the data no longer supports. `null` = keep the current one.
+ * Temperature after the credit data changes: an approved credit lifts a Frío lead to Tibio; losing
+ * it drops a Tibio or Caliente the data no longer supports. `null` = keep the current one.
  */
 export function temperatureAfterCreditChange(
   current: LeadTemperature,
   p: TemperatureProfile,
 ): LeadTemperature | null {
-  const next =
-    forcedTemperature(p) ??
-    (current === "hot" && temperatureIssues("hot", p).length > 0 ? suggestTemperature(p) : null);
+  const lifted = effectiveTemperature(current, p);
+  const issues = temperatureIssues(lifted, p);
+  const stale =
+    lifted === "hot" ? issues.length > 0 : issues.some((i) => i.field === "creditStatus");
+  const next = stale ? effectiveTemperature(suggestTemperature(p), p) : lifted;
   return next === current ? null : next;
 }

@@ -43,9 +43,11 @@ import {
   TEMPERATURES,
 } from "../prospect-labels";
 import { prospectFormSchemaFor, type ProspectFormValues } from "../schemas/prospect-schema";
+import { assigneeLabel, blockedAssigneeWarning } from "../services/assignee-rules";
 import { allowsMultipleProducts } from "../services/product-lines";
 import {
-  forcedTemperature,
+  creditApproved,
+  effectiveTemperature,
   isBelowSuggestion,
   suggestTemperature,
   temperatureAfterCreditChange,
@@ -71,6 +73,8 @@ export type AssigneeOption = {
   name: string;
   branchId: string | null;
   tenantWide: boolean;
+  /** Overdue follow-ups that block them (only filled for whoever picks the seller). */
+  overdue?: number;
 };
 
 export type ProspectFormOptions = {
@@ -117,7 +121,7 @@ type Props = {
 function assigneeOptionsForBranch(assignees: AssigneeOption[], branchId: string): SelectOption[] {
   return assignees
     .filter((a) => a.tenantWide || a.branchId === branchId)
-    .map((a) => ({ value: a.id, label: a.name }));
+    .map((a) => ({ value: a.id, label: assigneeLabel(a) }));
 }
 
 /**
@@ -157,6 +161,7 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
         newStageIds: mode === "create" ? options.newStageIds : null,
         previousPurchaseDate: initial?.expectedPurchaseDate || null,
         requireAssignee: mode === "create" && !options.assigneeLocked,
+        temperatureLabels,
       }),
     ),
   );
@@ -213,27 +218,33 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
   const paymentMethod = form.watch("paymentMethod");
   const temperature = form.watch("temperature");
   const watched = form.watch();
-  const suggested = suggestTemperature(temperatureProfile(watched));
-  /** Approved credit ⇒ Caliente, whatever the seller picks (the server applies it too). */
-  const forced = forcedTemperature(temperatureProfile(watched));
+  const profile = temperatureProfile(watched);
+  /** Approved credit ⇒ at least Tibio, whatever the seller picks (the server applies it too). */
+  const approved = creditApproved(profile);
+  const effective = effectiveTemperature(temperature, profile);
+  const suggested = effectiveTemperature(suggestTemperature(profile), profile);
   /** Fields the chosen temperature requires (marked with *, same rules as the validation). */
-  const required = temperatureRequiredFields(forced ?? temperature, temperatureProfile(watched));
+  const required = temperatureRequiredFields(effective, profile);
 
   /** A cleared error on the moto lines stays until they are validated again. */
   function revalidateProducts() {
     if (form.getFieldState("products").invalid) void form.trigger("products");
   }
 
-  /** Approving the credit raises the lead to Caliente; losing the approval lowers it. */
+  /** A new level re-checks what it asks for, so the old level's errors go away ("Usar Tibio"). */
+  function pickTemperature(t: LeadTemperature) {
+    form.setValue("temperature", t, { shouldValidate: true });
+    if (form.formState.isSubmitted) void form.trigger();
+  }
+
+  /** Approving the credit lifts a Frío lead to Tibio; losing it lowers what it no longer supports. */
   function syncTemperatureWithCredit() {
-    const next = temperatureAfterCreditChange(
-      form.getValues("temperature"),
-      temperatureProfile(form.getValues()),
-    );
+    const current = temperatureProfile(form.getValues());
+    const next = temperatureAfterCreditChange(form.getValues("temperature"), current);
     if (!next) return;
-    form.setValue("temperature", next, { shouldValidate: true });
+    pickTemperature(next);
     toast.info(
-      `${next === "hot" ? "Crédito aprobado" : "El crédito ya no está aprobado"}: el lead cambió automáticamente a ${temperatureLabels[next].label}`,
+      `${creditApproved(current) ? "Crédito aprobado" : "El crédito ya no está aprobado"}: el lead cambió automáticamente a ${temperatureLabels[next].label}`,
     );
   }
   const inactiveCurrent = (initial?.currentProducts ?? []).filter(
@@ -484,6 +495,13 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
                       disabled={options.assigneeLocked}
                       invalid={fieldState.invalid}
                     />
+                    {blockedAssigneeWarning(options.assignees.find((a) => a.id === field.value)) ? (
+                      <FieldDescription className="text-foreground font-medium">
+                        {blockedAssigneeWarning(
+                          options.assignees.find((a) => a.id === field.value),
+                        )}
+                      </FieldDescription>
+                    ) : null}
                     {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
                   </Field>
                 )}
@@ -765,7 +783,7 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
                 <FieldLabel>Temperatura</FieldLabel>
                 <div className="flex flex-wrap items-center gap-2" role="radiogroup">
                   {TEMPERATURES.map((t: LeadTemperature) => {
-                    const selected = (forced ?? field.value) === t;
+                    const selected = effectiveTemperature(field.value, profile) === t;
                     return (
                       <Button
                         key={t}
@@ -774,8 +792,8 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
                         aria-checked={selected}
                         variant={selected ? "default" : "outline"}
                         size="sm"
-                        disabled={forced !== null && !selected}
-                        onClick={() => field.onChange(t)}
+                        disabled={approved && t === "cold"}
+                        onClick={() => pickTemperature(t)}
                         style={
                           selected
                             ? { backgroundColor: temperatureLabels[t].color, color: "white" }
@@ -786,29 +804,27 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
                       </Button>
                     );
                   })}
-                  {!forced && suggested !== temperature ? (
+                  {suggested !== effective ? (
                     <Button
                       type="button"
                       variant="link"
                       size="sm"
-                      onClick={() =>
-                        form.setValue("temperature", suggested, { shouldValidate: true })
-                      }
+                      onClick={() => pickTemperature(suggested)}
                     >
                       Usar {temperatureLabels[suggested].label}
                     </Button>
                   ) : null}
                 </div>
-                {!forced && isBelowSuggestion(temperature, suggested) ? (
+                {isBelowSuggestion(effective, suggested) ? (
                   <FieldDescription className="text-foreground font-medium">
                     Los datos ya cumplen {temperatureLabels[suggested].label}; se guardará como{" "}
-                    {temperatureLabels[temperature].label} si no la cambias.
+                    {temperatureLabels[effective].label} si no la cambias.
                   </FieldDescription>
                 ) : null}
-                {forced ? (
+                {approved ? (
                   <FieldDescription className="text-foreground font-medium">
-                    Con el crédito aprobado el lead pasa automáticamente a{" "}
-                    {temperatureLabels[forced].label}.
+                    Con el crédito aprobado el lead es al menos {temperatureLabels.warm.label};{" "}
+                    {temperatureLabels.hot.label} pide además el enganche o apartado.
                   </FieldDescription>
                 ) : null}
                 <FieldDescription>{temperatureHelp(temperatureLabels)}</FieldDescription>

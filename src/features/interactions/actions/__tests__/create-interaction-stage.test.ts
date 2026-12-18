@@ -34,10 +34,12 @@ const h = vi.hoisted(() => {
       role: "seller",
       branchId: "b1",
       user: { mustChangePassword: false },
-      tenant: { settings: {} },
+      tenant: { settings: { timezone: "America/Mexico_City" } },
     },
     prospect: {
       id: id(8),
+      // 17 dic 2026, 14:00 in Mexico City.
+      createdAt: new Date("2026-12-17T20:00:00.000Z"),
       stageId: id(1),
       branchId: "b1",
       assignedUserId: "u-seller",
@@ -90,6 +92,25 @@ beforeEach(() => {
   h.prospect.stageId = h.S.NEW.id;
 });
 
+describe("createInteraction() date range (38)", () => {
+  it("refuses a date before the prospect's alta day and names the allowed range", async () => {
+    const r = await createInteraction({ ...base(), occurredAt: "2025-01-01T16:00:00.000Z" });
+    expect(r).toMatchObject({
+      status: "error",
+      error: {
+        code: "VALIDATION",
+        fieldErrors: { occurredAt: [expect.stringMatching(/entre el 17\/12\/2026 .* y ahora/)] },
+      },
+    });
+  });
+
+  it("accepts the alta day itself, even before the alta hour (Mexico calendar)", async () => {
+    // 17 dic 2026 08:00 in Mexico City = 14:00 UTC.
+    const r = await createInteraction({ ...base(), occurredAt: "2026-12-17T14:00:00.000Z" });
+    expect(r).toMatchObject({ status: "success" });
+  });
+});
+
 describe("createInteraction() moving the stage the outcome leads to", () => {
   it("moves the lead in the same transaction when the box stays checked", async () => {
     const r = await createInteraction({
@@ -103,7 +124,7 @@ describe("createInteraction() moving the stage the outcome leads to", () => {
       h.ctx,
       h.prospect,
       h.S.INTERESTED,
-      { fromStage: h.S.NEW },
+      { fromStage: h.S.NEW, lostReason: null },
     );
   });
 
@@ -120,7 +141,7 @@ describe("createInteraction() moving the stage the outcome leads to", () => {
       h.ctx,
       h.prospect,
       h.S.INTERESTED,
-      { fromStage: h.S.CONTACTED },
+      { fromStage: h.S.CONTACTED, lostReason: null },
     );
   });
 

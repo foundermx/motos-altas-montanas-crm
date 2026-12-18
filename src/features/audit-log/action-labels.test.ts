@@ -3,13 +3,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { resolveTemperatureLabels } from "@/features/prospects/prospect-labels";
 
 import {
-  labelChangeIds,
-  labelChangeTemperature,
   ACTION_GROUPS,
   ACTION_LABELS,
+  actionEntityType,
   ACTIVITY_ACTIONS,
   ACTIVITY_ENTITY_TYPES,
-  actionEntityType,
   BRANCH_ENTITY_TYPES,
   describeActivity,
   ENTITY_TYPE_LABELS,
@@ -17,6 +15,9 @@ import {
   fieldLabel,
   formatChangeValue,
   ID_CHANGE_FIELDS,
+  labelChangeIds,
+  labelChangeTemperature,
+  readableMetadata,
   summarizeChanges,
 } from "./action-labels";
 
@@ -219,5 +220,33 @@ describe("activity log in Spanish (QA 18)", () => {
       const [change] = summarizeChanges(labelChangeIds({ [field]: gone }, names));
       expect(change, field).toMatchObject({ from: "—", to: "(eliminado)" });
     }
+  });
+});
+
+describe("readableMetadata() (46)", () => {
+  it("shows a deleted interaction's content in Spanish, without ids", () => {
+    const rows = readableMetadata({
+      prospectId: "3b0c…",
+      typeLabel: "Llamada",
+      outcomeLabel: "No interesado",
+      notes: "Ya compró en otra agencia",
+      occurredAt: "2026-12-17T20:00:00.000Z",
+      authorUserId: "u-123",
+    });
+    expect(rows.map((r) => r.label)).toEqual([
+      "Tipo",
+      "Resultado",
+      "Notas",
+      "Fecha de la interacción",
+    ]);
+    expect(rows.map((r) => r.value).join(" ")).not.toMatch(/u-123|3b0c/);
+  });
+
+  it("formats folio, temperature and booleans", () => {
+    expect(readableMetadata({ folio: 18, temperature: "warm", automatic: true })).toEqual([
+      { label: "Folio", value: "#18" },
+      { label: "Temperatura", value: "Tibio" },
+      { label: "Automático", value: "Sí" },
+    ]);
   });
 });

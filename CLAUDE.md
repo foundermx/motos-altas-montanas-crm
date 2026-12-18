@@ -93,7 +93,7 @@ new|contacted|interested|follow_up|not_interested|converted — las métricas us
 `catalog_items` (`type`: contact_method|interaction_type|interaction_outcome|lead_source|financing_company), `prospects`
 (`folio` consecutivo por tenant vía `tenants.last_prospect_folio`; moto principal `product_id` + todas sus motos con
 cantidad en `prospect_products` — varias solo de contado, reglas en `services/product-lines.ts`, ADR 011; `temperature`
-cold|warm|hot con reglas en `features/prospects/services/temperature.ts` (crédito aprobado ⇒ hot automático);
+cold|warm|hot con reglas en `features/prospects/services/temperature.ts` (financiado sin aprobar ⇒ cold; aprobado ⇒ al menos warm; hot = warm + enganche);
 `payment_instrument` card|cash (financiado ⇒ tarjeta); `phone_normalized` para duplicados
 tenant-wide; soft delete `deleted_at` + `deletion_reason` manual|inactivity), `interactions`, `follow_ups` (pending|completed|cancelled),
 `prospect_creation_exceptions` (vendedor con vencidos pide 1 alta; admin/supervisor o el gerente de su sucursal autoriza), `notifications` (in-app, campana),
@@ -274,10 +274,13 @@ seguimientos; desempeño por vendedor, cambios de temperatura y cancelados en el
 API listo sin envío (`WHATSAPP_PROVIDER=meta` + `META_*`), cron diario a las 8:00 CDMX. Varias motos por lead
 con cantidad, solo de contado (ADR 011). Parte 3 (ADR 012): correo obligatorio en Tibio y Caliente (opcional en Frío desde 2026-12); la auto-eliminación por
 inactividad solo aplica a Fríos y de Tibios/Calientes se notifica a vendedor y gerente (`stale-lead-alerts.ts`);
-leads activos por vendedor/sucursal en el dashboard; crédito aprobado ⇒ Caliente automático; forma de pago
+leads activos por vendedor/sucursal en el dashboard; financiado sin aprobar ⇒ Frío, aprobado ⇒ al menos Tibio, Caliente = Tibio + enganche (aclaración 2026-12-17); forma de pago
 tarjeta/efectivo; actividad de usuarios 3 meses por defecto. Revisión (ADR 013): vencidos del vendedor solo se completan con nota o se reprograman con motivo, hasta N días
 (`followUpRescheduleDays`, en Configuración avanzada) y 2 veces como máximo, y siguen así después de reprogramarlos; teléfono de 10 dígitos con o sin prefijo de México; ventas no se eliminan;
-seguimientos a máximo 12 meses; eliminar pide motivo; datos de otra sucursal ocultos en avisos de duplicado. Pendiente de negocio: plantilla/cuenta de WhatsApp Business, importación masiva.
+seguimientos a máximo 12 meses; eliminar pide motivo; datos de otra sucursal ocultos en avisos de duplicado. Ronda 5 (ADR 015): contacto = interacción
+cuyo resultado no lleva a Nuevo (`countContactInteractions`); toda etapa salvo Nuevo/cancelación lo exige; regresar a
+Nuevo con contacto pide motivo; interacciones desde el día del alta; fecha de compra hasta 12 meses; completar un
+seguimiento registra una interacción; tenants nuevos con bitácora de 2 meses. Pendiente de negocio: plantilla/cuenta de WhatsApp Business, importación masiva.
 
 ## Decisiones registradas (ver docs/adr/)
 

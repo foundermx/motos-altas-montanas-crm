@@ -1,6 +1,13 @@
 import { expect, test } from "@playwright/test";
 
-import { USERS, fillProspectForm, login, uniquePhone, uniqueSuffix } from "./helpers";
+import {
+  fillProspectForm,
+  login,
+  purchaseDateAhead,
+  uniquePhone,
+  uniqueSuffix,
+  USERS,
+} from "./helpers";
 
 test.describe("varias motos por lead (solo de contado)", () => {
   test("con financiamiento no se puede agregar otra moto; de contado sí, con cantidad", async ({
@@ -47,7 +54,7 @@ test.describe("varias motos por lead (solo de contado)", () => {
 });
 
 test.describe("crédito aprobado", () => {
-  test("al aprobarse el crédito el lead pasa solo a Caliente y se le avisa al vendedor", async ({
+  test("al aprobarse el crédito el lead pasa solo a Tibio y se le avisa al vendedor", async ({
     page,
   }) => {
     const firstName = `E2E${uniqueSuffix()}`;
@@ -55,7 +62,7 @@ test.describe("crédito aprobado", () => {
     await page.goto("/prospects/new");
     await fillProspectForm(page, { firstName, phone: uniquePhone() });
 
-    await page.getByLabel("Fecha estimada de compra").fill("2030-01-15");
+    await page.getByLabel("Fecha estimada de compra").fill(purchaseDateAhead());
     await page.getByLabel("Método de pago").click();
     await page.getByRole("option", { name: "Financiado" }).click();
     await expect(page.getByLabel("Forma de pago")).toHaveValue("Tarjeta");
@@ -64,8 +71,8 @@ test.describe("crédito aprobado", () => {
     await page.getByLabel("Estatus del crédito").click();
     await page.getByRole("option", { name: "Aprobado" }).click();
 
-    await expect(page.getByText(/el lead cambió automáticamente a Caliente/)).toBeVisible();
-    await expect(page.getByRole("radio", { name: "Caliente" })).toHaveAttribute(
+    await expect(page.getByText(/el lead cambió automáticamente a Tibio/)).toBeVisible();
+    await expect(page.getByRole("radio", { name: "Tibio" })).toHaveAttribute(
       "aria-checked",
       "true",
     );
@@ -74,6 +81,6 @@ test.describe("crédito aprobado", () => {
     await page.getByRole("button", { name: "Crear prospecto" }).click();
     await page.waitForURL(/\/prospects\/[0-9a-f-]{36}$/);
     await expect(page.getByText("· Tarjeta")).toBeVisible();
-    await expect(page.getByText("Caliente").first()).toBeVisible();
+    await expect(page.getByText("Tibio").first()).toBeVisible();
   });
 });

@@ -27,7 +27,7 @@ function card(id: string, over: Partial<PipelineCard> = {}): PipelineCard {
     nextFollowUpAt: null,
     hasDownPayment: false,
     paymentInstrument: null,
-    hasInteractions: false,
+    hasContact: false,
     ...over,
   };
 }
@@ -49,10 +49,17 @@ function column(id: string, prospects: PipelineCard[], total = prospects.length)
 describe("computeDaysInStage", () => {
   const now = new Date("2026-09-15T12:00:00Z");
 
-  it("returns whole days elapsed", () => {
+  it("counts calendar days, not 24-hour blocks", () => {
     expect(computeDaysInStage(new Date("2026-09-10T12:00:00Z"), now)).toBe(5);
-    expect(computeDaysInStage("2026-09-14T13:00:00Z", now)).toBe(0);
-    expect(computeDaysInStage("2026-09-13T11:59:00Z", now)).toBe(2);
+    expect(computeDaysInStage("2026-09-14T13:00:00Z", now)).toBe(1);
+    expect(computeDaysInStage("2026-09-15T01:00:00Z", now)).toBe(0);
+  });
+
+  it("uses the business time zone (47): yesterday 18:00 in Mexico is 1 day this morning", () => {
+    const morning = new Date("2026-12-17T15:00:00Z"); // 9:00 in Mexico City
+    const yesterdayEvening = new Date("2026-12-17T00:00:00Z"); // 16 dic 18:00 in Mexico City
+    expect(computeDaysInStage(yesterdayEvening, morning, "America/Mexico_City")).toBe(1);
+    expect(computeDaysInStage(yesterdayEvening, morning)).toBe(0); // same UTC day
   });
 
   it("never goes negative (clock skew / future timestamps)", () => {

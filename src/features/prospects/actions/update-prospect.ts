@@ -19,7 +19,7 @@ import { updateProspectSchema } from "../schemas/prospect-schema";
 import { assertNoDuplicateProspect } from "../services/assert-no-duplicates";
 import { conversionBlocker } from "../services/convert-rules";
 import { commercialColumns } from "../services/prospect-fields";
-import { assertPurchaseDateNotPast } from "../services/purchase-date";
+import { assertPurchaseDateInRange } from "../services/purchase-date";
 import {
   getProductLines,
   productLinesSignature,
@@ -58,7 +58,7 @@ export async function updateProspect(input: unknown) {
         const { id } = input;
         // Scope enforced here: a seller can only reach their own prospects.
         const before = await getProspectOrThrow(ctx, id);
-        assertPurchaseDateNotPast(
+        assertPurchaseDateInRange(
           input.expectedPurchaseDate,
           before.expectedPurchaseDate,
           tenantTimeZone(ctx),

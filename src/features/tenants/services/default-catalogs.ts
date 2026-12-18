@@ -20,7 +20,8 @@ export const DEFAULT_PIPELINE_STAGES: ReadonlyArray<{
 
 /**
  * `stageCategory` = "Lleva a la etapa" of an interaction outcome: the interaction form offers moving
- * the lead to the tenant's stage of that category (never backwards, see `outcomeStageOffer`).
+ * the lead to the tenant's stage of that category (never backwards, see `outcomeStageOffer`); the
+ * cancellation stage asks for the reason. Nuevo = no contact: it never counts to move the lead.
  */
 export const DEFAULT_CATALOG_ITEMS: Record<
   CatalogType,
@@ -36,12 +37,12 @@ export const DEFAULT_CATALOG_ITEMS: Record<
   interaction_type: [{ label: "Llamada" }, { label: "Mensaje" }, { label: "Visita" }],
   interaction_outcome: [
     { label: "Contestó", color: "#22c55e", stageCategory: "contacted" },
-    { label: "No contestó", color: "#f59e0b" },
+    { label: "No contestó", color: "#f59e0b", stageCategory: "new" },
     { label: "Interesado", color: "#3b82f6", stageCategory: "interested" },
-    { label: "No interesado", color: "#ef4444" },
+    { label: "No interesado", color: "#ef4444", stageCategory: "not_interested" },
     { label: "Reagendar", color: "#8b5cf6" },
     { label: "Cita agendada", color: "#06b6d4", stageCategory: "follow_up" },
-    { label: "Incontactable", color: "#64748b" },
+    { label: "Incontactable", color: "#64748b", stageCategory: "new" },
   ],
   lead_source: [
     { label: "Facebook" },
