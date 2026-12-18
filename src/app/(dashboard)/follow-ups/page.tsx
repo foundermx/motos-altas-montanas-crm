@@ -4,7 +4,9 @@ import { forbidden } from "next/navigation";
 import { AppHeader } from "@/components/layout/app-header";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { PageHeader } from "@/components/shared/page-header";
+import { getCatalogOptions } from "@/features/catalogs/queries/get-catalog-options";
 import { AgendaFilters } from "@/features/follow-ups/components/agenda-filters";
+import { InteractionTypesProvider } from "@/features/follow-ups/components/interaction-types-context";
 import {
   AgendaBoard,
   AgendaList,
@@ -47,7 +49,10 @@ export default async function FollowUpsPage(props: PageProps<"/follow-ups">) {
   const filters = resolveAgendaFilters(sp, ctx, now);
   const weekStart = weekStartOf(filters.date ? calendarDayInZone(filters.date, tz) : now, tz);
 
-  const result = await listAgenda(ctx, filters);
+  const [result, interactionTypes] = await Promise.all([
+    listAgenda(ctx, filters, now),
+    getCatalogOptions(ctx, "interaction_type"),
+  ]);
   const isSeller = getDataScope(ctx).kind === "own";
 
   const cutoff = overdueCutoff(ctx, now);
@@ -97,16 +102,20 @@ export default async function FollowUpsPage(props: PageProps<"/follow-ups">) {
             </AlertDescription>
           </Alert>
         ) : null}
-        {filters.view === "week" ? (
-          <AgendaWeek days={groupByWeekDay(items, weekStart, tz)} />
-        ) : filters.view === "board" ? (
-          <AgendaBoard buckets={bucketFollowUps(items, now, tz)} />
-        ) : (
-          <AgendaList
-            buckets={bucketFollowUps(items, now, tz)}
-            showBuckets={result.effective.status === "pending"}
-          />
-        )}
+        <InteractionTypesProvider
+          types={interactionTypes.map((t) => ({ value: t.id, label: t.label }))}
+        >
+          {filters.view === "week" ? (
+            <AgendaWeek days={groupByWeekDay(items, weekStart, tz)} />
+          ) : filters.view === "board" ? (
+            <AgendaBoard buckets={bucketFollowUps(items, now, tz)} />
+          ) : (
+            <AgendaList
+              buckets={bucketFollowUps(items, now, tz)}
+              showBuckets={result.effective.status === "pending"}
+            />
+          )}
+        </InteractionTypesProvider>
       </div>
     </>
   );

@@ -23,7 +23,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Field, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import {
   Sheet,
   SheetContent,
@@ -39,9 +39,10 @@ import { changeProspectStage } from "../actions/change-prospect-stage";
 import { DeleteProspectDialog } from "./delete-prospect-dialog";
 import { deleteProspect } from "../actions/delete-prospect";
 import { transferProspectBranch } from "../actions/transfer-prospect-branch";
+import { assigneeLabel, blockedAssigneeWarning } from "../services/assignee-rules";
 import { CANCEL_FORBIDDEN_MESSAGE } from "../services/cancel-rules";
 import { REOPEN_FORBIDDEN_MESSAGE, stageConversionBlocker } from "../services/convert-rules";
-import { NEEDS_INTERACTION_MESSAGE } from "../services/stage-history-rules";
+import { NEEDS_CONTACT_MESSAGE } from "../services/stage-history-rules";
 import { CancelProspectDialog } from "./cancel-prospect-dialog";
 import { ProspectForm, type ProspectFormInitial, type ProspectFormOptions } from "./prospect-form";
 
@@ -56,8 +57,8 @@ type Props = {
     deleteAvailableAt: string;
     deletableNow: boolean;
     isConverted: boolean;
-    /** At least one logged interaction (leaving Nuevo needs one). */
-    hasInteractions: boolean;
+    /** At least one interaction with contact (every stage past Nuevo but cancelling needs one). */
+    hasContact: boolean;
   };
   initial: ProspectFormInitial;
   options: ProspectFormOptions;
@@ -76,7 +77,7 @@ type Props = {
 function assigneesFor(options: ProspectFormOptions, branchId: string): SelectOption[] {
   return options.assignees
     .filter((a) => a.tenantWide || a.branchId === branchId)
-    .map((a) => ({ value: a.id, label: a.name }));
+    .map((a) => ({ value: a.id, label: assigneeLabel(a) }));
 }
 
 /** Stage select + assign / transfer / edit / delete actions for the prospect detail header. */
@@ -95,6 +96,8 @@ export function ProspectDetailActions({
   const [deleteOpen, setDeleteOpen] = useState(false);
   /** Stage picked in the select that cancels the lead: waits for the reason dialog. */
   const [cancelStageId, setCancelStageId] = useState<string | null>(null);
+  /** Nuevo picked for a lead that was contacted: waits for the reason dialog (40). */
+  const [backToNewStageId, setBackToNewStageId] = useState<string | null>(null);
 
   function run(
     fn: () => Promise<
@@ -139,11 +142,11 @@ export function ProspectDetailActions({
                   })
                 : prospect.isConverted && !toConverted && !capabilities.canReopenConverted
                   ? REOPEN_FORBIDDEN_MESSAGE
-                  : // Same rule as `leavesNewWithoutHistory`.
-                    options.newStageIds.includes(prospect.stageId) &&
-                      !options.newStageIds.includes(stageId) &&
-                      !prospect.hasInteractions
-                    ? NEEDS_INTERACTION_MESSAGE
+                  : // Same rule as `advancesWithoutContact`.
+                    !options.newStageIds.includes(stageId) &&
+                      !options.cancelStageIds.includes(stageId) &&
+                      !prospect.hasContact
+                    ? NEEDS_CONTACT_MESSAGE
                     : null;
             if (blocker) {
               toast.error(blocker);
@@ -158,6 +161,15 @@ export function ProspectDetailActions({
                 return;
               }
               setCancelStageId(stageId);
+              return;
+            }
+            // Same rule as `backToNewNeedsReason`.
+            if (
+              options.newStageIds.includes(stageId) &&
+              !options.newStageIds.includes(prospect.stageId) &&
+              prospect.hasContact
+            ) {
+              setBackToNewStageId(stageId);
               return;
             }
             run(
@@ -251,6 +263,7 @@ export function ProspectDetailActions({
           pending={pending}
           current={prospect.assignedUserId ?? ""}
           assignees={assigneesFor(options, prospect.branchId)}
+          warningFor={(id) => blockedAssigneeWarning(options.assignees.find((a) => a.id === id))}
           onConfirm={(assignedUserId) =>
             run(
               () => assignProspect({ id: prospect.id, assignedUserId }),
@@ -315,6 +328,32 @@ export function ProspectDetailActions({
         }
       />
 
+      <CancelProspectDialog
+        kind="back_to_new"
+        open={backToNewStageId !== null}
+        onOpenChange={(open) => {
+          if (!open) setBackToNewStageId(null);
+        }}
+        prospectName={prospect.fullName}
+        stageName={options.stages.find((s) => s.value === backToNewStageId)?.label ?? ""}
+        pending={pending}
+        onConfirm={(note) =>
+          run(
+            () =>
+              changeProspectStage({
+                prospectId: prospect.id,
+                stageId: backToNewStageId ?? "",
+                note,
+              }),
+            "Etapa actualizada",
+            () => {
+              setBackToNewStageId(null);
+              router.refresh();
+            },
+          )
+        }
+      />
+
       <DeleteProspectDialog
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
@@ -341,6 +380,7 @@ function AssignDialog({
   pending,
   current,
   assignees,
+  warningFor,
   onConfirm,
 }: {
   open: boolean;
@@ -348,6 +388,8 @@ function AssignDialog({
   pending: boolean;
   current: string;
   assignees: SelectOption[];
+  /** Overdue warning for the picked seller (43), `null` when none. */
+  warningFor: (assignedUserId: string) => string | null;
   onConfirm: (assignedUserId: string) => void;
 }) {
   const [value, setValue] = useState(current);
@@ -369,6 +411,11 @@ function AssignDialog({
             options={assignees}
             placeholder="Selecciona vendedor"
           />
+          {value && value !== current && warningFor(value) ? (
+            <FieldDescription className="text-foreground font-medium">
+              {warningFor(value)}
+            </FieldDescription>
+          ) : null}
         </Field>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>

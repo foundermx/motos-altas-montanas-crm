@@ -39,8 +39,9 @@ import {
   stageConversionBlocker,
 } from "@/features/prospects/services/convert-rules";
 import {
-  leavesNewWithoutHistory,
-  NEEDS_INTERACTION_MESSAGE,
+  advancesWithoutContact,
+  backToNewNeedsReason,
+  NEEDS_CONTACT_MESSAGE,
 } from "@/features/prospects/services/stage-history-rules";
 
 import { moveCard, moveColumn, type PipelineColumn as ColumnModel } from "../lib/board-state";
@@ -91,7 +92,14 @@ type Props = {
   canCancelAny: boolean;
 };
 
-type PendingCancel = { prospectId: string; toStageId: string; name: string; stageName: string };
+/** A move waiting for its written reason: cancelling, or a contacted lead back to Nuevo (40). */
+type PendingCancel = {
+  kind: "cancel" | "back_to_new";
+  prospectId: string;
+  toStageId: string;
+  name: string;
+  stageName: string;
+};
 
 export function PipelineBoard({
   stages,
@@ -126,7 +134,8 @@ export function PipelineBoard({
     : null;
   const activeCard = activeColumn?.prospects.find((p) => p.id === activeId) ?? null;
 
-  function move(prospectId: string, toStageId: string, lostReason?: string) {
+  /** `reason`: the cancellation reason, or why a contacted lead goes back to Nuevo. */
+  function move(prospectId: string, toStageId: string, reason?: string) {
     if (!canMove) return;
     const target = columns.find((c) => c.id === toStageId);
     const card = columns.flatMap((c) => c.prospects).find((p) => p.id === prospectId);
@@ -138,26 +147,37 @@ export function PipelineBoard({
         : isReopening(fromColumn.category, target.category) && !canReopenConverted
           ? REOPEN_FORBIDDEN_MESSAGE
           : null;
-      const noHistory = leavesNewWithoutHistory(
-        fromColumn.category,
-        target.category,
-        card.hasInteractions ? 1 : 0,
-      );
-      if (blocker || noHistory) {
-        toast.error(blocker ?? NEEDS_INTERACTION_MESSAGE);
+      const noContact = advancesWithoutContact(target.category, card.hasContact ? 1 : 0);
+      if (blocker || noContact) {
+        toast.error(blocker ?? NEEDS_CONTACT_MESSAGE);
         return;
       }
     }
+    const cancels =
+      target?.category === CANCELLED_CATEGORY && fromColumn?.category !== CANCELLED_CATEGORY;
     if (
-      target?.category === CANCELLED_CATEGORY &&
-      fromColumn?.category !== CANCELLED_CATEGORY &&
-      lostReason === undefined
+      target &&
+      fromColumn &&
+      card &&
+      reason === undefined &&
+      backToNewNeedsReason(fromColumn.category, target.category, card.hasContact)
     ) {
+      setCancelling({
+        kind: "back_to_new",
+        prospectId,
+        toStageId,
+        name: card.fullName,
+        stageName: target.name,
+      });
+      return;
+    }
+    if (target && cancels && reason === undefined) {
       if (card?.assignedUserId !== currentUserId && !canCancelAny) {
         toast.error(CANCEL_FORBIDDEN_MESSAGE);
         return;
       }
       setCancelling({
+        kind: "cancel",
         prospectId,
         toStageId,
         name: card?.fullName ?? "",
@@ -174,7 +194,11 @@ export function PipelineBoard({
     setColumns(result.columns);
 
     startTransition(async () => {
-      const res = await changeProspectStage({ prospectId, stageId: toStageId, lostReason });
+      const res = await changeProspectStage({
+        prospectId,
+        stageId: toStageId,
+        ...(cancels ? { lostReason: reason } : { note: reason }),
+      });
       setCancelling(null);
       if (res.status === "error") {
         // Revert only this card; other optimistic moves in flight stay untouched.
@@ -287,6 +311,7 @@ export function PipelineBoard({
         ) : null}
       </DragOverlay>
       <CancelProspectDialog
+        kind={cancelling?.kind}
         open={cancelling !== null}
         onOpenChange={(open) => {
           if (!open) setCancelling(null);

@@ -75,7 +75,7 @@ export function ExceptionsTable({ rows }: { rows: ExceptionRow[] }) {
           <TableRow>
             <TableHead>Vendedor</TableHead>
             <TableHead className="hidden md:table-cell">Sucursal</TableHead>
-            <TableHead>Vencidos</TableHead>
+            <TableHead>Vencidos al pedirla</TableHead>
             <TableHead className="hidden lg:table-cell">Motivo</TableHead>
             <TableHead className="hidden sm:table-cell">Solicitada</TableHead>
             <TableHead>Estado</TableHead>

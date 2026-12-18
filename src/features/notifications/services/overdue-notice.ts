@@ -25,3 +25,49 @@ export function withLiveOverdue<
   const items = all.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, limit);
   return { items, unread: items.filter((n) => !n.readAt).length };
 }
+
+/**
+ * The managers' "integrantes con seguimientos vencidos" notice is ONE per manager too, and live
+ * (43): the bell rewrites it with the current team every time it loads, so it is not stale until the
+ * next 8:00 run. It is unread again only when someone new falls behind, not when a count changes.
+ */
+export const TEAM_OVERDUE_KIND = "team_overdue_digest";
+export const TEAM_OVERDUE_KEY = "team-overdue";
+
+export type LateMember = { name: string; overdue: number };
+
+export function teamOverdueText(team: LateMember[]): { title: string; body: string } {
+  return {
+    title:
+      team.length === 1
+        ? "1 integrante con seguimientos vencidos"
+        : `${team.length} integrantes con seguimientos vencidos`,
+    body: [...team]
+      .sort((a, b) => b.overdue - a.overdue)
+      .map((m) => `${m.name} (${m.overdue})`)
+      .join(", "),
+  };
+}
+
+/** Someone in `team` was not named in the notice the manager already had. */
+export function someoneNewIsLate(previousBody: string | null, team: LateMember[]): boolean {
+  // ponytail: matches names in the stored text; store member ids if two members share a name.
+  return team.some((m) => !previousBody?.includes(`${m.name} (`));
+}
+
+/** Notices that only mean something on the day they were sent ("Autorizado: … hoy"). */
+const SAME_DAY_KINDS = new Set(["exception_approved"]);
+
+/**
+ * A same-day notice from an earlier day counts as read: an authorization for "hoy" from 3 nov
+ * should not keep the bell lit (47). `dayStart`: start of today in the business time zone.
+ */
+export function expireSameDayNotices<
+  T extends { kind: string; readAt: Date | null; createdAt: Date },
+>(items: T[], dayStart: Date): T[] {
+  return items.map((n) =>
+    SAME_DAY_KINDS.has(n.kind) && !n.readAt && n.createdAt < dayStart
+      ? { ...n, readAt: n.createdAt }
+      : n,
+  );
+}

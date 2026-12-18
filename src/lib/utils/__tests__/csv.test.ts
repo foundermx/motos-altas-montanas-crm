@@ -19,8 +19,11 @@ describe("csvCell", () => {
 
 describe("toCsv", () => {
   it("writes a BOM and CRLF-separated rows", () => {
-    expect(toCsv([["Fecha", "Usuario"], ["2026-01-01", "Ana"]])).toBe(
-      '﻿"Fecha","Usuario"\r\n"2026-01-01","Ana"\r\n',
-    );
+    expect(
+      toCsv([
+        ["Fecha", "Usuario"],
+        ["2026-01-01", "Ana"],
+      ]),
+    ).toBe('﻿"Fecha","Usuario"\r\n"2026-01-01","Ana"\r\n');
   });
 });

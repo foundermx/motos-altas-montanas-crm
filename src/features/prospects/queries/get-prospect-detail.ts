@@ -4,7 +4,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 
 import { db } from "@/db/client";
 import type { PipelineStageCategory } from "@/db/schema/catalogs";
-import { interactions } from "@/db/schema/interactions";
+import { hasContactSql } from "@/features/interactions/queries/contact-interactions";
 import {
   prospects,
   type CreditStatus,
@@ -59,8 +59,8 @@ export type ProspectDetail = {
   deleteAvailableAt: Date;
   deletableNow: boolean;
   isConverted: boolean;
-  /** At least one logged interaction (leaving Nuevo needs one). */
-  hasInteractions: boolean;
+  /** At least one interaction with contact (every stage past Nuevo but cancelling needs one). */
+  hasContact: boolean;
   stage: {
     id: string;
     name: string;
@@ -158,9 +158,7 @@ export async function getProspectDetail(
     .select({
       lastActivityAt: sql<string>`${prospectPastActivityAt}`,
       retentionActivityAt: sql<string>`${prospectLastActivityAt}`,
-      // Nested `sql` keeps the table names (see prospect-activity.ts): flat, the subquery compared
-      // `interactions` with itself and a prospect never had interactions, blocking it in Nuevo.
-      hasInteractions: sql<boolean>`${sql`exists (select 1 from ${interactions} where ${interactions.tenantId} = ${prospects.tenantId} and ${interactions.prospectId} = ${prospects.id} and ${interactions.deletedAt} is null)`}`,
+      hasContact: hasContactSql(ctx.tenantId, prospects.id),
     })
     .from(prospects)
     .where(and(eq(prospects.id, prospectId), eq(prospects.tenantId, ctx.tenantId)));
@@ -202,7 +200,7 @@ export async function getProspectDetail(
     deleteAvailableAt: manualDeleteAvailableAt(retentionActivityAt, deleteAfterMonths),
     deletableNow: canDeleteProspectNow(retentionActivityAt, deleteAfterMonths, new Date()),
     isConverted: row.stage.category === "converted",
-    hasInteractions: activity?.hasInteractions ?? false,
+    hasContact: activity?.hasContact ?? false,
     stage: row.stage,
     branch: row.branch,
     assignedUser: row.assignedUser,

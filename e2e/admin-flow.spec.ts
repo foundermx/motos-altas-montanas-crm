@@ -43,12 +43,12 @@ test.describe("administración", () => {
     await page.goto("/activity");
     await expect(page.getByText("se conservan 6 meses")).toBeVisible();
     // The change itself is audited (permanent row); the chip exposes the full diff as `title`.
-    await expect(page.getByTitle("Retención de la bitácora (meses): 3 → 6").first()).toBeVisible();
+    await expect(page.getByTitle("Retención de la bitácora (meses): 2 → 6").first()).toBeVisible();
 
-    // Leave the seed tenant as it was.
+    // Leave the seed tenant as it was (new tenants start at 2 months, 46).
     await page.goto("/settings");
     await retention.click();
-    await page.getByRole("option", { name: "3 meses", exact: true }).click();
+    await page.getByRole("option", { name: "2 meses", exact: true }).click();
     await page.getByRole("button", { name: "Guardar cambios" }).click();
     await expect(page.getByText("Configuración guardada")).toBeVisible();
   });

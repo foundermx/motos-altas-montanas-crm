@@ -63,8 +63,12 @@ export async function EntityActivityList({ entityType, entityId, limit = 20, cla
                 {item.action === "interaction.deleted" && item.metadata ? (
                   // Which one: it no longer shows in the lead's interactions.
                   <span className="text-muted-foreground">
-                    ({String(item.metadata.typeLabel ?? "Interacción")} del{" "}
-                    {formatDateTime(String(item.metadata.occurredAt ?? ""))})
+                    ({String(item.metadata.typeLabel ?? "Interacción")}
+                    {item.metadata.outcomeLabel
+                      ? ` · ${String(item.metadata.outcomeLabel)}`
+                      : ""}{" "}
+                    del {formatDateTime(String(item.metadata.occurredAt ?? ""))})
+                    {item.metadata.notes ? ` «${String(item.metadata.notes)}»` : ""}
                   </span>
                 ) : null}
                 <time

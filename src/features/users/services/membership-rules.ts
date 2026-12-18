@@ -1,6 +1,11 @@
 import { AppError } from "@/lib/errors/app-error";
 import { can } from "@/lib/permissions/can";
-import { isBranchScopedRole, isTenantWideRole, ROLE_RANK, type Role } from "@/lib/permissions/roles";
+import {
+  isBranchScopedRole,
+  isTenantWideRole,
+  ROLE_RANK,
+  type Role,
+} from "@/lib/permissions/roles";
 import { requiresBranch } from "@/lib/permissions/scope";
 
 /**

@@ -20,7 +20,14 @@ import { agendaBounds } from "@/features/follow-ups/services/bucket-follow-ups";
 import { getWhatsAppProvider, whatsAppDigestTemplate } from "@/lib/integrations/whatsapp";
 
 import { notify, type NewNotification } from "./notify";
-import { OVERDUE_FOLLOW_UPS_HREF, OVERDUE_NOTICE_KIND, overdueNoticeTitle } from "./overdue-notice";
+import {
+  OVERDUE_FOLLOW_UPS_HREF,
+  OVERDUE_NOTICE_KIND,
+  overdueNoticeTitle,
+  TEAM_OVERDUE_KEY,
+  TEAM_OVERDUE_KIND,
+  teamOverdueText,
+} from "./overdue-notice";
 import { buildDailyDigest, hasDigestContent, type DigestInput } from "./whatsapp-digest";
 
 /** Read notifications older than this are deleted; unread ones live twice as long. */
@@ -191,11 +198,6 @@ async function remindTenant(
       })
       .from(memberships)
       .where(and(eq(memberships.tenantId, tenantId), eq(memberships.isActive, true)));
-    const describe = (list: Row[]) =>
-      list
-        .sort((a, b) => b.overdue - a.overdue)
-        .map((r) => `${fullName(r.userName)} (${r.overdue})`)
-        .join(", ");
 
     for (const m of managers) {
       if (!can({ role: m.role }, "prospects:authorize_exception")) continue;
@@ -212,14 +214,11 @@ async function remindTenant(
       });
       items.push({
         userId: m.userId,
-        kind: "team_overdue_digest",
-        title:
-          team.length === 1
-            ? "1 integrante con seguimientos vencidos"
-            : `${team.length} integrantes con seguimientos vencidos`,
-        body: describe([...team]),
+        kind: TEAM_OVERDUE_KIND,
+        // Same text as the live refresh in the bell (`syncTeamOverdueNotice`).
+        ...teamOverdueText(team.map((r) => ({ name: fullName(r.userName), overdue: r.overdue }))),
         href: OVERDUE_FOLLOW_UPS_HREF,
-        dedupeKey: "team-overdue",
+        dedupeKey: TEAM_OVERDUE_KEY,
       });
     }
   }

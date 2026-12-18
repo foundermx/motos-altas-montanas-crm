@@ -1,4 +1,5 @@
 import "server-only";
+import { NEW_TENANT_ACTIVITY_RETENTION_MONTHS } from "@/lib/audit/retention";
 
 import type { DbExecutor } from "@/db/client";
 import { catalogItems, pipelineStages } from "@/db/schema/catalogs";
@@ -28,6 +29,7 @@ export async function provisionTenant(executor: DbExecutor, input: ProvisionTena
       settings: input.settings ?? {
         timezone: "America/Mexico_City",
         currency: "MXN",
+        activityRetentionMonths: NEW_TENANT_ACTIVITY_RETENTION_MONTHS,
         locale: "es-MX",
       },
     })

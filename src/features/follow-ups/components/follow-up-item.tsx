@@ -7,6 +7,7 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { dateTimeLocalToIso, toDateTimeLocalValue } from "@/components/shared/datetime-local";
+import { OptionSelect } from "@/components/shared/option-select";
 import { SubmitButton } from "@/components/shared/submit-button";
 import { UserAvatar } from "@/components/shared/user-avatar";
 import { Badge } from "@/components/ui/badge";
@@ -37,6 +38,7 @@ import { completeFollowUp } from "../actions/complete-follow-up";
 import { updateFollowUp } from "../actions/update-follow-up";
 import { MIN_COMPLETION_NOTE_LENGTH, MIN_OVERDUE_NOTE_LENGTH } from "../services/follow-up-limits";
 import { FollowUpFormDialog, type FollowUpFormContext } from "./follow-up-form-dialog";
+import { useInteractionTypes } from "./interaction-types-context";
 
 export type FollowUpItemData = {
   id: string;
@@ -238,9 +240,10 @@ export function FollowUpItem({ item, formContext, compact = false }: Props) {
           onOpenChange={setCompleteOpen}
           pending={pending}
           overdue={item.overdueLocked}
-          onConfirm={(notes) =>
+          needsType={!item.typeId}
+          onConfirm={(notes, typeId) =>
             run(
-              () => completeFollowUp({ id: item.id, notes }),
+              () => completeFollowUp({ id: item.id, notes, typeId }),
               "Seguimiento completado",
               () => setCompleteOpen(false),
             )
@@ -300,18 +303,24 @@ function CompleteDialog({
   pending,
   overdue = false,
   cancel = false,
+  needsType = false,
   onConfirm,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   pending: boolean;
+  /** Completing logs an interaction: a follow-up without type asks for one (47). */
+  needsType?: boolean;
   /** Past due: same rule, the wording asks what happened. */
   overdue?: boolean;
   /** Same dialog to cancel: the reason is mandatory and stays on the follow-up and in the log. */
   cancel?: boolean;
-  onConfirm: (notes: string) => void;
+  onConfirm: (notes: string, typeId?: string) => void;
 }) {
   const [notes, setNotes] = useState("");
+  const types = useInteractionTypes();
+  const askType = needsType && !cancel;
+  const [typeId, setTypeId] = useState("");
   // Mirrors the server schemas: a note to complete, a reason to cancel.
   const min = cancel ? MIN_OVERDUE_NOTE_LENGTH : MIN_COMPLETION_NOTE_LENGTH;
   const noteOk = notes.trim().length >= min;
@@ -325,7 +334,7 @@ function CompleteDialog({
               ? "No se borra: queda cancelado con tu motivo, visible en la bitácora."
               : overdue
                 ? "Este seguimiento ya venció: escribe qué pasó. Queda registrado."
-                : "Escribe cómo fue: queda registrado en el seguimiento."}
+                : "Escribe cómo fue: queda registrado en el seguimiento y como interacción."}
           </DialogDescription>
         </DialogHeader>
         <Field>
@@ -340,6 +349,20 @@ function CompleteDialog({
           />
           <MinLengthHint length={notes.trim().length} min={min} />
         </Field>
+        {askType ? (
+          <Field>
+            <FieldLabel htmlFor="complete-type" data-required>
+              Tipo de interacción
+            </FieldLabel>
+            <OptionSelect
+              id="complete-type"
+              value={typeId}
+              onChange={setTypeId}
+              options={types}
+              placeholder="Selecciona el tipo"
+            />
+          </Field>
+        ) : null}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>
             {cancel ? "Volver" : "Cancelar"}
@@ -347,8 +370,8 @@ function CompleteDialog({
           <SubmitButton
             type="button"
             pending={pending}
-            disabled={!noteOk}
-            onClick={() => onConfirm(notes)}
+            disabled={!noteOk || (askType && !typeId)}
+            onClick={() => onConfirm(notes, askType ? typeId : undefined)}
           >
             {cancel ? "Cancelar seguimiento" : "Completar"}
           </SubmitButton>

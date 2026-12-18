@@ -1,6 +1,8 @@
+import { format, startOfDay } from "date-fns";
 import { z } from "zod";
 
 import { parseDateTimeLocalValue } from "@/components/shared/datetime-local";
+import { inZone } from "@/lib/utils/time-zone";
 import { dateSchema, optionalTrimmed, uuidSchema } from "@/lib/validation/common";
 
 /** An interaction may be logged "right now" with some clock drift, never in the future. */
@@ -11,6 +13,19 @@ export function isNotFarFuture(date: Date, now: Date = new Date()): boolean {
 }
 
 const FUTURE_MESSAGE = "La fecha no puede estar en el futuro";
+
+/**
+ * An interaction happened on or after the day the prospect was registered (business time zone):
+ * a call "two years ago" on a lead created today is a typo (decision 2026-12-17: no earlier).
+ */
+export function earliestInteractionAt(prospectCreatedAt: Date, timeZone: string): Date {
+  return new Date(startOfDay(inZone(prospectCreatedAt, timeZone)).getTime());
+}
+
+/** "La fecha debe estar entre el 17/12/2026 y ahora" (day in the business time zone). */
+export function interactionRangeMessage(earliest: Date, timeZone: string): string {
+  return `La fecha debe estar entre el ${format(inZone(earliest, timeZone), "dd/MM/yyyy")} (alta del prospecto) y ahora`;
+}
 
 /** Optional uuid coming from a form ("" → null). */
 const optionalUuid = z
@@ -29,6 +44,8 @@ export const createInteractionSchema = z.object({
   notes: optionalTrimmed(2000),
   /** "Mover a <etapa>": the stage the outcome leads to, when the user keeps the box checked. */
   stageId: optionalUuid,
+  /** Required when that stage cancels the lead (same rule as cancelling, `cancel-rules.ts`). */
+  lostReason: optionalTrimmed(1000),
 });
 export type CreateInteractionInput = z.infer<typeof createInteractionSchema>;
 

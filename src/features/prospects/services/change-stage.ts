@@ -1,10 +1,9 @@
 import "server-only";
 
-import { and, count, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
 import type { DbExecutor } from "@/db/client";
 import { followUps } from "@/db/schema/follow-ups";
-import { interactions } from "@/db/schema/interactions";
 import { prospects, type Prospect } from "@/db/schema/prospects";
 import { recordActivity } from "@/lib/audit/record-activity";
 import { AppError } from "@/lib/errors/app-error";
@@ -12,6 +11,7 @@ import { can } from "@/lib/permissions/can";
 import type { TenantContext } from "@/lib/tenant/types";
 import { fullName } from "@/lib/utils/format";
 import { getStageOrThrow, type StageOption } from "@/features/catalogs/queries/get-catalog-options";
+import { countContactInteractions } from "@/features/interactions/queries/contact-interactions";
 
 import { assertCanCancel, CANCELLED_CATEGORY, isCancellation } from "./cancel-rules";
 import {
@@ -22,8 +22,11 @@ import {
   stageConversionBlocker,
 } from "./convert-rules";
 import {
-  leavesNewWithoutHistory,
-  NEEDS_INTERACTION_MESSAGE,
+  BACK_TO_NEW_REASON_MESSAGE,
+  backToNewNeedsReason,
+  MIN_BACK_TO_NEW_REASON_LENGTH,
+  NEEDS_CONTACT_MESSAGE,
+  needsContact,
   NEW_CATEGORY,
 } from "./stage-history-rules";
 
@@ -54,19 +57,19 @@ export async function applyStageChange(
   ) {
     throw AppError.forbidden(REOPEN_FORBIDDEN_MESSAGE);
   }
-  if (fromStage.category === NEW_CATEGORY && toStage.category !== NEW_CATEGORY) {
-    const [logged] = await tx
-      .select({ total: count() })
-      .from(interactions)
-      .where(
-        and(
-          eq(interactions.tenantId, ctx.tenantId),
-          eq(interactions.prospectId, prospect.id),
-          isNull(interactions.deletedAt),
-        ),
-      );
-    if (leavesNewWithoutHistory(fromStage.category, toStage.category, logged?.total ?? 0)) {
-      throw AppError.businessRule(NEEDS_INTERACTION_MESSAGE);
+  if (
+    needsContact(toStage.category) &&
+    (await countContactInteractions(tx, ctx.tenantId, prospect.id)) === 0
+  ) {
+    throw AppError.businessRule(NEEDS_CONTACT_MESSAGE);
+  }
+  if (
+    toStage.category === NEW_CATEGORY &&
+    (opts.note ?? "").trim().length < MIN_BACK_TO_NEW_REASON_LENGTH
+  ) {
+    const contacted = (await countContactInteractions(tx, ctx.tenantId, prospect.id)) > 0;
+    if (backToNewNeedsReason(fromStage.category, toStage.category, contacted)) {
+      throw AppError.validation(BACK_TO_NEW_REASON_MESSAGE, { note: [BACK_TO_NEW_REASON_MESSAGE] });
     }
   }
   const now = new Date();

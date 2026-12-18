@@ -1,5 +1,15 @@
 import type { ActivityChanges } from "@/db/schema/activity-logs";
-import type { ActivityAction, ActivityEntityType } from "@/lib/audit/record-activity";
+import type { FollowUpStatus } from "@/db/schema/follow-ups";
+import type { ProspectExceptionStatus } from "@/db/schema/prospect-creation-exceptions";
+import { CATEGORY_LABELS } from "@/features/catalogs/category-labels";
+import {
+  CREDIT_STATUS_LABELS,
+  PAYMENT_INSTRUMENT_LABELS,
+  PAYMENT_METHOD_LABELS,
+  TEMPERATURE_LABELS,
+  type TemperatureLabels,
+} from "@/features/prospects/prospect-labels";
+import type { ActivityAction, ActivityEntityType, AuditedField } from "@/lib/audit/record-activity";
 import { ROLE_LABELS } from "@/lib/permissions/roles";
 import { formatDateTime } from "@/lib/utils/format";
 
@@ -189,8 +199,11 @@ export const ACTION_GROUPS: ActionGroup[] = ACTIVITY_ENTITY_TYPES.map((entityTyp
   })),
 })).filter((g) => g.actions.length > 0);
 
-/** Spanish labels for commonly audited fields (keys of `changes`). */
-export const FIELD_LABELS: Record<string, string> = {
+/**
+ * Spanish label of every audited field (keys of `changes`): a missing `AuditedField` fails `tsc`.
+ * The extra keys are for rows already stored.
+ */
+export const FIELD_LABELS: Record<AuditedField, string> & Record<string, string | undefined> = {
   name: "Nombre",
   firstName: "Nombre",
   lastName: "Apellido",
@@ -227,8 +240,15 @@ export const FIELD_LABELS: Record<string, string> = {
   type: "Tipo",
   activityRetentionMonths: "Retención de la bitácora (meses)",
   followUpRescheduleDays: "Días para reprogramar vencidos",
+  prospectDeleteAfterMonths: "Eliminar prospectos manualmente tras (meses)",
+  prospectAutoDeleteMonths: "Eliminación automática tras (meses)",
+  sessionIdleMinutes: "Cerrar sesión por inactividad tras (minutos)",
+  "temperature.cold": "Temperatura «Frío»",
+  "temperature.warm": "Temperatura «Tibio»",
+  "temperature.hot": "Temperatura «Caliente»",
   deletionNote: "Motivo de eliminación",
   blockedAssignee: "Asignado a vendedor bloqueado",
+  homonymOf: "Homónimo confirmado de",
   sortOrder: "Orden",
   dueAt: "Fecha programada",
   scheduledAt: "Fecha programada",
@@ -257,21 +277,28 @@ export const FIELD_LABELS: Record<string, string> = {
   lostReason: "Motivo de cancelación",
 };
 
-/** Spanish for stored enum values, per field (`status` covers follow-ups and authorizations). */
-const VALUE_LABELS: Record<string, Record<string, string>> = {
-  status: {
-    pending: "Pendiente",
-    completed: "Completado",
-    cancelled: "Cancelado",
-    approved: "Aprobada",
-    rejected: "Rechazada",
-  },
-  temperature: { cold: "Frío", warm: "Tibio", hot: "Caliente" },
-  paymentMethod: { financed: "Financiado", cash: "Contado" },
-  paymentInstrument: { card: "Tarjeta", cash: "Efectivo" },
-  creditStatus: { pending: "Pendiente", approved: "Aprobado", rejected: "Rechazado" },
-  role: ROLE_LABELS,
+const STATUS_LABELS: Record<FollowUpStatus | ProspectExceptionStatus, string> = {
+  pending: "Pendiente",
+  completed: "Completado",
+  cancelled: "Cancelado",
+  approved: "Autorizada",
+  rejected: "Rechazada",
+  used: "Utilizada",
 };
+
+/**
+ * Spanish for stored enum values, per field: the same maps the rest of the app shows. Each one is
+ * a `Record` over its enum, so a new value without a label fails `tsc`.
+ */
+const VALUE_LABELS: Partial<Record<string, Record<string, string>>> = {
+  status: STATUS_LABELS,
+  temperature: TEMPERATURE_LABELS,
+  paymentMethod: PAYMENT_METHOD_LABELS,
+  paymentInstrument: PAYMENT_INSTRUMENT_LABELS,
+  creditStatus: CREDIT_STATUS_LABELS,
+  category: CATEGORY_LABELS,
+  role: ROLE_LABELS,
+} satisfies Partial<Record<AuditedField, Record<string, string>>>;
 
 /** Changed fields that store a reference: shown with the referenced name (see `labelChangeIds`). */
 export const ID_CHANGE_FIELDS = [
@@ -288,13 +315,23 @@ export const ID_CHANGE_FIELDS = [
   "assignedUserId",
 ] as const;
 
-/** Replaces ids with their names (`names`: id → name, loaded by the query). Unknown ids stay. */
+type MissingIdField = Exclude<
+  Extract<AuditedField, `${string}Id`>,
+  (typeof ID_CHANGE_FIELDS)[number]
+>;
+const _allIdFieldsListed: MissingIdField extends never ? true : never = true;
+void _allIdFieldsListed;
+
+/** Shown instead of an id whose record no longer exists: the log never prints a raw id. */
+export const DELETED_LABEL = "(eliminado)";
+
+/** Replaces ids with their names (`names`: id → name, loaded by the query). */
 export function labelChangeIds(
   changes: ActivityChanges | null,
   names: ReadonlyMap<string, string>,
 ): ActivityChanges | null {
   if (!changes) return changes;
-  const name = (v: unknown) => (typeof v === "string" ? (names.get(v) ?? v) : v);
+  const name = (v: unknown) => (typeof v === "string" && v ? (names.get(v) ?? DELETED_LABEL) : v);
   const out: ActivityChanges = { ...changes };
   for (const field of ID_CHANGE_FIELDS) {
     const diff = out[field];
@@ -303,11 +340,28 @@ export function labelChangeIds(
   return out;
 }
 
+/** Shows the temperature with the names this tenant gave its levels (Catálogos → Temperaturas). */
+export function labelChangeTemperature(
+  changes: ActivityChanges | null,
+  labels: TemperatureLabels,
+): ActivityChanges | null {
+  const diff = changes?.temperature;
+  if (!diff) return changes;
+  const label = (v: unknown) =>
+    typeof v === "string" && Object.hasOwn(labels, v) ? labels[v as keyof typeof labels].label : v;
+  return { ...changes, temperature: { from: label(diff.from), to: label(diff.to) } };
+}
+
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 
-/** Human label for a `changes` key; falls back to a readable version of the raw key. */
+/**
+ * Spanish label for a `changes` key. The types cover what the app writes today; a key they don't
+ * know (an old row) stands out in development and never shows its internal name in production.
+ */
 export function fieldLabel(field: string): string {
-  return FIELD_LABELS[field] ?? humanize(field);
+  const label = FIELD_LABELS[field];
+  if (label) return label;
+  return process.env.NODE_ENV === "production" ? "Otro dato" : `⚠ Sin traducción: ${field}`;
 }
 
 function humanize(key: string): string {
@@ -340,6 +394,53 @@ export function formatChangeValue(value: unknown): string {
 function formatFieldValue(field: string, value: unknown): string {
   const label = typeof value === "string" ? VALUE_LABELS[field]?.[value] : undefined;
   return label ?? formatChangeValue(value);
+}
+
+/** Metadata worth showing in the detail, in Spanish; anything else (ids, internals) stays hidden. */
+const METADATA_LABELS: Record<string, string> = {
+  typeLabel: "Tipo",
+  outcomeLabel: "Resultado",
+  occurredAt: "Fecha de la interacción",
+  notes: "Notas",
+  note: "Nota",
+  reason: "Motivo",
+  lostReason: "Motivo de la cancelación",
+  prospectName: "Prospecto",
+  folio: "Folio",
+  stageName: "Etapa",
+  branchName: "Sucursal",
+  assignedUserName: "Vendedor",
+  transferredToName: "Transferido a",
+  temperature: "Temperatura",
+  dueAt: "Fecha programada",
+  completedAt: "Completado el",
+  overdueCount: "Seguimientos vencidos",
+  assigneeOverdueCount: "Vencidos del vendedor",
+  transferredProspects: "Prospectos transferidos",
+  transferredFollowUps: "Seguimientos transferidos",
+  movedFollowUps: "Seguimientos movidos",
+  inactiveMonths: "Meses sin actividad",
+  role: "Rol",
+  automatic: "Automático",
+};
+
+/** The entry's metadata as label/value pairs: no JSON, no internal ids (46). */
+export function readableMetadata(metadata: unknown): { label: string; value: string }[] {
+  if (!metadata || typeof metadata !== "object") return [];
+  return Object.entries(metadata as Record<string, unknown>).flatMap(([key, value]) => {
+    const label = METADATA_LABELS[key];
+    if (!label || value === null || value === undefined || value === "") return [];
+    if (typeof value === "object" && !(value instanceof Date)) return [];
+    const text =
+      key === "folio" && typeof value === "number"
+        ? `#${value}`
+        : key === "temperature" && typeof value === "string"
+          ? (TEMPERATURE_LABELS[value as keyof typeof TEMPERATURE_LABELS] ?? value)
+          : key === "role" && typeof value === "string"
+            ? (ROLE_LABELS[value as keyof typeof ROLE_LABELS] ?? value)
+            : formatChangeValue(value);
+    return [{ label, value: text }];
+  });
 }
 
 export type ChangeSummary = { field: string; label: string; from: string; to: string };

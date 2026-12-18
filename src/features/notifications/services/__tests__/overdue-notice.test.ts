@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { overdueNoticeTitle, withLiveOverdue } from "../overdue-notice";
+import {
+  overdueNoticeTitle,
+  expireSameDayNotices,
+  someoneNewIsLate,
+  teamOverdueText,
+  withLiveOverdue,
+} from "../overdue-notice";
 
 const day = (d: number) => new Date(`2026-12-${String(d).padStart(2, "0")}T14:00:00.000Z`);
 const notice = (d: number, readAt: Date | null = null) => ({
@@ -55,5 +61,55 @@ describe("withLiveOverdue()", () => {
     const r = withLiveOverdue(many, null, 0, 20);
     expect(r.items).toHaveLength(20);
     expect(r.unread).toBe(20);
+  });
+});
+
+describe("team overdue notice (43)", () => {
+  it("names who is late with the live counts, most overdue first", () => {
+    expect(
+      teamOverdueText([
+        { name: "Arturo Zilli", overdue: 3 },
+        { name: "Rafael Zilli", overdue: 4 },
+      ]),
+    ).toEqual({
+      title: "2 integrantes con seguimientos vencidos",
+      body: "Rafael Zilli (4), Arturo Zilli (3)",
+    });
+  });
+
+  it("is unread again only when someone new falls behind, not when a count changes", () => {
+    const morning = "Arturo Zilli (3)";
+    expect(someoneNewIsLate(morning, [{ name: "Arturo Zilli", overdue: 6 }])).toBe(false);
+    expect(
+      someoneNewIsLate(morning, [
+        { name: "Arturo Zilli", overdue: 6 },
+        { name: "Rafael Zilli", overdue: 4 },
+      ]),
+    ).toBe(true);
+    expect(someoneNewIsLate(null, [{ name: "Rafael Zilli", overdue: 1 }])).toBe(true);
+  });
+});
+
+describe("expireSameDayNotices() (47)", () => {
+  const dayStart = new Date("2026-12-17T06:00:00.000Z"); // 17 dic 00:00 in Mexico City
+  const approved = (createdAt: string) => ({
+    kind: "exception_approved",
+    readAt: null as Date | null,
+    createdAt: new Date(createdAt),
+  });
+
+  it("an authorization 'para hoy' from an earlier day no longer counts as unread", () => {
+    const [old] = expireSameDayNotices([approved("2026-11-03T16:00:00.000Z")], dayStart);
+    expect(old?.readAt).not.toBeNull();
+  });
+
+  it("today's stays unread, and other kinds are untouched", () => {
+    const [today] = expireSameDayNotices([approved("2026-12-17T15:00:00.000Z")], dayStart);
+    expect(today?.readAt).toBeNull();
+    const [other] = expireSameDayNotices(
+      [{ ...approved("2026-11-03T16:00:00.000Z"), kind: "stale_lead" }],
+      dayStart,
+    );
+    expect(other?.readAt).toBeNull();
   });
 });

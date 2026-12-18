@@ -1,18 +1,23 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { resolveTemperatureLabels } from "@/features/prospects/prospect-labels";
 
 import {
-  labelChangeIds,
   ACTION_GROUPS,
   ACTION_LABELS,
+  actionEntityType,
   ACTIVITY_ACTIONS,
   ACTIVITY_ENTITY_TYPES,
-  actionEntityType,
   BRANCH_ENTITY_TYPES,
   describeActivity,
   ENTITY_TYPE_LABELS,
   entityHref,
   fieldLabel,
   formatChangeValue,
+  ID_CHANGE_FIELDS,
+  labelChangeIds,
+  labelChangeTemperature,
+  readableMetadata,
   summarizeChanges,
 } from "./action-labels";
 
@@ -94,10 +99,15 @@ describe("describeActivity", () => {
 });
 
 describe("change formatting", () => {
-  it("labels known fields and humanizes unknown ones", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("labels known fields; an unknown one stands out in development, never raw in production", () => {
     expect(fieldLabel("assignedUserId")).toBe("Responsable");
     expect(fieldLabel("firstName")).toBe("Nombre");
-    expect(fieldLabel("someOtherField")).toBe("Some other field");
+    vi.stubEnv("NODE_ENV", "development");
+    expect(fieldLabel("someOtherField")).toBe("⚠ Sin traducción: someOtherField");
+    vi.stubEnv("NODE_ENV", "production");
+    expect(fieldLabel("someOtherField")).toBe("Otro dato");
   });
 
   it("formats primitive, null, boolean, date and object values safely", () => {
@@ -151,7 +161,42 @@ describe("activity log in Spanish (QA 18)", () => {
     });
   });
 
-  it("shows names instead of ids", () => {
+  it("reads like the interface: 'Temperatura: Tibio → Caliente', 'Estado: Pendiente → Cancelado'", () => {
+    const line = (changes: Parameters<typeof summarizeChanges>[0]) =>
+      summarizeChanges(changes).map((c) => `${c.label}: ${c.from} → ${c.to}`);
+    expect(
+      line({
+        temperature: { from: "warm", to: "hot" },
+        status: { from: "pending", to: "cancelled" },
+        hasDownPayment: { from: false, to: true },
+        category: { from: "new", to: "not_interested" },
+        role: { from: "seller", to: "branch_manager" },
+        paymentMethod: { from: "cash", to: "financed" },
+        paymentInstrument: { from: "cash", to: "card" },
+        creditStatus: { from: "pending", to: "approved" },
+        sessionIdleMinutes: { from: 30, to: 60 },
+      }),
+    ).toEqual([
+      "Temperatura: Tibio → Caliente",
+      "Estado: Pendiente → Cancelado",
+      "Enganche: No → Sí",
+      "Categoría: Nuevo → No interesado",
+      "Rol: Vendedor → Gerente de Sucursal",
+      "Método de pago: Contado → Financiado",
+      "Forma de pago: Efectivo → Tarjeta",
+      "Estatus del crédito: Pendiente → Aprobado",
+      "Cerrar sesión por inactividad tras (minutos): 30 → 60",
+    ]);
+  });
+
+  it("uses the names the tenant gave its temperatures", () => {
+    const labels = resolveTemperatureLabels({ warm: { label: "Templado" } });
+    const changes = labelChangeTemperature({ temperature: { from: "warm", to: "hot" } }, labels);
+    expect(summarizeChanges(changes)[0]).toMatchObject({ from: "Templado", to: "Caliente" });
+    expect(labelChangeTemperature(null, labels)).toBeNull();
+  });
+
+  it("shows names instead of ids, and '(eliminado)' when the record is gone", () => {
     const names = new Map([
       ["c1c1c1c1-0000-4000-8000-000000000001", "WhatsApp"],
       ["user-1", "Ana López"],
@@ -167,8 +212,41 @@ describe("activity log in Spanish (QA 18)", () => {
       ),
     ).toEqual({
       contactMethodId: { from: null, to: "WhatsApp" },
-      assignedUserId: { from: "Ana López", to: "user-unknown" },
+      assignedUserId: { from: "Ana López", to: "(eliminado)" },
       notes: { from: "user-1", to: "x" },
     });
+    const gone = { from: null, to: "d277c823-0000-4000-8000-000000000001" };
+    for (const field of ID_CHANGE_FIELDS) {
+      const [change] = summarizeChanges(labelChangeIds({ [field]: gone }, names));
+      expect(change, field).toMatchObject({ from: "—", to: "(eliminado)" });
+    }
+  });
+});
+
+describe("readableMetadata() (46)", () => {
+  it("shows a deleted interaction's content in Spanish, without ids", () => {
+    const rows = readableMetadata({
+      prospectId: "3b0c…",
+      typeLabel: "Llamada",
+      outcomeLabel: "No interesado",
+      notes: "Ya compró en otra agencia",
+      occurredAt: "2026-12-17T20:00:00.000Z",
+      authorUserId: "u-123",
+    });
+    expect(rows.map((r) => r.label)).toEqual([
+      "Tipo",
+      "Resultado",
+      "Notas",
+      "Fecha de la interacción",
+    ]);
+    expect(rows.map((r) => r.value).join(" ")).not.toMatch(/u-123|3b0c/);
+  });
+
+  it("formats folio, temperature and booleans", () => {
+    expect(readableMetadata({ folio: 18, temperature: "warm", automatic: true })).toEqual([
+      { label: "Folio", value: "#18" },
+      { label: "Temperatura", value: "Tibio" },
+      { label: "Automático", value: "Sí" },
+    ]);
   });
 });

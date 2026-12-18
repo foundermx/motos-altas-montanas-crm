@@ -1,6 +1,13 @@
 import { expect, test } from "@playwright/test";
 
-import { USERS, fillProspectForm, login, uniquePhone, uniqueSuffix } from "./helpers";
+import {
+  fillProspectForm,
+  login,
+  purchaseDateAhead,
+  uniquePhone,
+  uniqueSuffix,
+  USERS,
+} from "./helpers";
 
 test.describe("requerimientos del cliente (parte 1)", () => {
   test("un teléfono ya registrado no se puede volver a dar de alta en ninguna sucursal", async ({
@@ -68,6 +75,10 @@ test.describe("requerimientos del cliente (parte 1)", () => {
     await page.context().clearCookies();
     await login(page, USERS.branchManagerCentro);
     await page.goto("/authorizations");
+    // Why the seller is blocked: the overdue follow-ups, with their leads.
+    const blocked = page.getByTestId("blocked-seller").filter({ hasText: "Valeria Ventas" });
+    await expect(blocked.getByText(/seguimientos? vencidos?$/)).toBeVisible();
+    await expect(blocked.getByText(/^Vencido · /).first()).toBeVisible();
     const row = page.getByRole("row", { name: /Valeria Ventas/ }).filter({
       has: page.getByRole("button", { name: "Autorizar" }),
     });
@@ -101,7 +112,7 @@ test.describe("requerimientos del cliente (parte 1)", () => {
     await login(page, USERS.sellerCentro1);
     await page.goto("/prospects/new");
     await fillProspectForm(page, { firstName: `E2E${uniqueSuffix()}`, phone: uniquePhone() });
-    await page.getByLabel("Fecha estimada de compra").fill("2030-01-15");
+    await page.getByLabel("Fecha estimada de compra").fill(purchaseDateAhead());
     await page.getByLabel("Método de pago").click();
     await page.getByRole("option", { name: "Contado" }).click();
     await page.getByLabel("Forma de pago").click();

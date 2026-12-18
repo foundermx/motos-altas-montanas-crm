@@ -71,8 +71,13 @@ export const OPERATIONAL_ACTIONS: readonly ActivityAction[] = (
 /** Choices offered in the tenant settings, in months. */
 export const ACTIVITY_RETENTION_MONTHS_OPTIONS = [2, 3, 6, 12, 24] as const;
 export type ActivityRetentionMonths = (typeof ACTIVITY_RETENTION_MONTHS_OPTIONS)[number];
-/** Users' day-to-day activity is kept at most 3 months (client requirement, ADR 012). */
+/** Fallback for tenants that never chose (ADR 012). Kept at 3 so no live tenant purges sooner. */
 export const DEFAULT_ACTIVITY_RETENTION_MONTHS: ActivityRetentionMonths = 3;
+/**
+ * What a new tenant starts with: the client asked for "máximo 2 meses" (46). Existing tenants keep
+ * theirs until an admin picks 2 in Configuración (the next nightly purge then applies it).
+ */
+export const NEW_TENANT_ACTIVITY_RETENTION_MONTHS: ActivityRetentionMonths = 2;
 
 export function isActivityRetentionMonths(value: unknown): value is ActivityRetentionMonths {
   return (ACTIVITY_RETENTION_MONTHS_OPTIONS as readonly number[]).includes(value as number);

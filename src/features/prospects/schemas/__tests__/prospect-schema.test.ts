@@ -144,17 +144,18 @@ describe("createProspectSchema — temperature rules", () => {
     expect(createProspectSchema.safeParse(WARM).success).toBe(true);
   });
 
-  it("financed warm also needs financing company and credit status", () => {
+  it("financed warm needs financing company and the credit approved (42)", () => {
     const r = createProspectSchema.safeParse({ ...WARM, paymentMethod: "financed" });
     expect(issuePaths(r)).toEqual(expect.arrayContaining(["financingCompanyId", "creditStatus"]));
-    expect(
-      createProspectSchema.safeParse({
-        ...WARM,
-        paymentMethod: "financed",
-        financingCompanyId: UUID3,
-        creditStatus: "pending",
-      }).success,
-    ).toBe(true);
+    const financed = { ...WARM, paymentMethod: "financed", financingCompanyId: UUID3 };
+    for (const creditStatus of ["pending", "rejected"]) {
+      expect(issuePaths(createProspectSchema.safeParse({ ...financed, creditStatus }))).toEqual([
+        "creditStatus",
+      ]);
+    }
+    expect(createProspectSchema.safeParse({ ...financed, creditStatus: "approved" }).success).toBe(
+      true,
+    );
   });
 
   it("hot needs a down payment and, if financed, an approved credit", () => {

@@ -51,7 +51,7 @@ export function SellerPerformanceTable({
                   <TableHead>Vendedor</TableHead>
                   <TableHead className="hidden md:table-cell">Sucursal</TableHead>
                   <TableHead className="text-right">Activos</TableHead>
-                  <TableHead className="text-right">Nuevos</TableHead>
+                  <TableHead className="text-right">Creados</TableHead>
                   <TableHead className="text-right">Ventas</TableHead>
                   <TableHead className="text-right">Cancelados</TableHead>
                   <TableHead className="hidden text-right sm:table-cell">

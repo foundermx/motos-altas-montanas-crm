@@ -1,3 +1,4 @@
+-- REEMPLAZADO por 2026-12-legacy-history.sql (hallazgo 36): no correr este.
 -- Hallazgo 28 · "Último contacto" de los prospectos dados de alta directamente pasados de Nuevo
 -- antes del 2026-12-17 (#52). Desde entonces el alta guarda ese contacto; los viejos quedaron con "—".
 -- Les pone como último contacto la hora de su alta.
