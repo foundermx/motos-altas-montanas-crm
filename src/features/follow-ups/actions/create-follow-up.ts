@@ -3,6 +3,7 @@
 import { db } from "@/db/client";
 import { followUps } from "@/db/schema/follow-ups";
 import { assertCatalogItem } from "@/features/catalogs/queries/get-catalog-options";
+import { getStageRowOrThrow } from "@/features/catalogs/queries/get-stage-or-throw";
 import { getProspectOrThrow } from "@/features/prospects/queries/get-prospect-or-throw";
 import { assertAssignable } from "@/features/users/queries/get-assignable-users";
 import { recordActivity } from "@/lib/audit";
@@ -12,6 +13,7 @@ import { fullName } from "@/lib/utils/format";
 
 import { createFollowUpSchema } from "../schemas/follow-up-schema";
 import {
+  closedLeadFollowUpMessage,
   exceedsFollowUpHorizon,
   isPastDueAt,
   MAX_FOLLOW_UP_MONTHS_AHEAD,
@@ -36,6 +38,8 @@ export async function createFollowUp(input: unknown) {
           });
         }
         const prospect = await getProspectOrThrow(ctx, input.prospectId);
+        const closed = closedLeadFollowUpMessage(await getStageRowOrThrow(ctx, prospect.stageId));
+        if (closed) throw AppError.businessRule(closed);
         const assignedUserId = input.assignedUserId ?? prospect.assignedUserId ?? ctx.userId;
         const assignee = await assertAssignable(ctx, assignedUserId, prospect.branchId);
         if (input.typeId) await assertCatalogItem(ctx, "interaction_type", input.typeId);

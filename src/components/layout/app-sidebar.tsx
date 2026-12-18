@@ -31,15 +31,34 @@ export async function AppSidebar({ ctx }: { ctx: TenantContext }) {
   let reminderBadge: NavBadge | null = null;
   if (can(ctx, "follow_ups:manage")) {
     const counts = await getReminderCounts(ctx);
-    if (counts.overdue > 0) reminderBadge = { count: counts.overdue, tone: "danger" };
-    else if (counts.today > 0) reminderBadge = { count: counts.today, tone: "default" };
+    if (counts.overdue > 0) {
+      const n = counts.overdue;
+      reminderBadge = {
+        count: n,
+        tone: "danger",
+        label: n === 1 ? "1 seguimiento vencido" : `${n} seguimientos vencidos`,
+      };
+    } else if (counts.today > 0) {
+      const n = counts.today;
+      reminderBadge = {
+        count: n,
+        tone: "default",
+        label: n === 1 ? "1 seguimiento hoy" : `${n} seguimientos hoy`,
+      };
+    }
   }
 
   // Pending authorization requests for authorizers.
   let authorizationsBadge: NavBadge | null = null;
   if (can(ctx, "prospects:authorize_exception")) {
     const pending = await countPendingExceptions(ctx);
-    if (pending > 0) authorizationsBadge = { count: pending, tone: "danger" };
+    if (pending > 0) {
+      authorizationsBadge = {
+        count: pending,
+        tone: "danger",
+        label: pending === 1 ? "1 solicitud pendiente" : `${pending} solicitudes pendientes`,
+      };
+    }
   }
   const badges: Record<string, NavBadge | null> = {
     "/follow-ups": reminderBadge,

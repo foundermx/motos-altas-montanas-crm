@@ -59,7 +59,10 @@ test.describe("requerimientos del cliente (parte 1)", () => {
 
     const requestButton = page.getByRole("button", { name: "Solicitar autorización" });
     if (await requestButton.isVisible()) {
-      await page.getByLabel("Motivo (opcional)").fill("Cliente en piso (E2E)");
+      // Empty reason: refused next to the field (48).
+      await requestButton.click();
+      await expect(page.getByText(/Escribe para qué necesitas el alta/)).toBeVisible();
+      await page.getByLabel("Motivo", { exact: true }).fill("Cliente en piso (E2E)");
       await requestButton.click();
       await expect(page.getByText("Solicitud enviada", { exact: true })).toBeVisible();
     }
@@ -83,8 +86,20 @@ test.describe("requerimientos del cliente (parte 1)", () => {
       has: page.getByRole("button", { name: "Autorizar" }),
     });
     if ((await row.count()) > 0) {
+      // The sidebar counter says what it counts (49).
+      await expect(page.getByLabel(/^\d+ solicitud(es)? pendientes?$/)).toBeVisible();
       await row.first().getByRole("button", { name: "Autorizar" }).click();
+      // One click is not enough: a short confirmation names the seller and the deadline (48).
+      const confirm = page.getByRole("alertdialog");
+      await expect(confirm.getByText(/válida hasta las 23:59 de hoy/)).toBeVisible();
+      await confirm.getByRole("button", { name: "Autorizar" }).click();
       await expect(page.getByText("Alta autorizada")).toBeVisible();
+      // The request's notice in the bell now tells how it ended, and is read (49).
+      await page.getByRole("button", { name: /^Notificaciones/ }).click();
+      await expect(
+        page.getByRole("menuitem", { name: /Valeria Ventas: solicitud autorizada/ }).first(),
+      ).toBeVisible();
+      await page.keyboard.press("Escape");
     }
 
     // Now the seller sees the form, with the authorization banner.

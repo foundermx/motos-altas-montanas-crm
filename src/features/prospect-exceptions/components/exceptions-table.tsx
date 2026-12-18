@@ -2,14 +2,25 @@
 
 import { Check, ShieldCheck, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { DataTableShell } from "@/components/shared/data-table-shell";
 import { EmptyState } from "@/components/shared/empty-state";
 import { StatusBadge } from "@/components/shared/status-badge";
+import { SubmitButton } from "@/components/shared/submit-button";
 import { UserAvatar } from "@/components/shared/user-avatar";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import {
   Table,
   TableBody,
@@ -18,10 +29,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
 import type { ProspectExceptionStatus } from "@/db/schema/prospect-creation-exceptions";
 import { formatDateTime } from "@/lib/utils/format";
 
 import { decideProspectException } from "../actions/decide-prospect-exception";
+import { MIN_EXCEPTION_REASON_LENGTH } from "../schemas/exception-schema";
 
 export type ExceptionRow = {
   id: string;
@@ -42,18 +55,30 @@ const STATUS: Record<ProspectExceptionStatus, { label: string; color: string }> 
   used: { label: "Utilizada", color: "#64748b" },
 };
 
-export function ExceptionsTable({ rows }: { rows: ExceptionRow[] }) {
+type Decision = { row: ExceptionRow; decision: "approve" | "reject" };
+
+/** `zoneLabel`: the tenant's time zone in words, for "válida hasta las 23:59 de hoy (…)". */
+export function ExceptionsTable({ rows, zoneLabel }: { rows: ExceptionRow[]; zoneLabel: string }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  // Neither decision is one click away: approving confirms, rejecting asks why (48).
+  const [deciding, setDeciding] = useState<Decision | null>(null);
 
-  function decide(id: string, decision: "approve" | "reject") {
+  function decide(id: string, decision: "approve" | "reject", reason?: string) {
     startTransition(async () => {
-      const result = await decideProspectException({ id, decision });
+      const result = await decideProspectException(
+        decision === "approve" ? { id, decision } : { id, decision, reason },
+      );
       if (result.status === "error") {
-        toast.error(result.error.message);
+        toast.error(result.error.fieldErrors?.reason?.[0] ?? result.error.message);
+        if (result.error.code !== "VALIDATION") {
+          setDeciding(null);
+          router.refresh();
+        }
         return;
       }
       toast.success(decision === "approve" ? "Alta autorizada" : "Solicitud rechazada");
+      setDeciding(null);
       router.refresh();
     });
   }
@@ -115,14 +140,18 @@ export function ExceptionsTable({ rows }: { rows: ExceptionRow[] }) {
               <TableCell className="text-right">
                 {r.status === "pending" ? (
                   <div className="flex justify-end gap-1">
-                    <Button size="sm" onClick={() => decide(r.id, "approve")} disabled={pending}>
+                    <Button
+                      size="sm"
+                      onClick={() => setDeciding({ row: r, decision: "approve" })}
+                      disabled={pending}
+                    >
                       <Check />
                       Autorizar
                     </Button>
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => decide(r.id, "reject")}
+                      onClick={() => setDeciding({ row: r, decision: "reject" })}
                       disabled={pending}
                     >
                       <X />
@@ -135,6 +164,97 @@ export function ExceptionsTable({ rows }: { rows: ExceptionRow[] }) {
           ))}
         </TableBody>
       </Table>
+      <ConfirmDialog
+        open={deciding?.decision === "approve"}
+        onOpenChange={(open) => {
+          if (!open) setDeciding(null);
+        }}
+        title={`¿Autorizar a ${deciding?.row.sellerName ?? ""}?`}
+        description={`Podrá registrar 1 alta, válida hasta las 23:59 de hoy (${zoneLabel}).`}
+        confirmLabel="Autorizar"
+        pending={pending}
+        onConfirm={() => deciding && decide(deciding.row.id, "approve")}
+      />
+      <Dialog
+        open={deciding?.decision === "reject"}
+        onOpenChange={(open) => {
+          if (!open) setDeciding(null);
+        }}
+      >
+        <DialogContent>
+          {deciding?.decision === "reject" ? (
+            <RejectForm
+              sellerName={deciding.row.sellerName}
+              pending={pending}
+              onConfirm={(reason) => decide(deciding.row.id, "reject", reason)}
+              onCancel={() => setDeciding(null)}
+            />
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </DataTableShell>
+  );
+}
+
+/** The rejection reason is required: the seller reads it in their notice, and it stays in Actividad. */
+function RejectForm({
+  sellerName,
+  pending,
+  onConfirm,
+  onCancel,
+}: {
+  sellerName: string;
+  pending: boolean;
+  onConfirm: (reason: string) => void;
+  onCancel: () => void;
+}) {
+  const [reason, setReason] = useState("");
+  const [touched, setTouched] = useState(false);
+  const tooShort = reason.trim().length < MIN_EXCEPTION_REASON_LENGTH;
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        setTouched(true);
+        if (!tooShort) onConfirm(reason.trim());
+      }}
+      className="flex flex-col gap-4"
+      noValidate
+    >
+      <DialogHeader>
+        <DialogTitle>Rechazar la solicitud de {sellerName}</DialogTitle>
+        <DialogDescription>
+          {sellerName} recibirá el aviso con este motivo; también queda en Actividad.
+        </DialogDescription>
+      </DialogHeader>
+      <Field data-invalid={touched && tooShort}>
+        <FieldLabel htmlFor="reject-reason">Motivo del rechazo</FieldLabel>
+        <Textarea
+          id="reject-reason"
+          rows={3}
+          maxLength={500}
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          placeholder="Ej. primero completa los seguimientos vencidos de ayer"
+          aria-invalid={touched && tooShort}
+          autoFocus
+        />
+        <FieldDescription>Mínimo {MIN_EXCEPTION_REASON_LENGTH} caracteres.</FieldDescription>
+        {touched && tooShort ? (
+          <FieldError>
+            Escribe por qué la rechazas (al menos {MIN_EXCEPTION_REASON_LENGTH} caracteres)
+          </FieldError>
+        ) : null}
+      </Field>
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onCancel} disabled={pending}>
+          Volver
+        </Button>
+        <SubmitButton pending={pending} variant="destructive">
+          Rechazar
+        </SubmitButton>
+      </DialogFooter>
+    </form>
   );
 }

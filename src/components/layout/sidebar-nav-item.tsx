@@ -8,7 +8,8 @@ import { cn } from "@/lib/utils";
 
 import { NAV_ICONS, type NavIconKey } from "./nav-icons";
 
-export type NavBadge = { count: number; tone: "default" | "danger" };
+/** `label`: what the number counts, read by screen readers ("3 solicitudes pendientes"). */
+export type NavBadge = { count: number; tone: "default" | "danger"; label: string };
 
 export function SidebarNavItem({
   title,
@@ -59,11 +60,7 @@ export function SidebarNavItem({
               ? "bg-destructive text-white"
               : "bg-sidebar-primary text-sidebar-primary-foreground",
           )}
-          aria-label={
-            badge.tone === "danger"
-              ? `${badge.count} seguimientos vencidos`
-              : `${badge.count} seguimientos hoy`
-          }
+          aria-label={badge.label}
         >
           {badge.count > 99 ? "99+" : badge.count}
         </SidebarMenuBadge>
