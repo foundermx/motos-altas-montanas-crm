@@ -11,7 +11,7 @@ import { AppError } from "@/lib/errors/app-error";
 import { memberCoversBranch } from "@/lib/permissions/scope";
 
 import { requestProspectExceptionSchema } from "../schemas/exception-schema";
-import { getCreationGate } from "../services/creation-gate";
+import { exceptionNoticeKey, getCreationGate } from "../services/creation-gate";
 
 /**
  * A seller blocked by overdue follow-ups asks to register one prospect. Whoever can authorize it
@@ -79,6 +79,7 @@ export async function requestProspectException(input: unknown) {
               title: `${ctx.user.name} solicita registrar un prospecto`,
               body: `Tiene ${pendingLabel}${ctx.branchName ? ` (${ctx.branchName})` : ""}. Motivo: ${input.reason}`,
               href: "/authorizations",
+              dedupeKey: exceptionNoticeKey(created.id),
             })),
           );
           return created;
