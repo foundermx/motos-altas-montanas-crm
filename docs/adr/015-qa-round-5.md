@@ -26,6 +26,18 @@ como DECISIÓN las tomó el usuario ese día.
   en Configuración. Borrar una interacción guarda resultado y notas; el detalle se muestra sin JSON ni ids.
 - **Completar un seguimiento registra una interacción** con su tipo (o el elegido) y la nota (47).
 
+### Flujo de autorización (48–51, 2026-12-17)
+
+- **Ambos lados explican**: la solicitud del vendedor exige motivo y rechazar exige motivo (mín. 10 caracteres,
+  servidor); el motivo del rechazo llega al aviso del vendedor y a la bitácora. Autorizar pide una confirmación
+  con el vendedor y "1 alta, válida hasta las 23:59 de hoy" en la zona del tenant (48).
+- **La campana cierra la solicitud** (49): el aviso de cada autorizador se reescribe con "autorizada/rechazada",
+  quién la resolvió y el motivo, y queda leído, la resuelva quien la resuelva.
+- **Vencidos en vivo** (50): el aviso "Tienes N vencidos" del vendedor se reescribe al cargar la campana con el
+  mismo conteo que el bloqueo y el aviso del gerente, con la hora del cambio.
+- **Prospecto cerrado, agenda cerrada** (50): no se programan seguimientos en Convertido ni No interesado; los
+  pendientes que ya existen se cancelan con `docs/sql/2026-12-closed-lead-follow-ups.sql`.
+
 ## Sin cambio (decidido)
 
 Correo opcional en Frío (decisión del 2026-12-14); el gerente sigue autorizando altas; el alta ofrece todas las
