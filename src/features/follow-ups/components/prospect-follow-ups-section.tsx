@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { getCatalogOptions } from "@/features/catalogs/queries/get-catalog-options";
+import { getStageRowOrThrow } from "@/features/catalogs/queries/get-stage-or-throw";
 import { getProspectOrThrow } from "@/features/prospects/queries/get-prospect-or-throw";
 import { getAssignableUsers } from "@/features/users/queries/get-assignable-users";
 import { getDataScope } from "@/lib/permissions/scope";
@@ -14,6 +15,7 @@ import { overdueCutoff } from "../queries/count-overdue-follow-ups";
 import { listProspectFollowUps } from "../queries/list-prospect-follow-ups";
 import { isOverdue } from "../services/bucket-follow-ups";
 import {
+  closedLeadFollowUpMessage,
   isOverdueLocked,
   overdueReschedulesLeft,
   tenantFollowUpRescheduleDays,
@@ -35,11 +37,13 @@ export async function ProspectFollowUpsSection({
 }) {
   const ctx = await requireTenantContext();
   const prospect = await getProspectOrThrow(ctx, prospectId);
-  const [rows, types, assignees] = await Promise.all([
+  const [rows, types, assignees, stage] = await Promise.all([
     listProspectFollowUps(ctx, prospectId),
     canEdit ? getCatalogOptions(ctx, "interaction_type") : Promise.resolve([]),
     canEdit ? getAssignableUsers(ctx, prospect.branchId) : Promise.resolve([]),
+    getStageRowOrThrow(ctx, prospect.stageId),
   ]);
+  const closed = closedLeadFollowUpMessage(stage);
 
   const now = new Date();
   const formContext: FollowUpFormContext | null = canEdit
@@ -87,7 +91,7 @@ export async function ProspectFollowUpsSection({
             {pendingItems.length}
           </Badge>
         </CardTitle>
-        {formContext ? (
+        {formContext && !closed ? (
           <CardAction>
             <NewFollowUpButton context={formContext} />
           </CardAction>
@@ -98,7 +102,9 @@ export async function ProspectFollowUpsSection({
           <EmptyState
             icon={CalendarCheck}
             title="Sin seguimientos pendientes"
-            description={canEdit ? "Programa la siguiente acción con este prospecto." : undefined}
+            description={
+              closed ?? (canEdit ? "Programa la siguiente acción con este prospecto." : undefined)
+            }
             className="py-6"
           />
         ) : (

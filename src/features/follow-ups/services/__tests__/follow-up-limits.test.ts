@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { toDateTimeLocalValue } from "@/components/shared/datetime-local";
 
 import {
+  closedLeadFollowUpMessage,
   defaultFollowUpDueAt,
   DEFAULT_FOLLOW_UP_RESCHEDULE_DAYS,
   exceedsFollowUpHorizon,
@@ -121,5 +122,22 @@ describe("defaultFollowUpDueAt()", () => {
     expect(defaultFollowUpDueAt(at7am, "America/Mexico_City").toISOString()).toBe(
       "2026-12-17T16:00:00.000Z",
     );
+  });
+});
+
+describe("closedLeadFollowUpMessage() (50)", () => {
+  it("a sale or a lost lead takes no new follow-ups", () => {
+    expect(closedLeadFollowUpMessage({ category: "converted", name: "Vendido" })).toBe(
+      "El prospecto está en «Vendido»: ya no se le programan seguimientos",
+    );
+    expect(closedLeadFollowUpMessage({ category: "not_interested", name: "Perdido" })).toMatch(
+      /Perdido/,
+    );
+  });
+
+  it("every open stage still takes them", () => {
+    for (const category of ["new", "contacted", "interested", "follow_up"] as const) {
+      expect(closedLeadFollowUpMessage({ category, name: "X" })).toBeNull();
+    }
   });
 });
