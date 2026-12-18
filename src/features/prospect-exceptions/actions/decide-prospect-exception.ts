@@ -49,6 +49,7 @@ export async function decideProspectException(input: unknown) {
         }
 
         const approve = input.decision === "approve";
+        const rejection = input.decision === "reject" ? input.reason : null;
         const now = new Date();
         const expiresAt = approve
           ? new Date(endOfDay(inZone(now, tenantTimeZone(ctx))).getTime())
@@ -81,7 +82,7 @@ export async function decideProspectException(input: unknown) {
             entityId: request.id,
             entityLabel: request.sellerName,
             branchId: request.branchId,
-            metadata: { sellerUserId: request.sellerUserId },
+            metadata: { sellerUserId: request.sellerUserId, reason: rejection },
           });
 
           await notify(tx, ctx.tenantId, [
@@ -93,7 +94,7 @@ export async function decideProspectException(input: unknown) {
                 : "Tu solicitud para registrar un prospecto fue rechazada",
               body: approve
                 ? `Autorizó ${ctx.user.name}. La autorización vence al final del día.`
-                : `Resolvió ${ctx.user.name}. Completa tus seguimientos vencidos para registrar prospectos.`,
+                : `Resolvió ${ctx.user.name}. Motivo: «${rejection}». Completa tus seguimientos vencidos para registrar prospectos.`,
               href: approve ? "/prospects/new" : "/follow-ups",
             },
           ]);

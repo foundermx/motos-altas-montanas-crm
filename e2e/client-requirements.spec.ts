@@ -59,7 +59,10 @@ test.describe("requerimientos del cliente (parte 1)", () => {
 
     const requestButton = page.getByRole("button", { name: "Solicitar autorización" });
     if (await requestButton.isVisible()) {
-      await page.getByLabel("Motivo (opcional)").fill("Cliente en piso (E2E)");
+      // Empty reason: refused next to the field (48).
+      await requestButton.click();
+      await expect(page.getByText(/Escribe para qué necesitas el alta/)).toBeVisible();
+      await page.getByLabel("Motivo", { exact: true }).fill("Cliente en piso (E2E)");
       await requestButton.click();
       await expect(page.getByText("Solicitud enviada", { exact: true })).toBeVisible();
     }
@@ -84,6 +87,10 @@ test.describe("requerimientos del cliente (parte 1)", () => {
     });
     if ((await row.count()) > 0) {
       await row.first().getByRole("button", { name: "Autorizar" }).click();
+      // One click is not enough: a short confirmation names the seller and the deadline (48).
+      const confirm = page.getByRole("alertdialog");
+      await expect(confirm.getByText(/válida hasta las 23:59 de hoy/)).toBeVisible();
+      await confirm.getByRole("button", { name: "Autorizar" }).click();
       await expect(page.getByText("Alta autorizada")).toBeVisible();
     }
 

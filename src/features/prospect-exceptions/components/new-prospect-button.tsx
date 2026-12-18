@@ -17,11 +17,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDateTime } from "@/lib/utils/format";
 
 import { requestProspectException } from "../actions/request-prospect-exception";
+import { MIN_EXCEPTION_REASON_LENGTH } from "../schemas/exception-schema";
 
 type Blocked = {
   overdue: number;
@@ -73,12 +74,22 @@ function CreationBlocked({ overdue, pendingRequestAt }: Blocked) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
 
   function request() {
+    // The authorizer decides with the reason in front of them: no empty requests (48).
+    if (reason.trim().length < MIN_EXCEPTION_REASON_LENGTH) {
+      setError(
+        `Escribe para qué necesitas el alta (al menos ${MIN_EXCEPTION_REASON_LENGTH} caracteres)`,
+      );
+      return;
+    }
     startTransition(async () => {
       const result = await requestProspectException({ reason });
       if (result.status === "error") {
-        toast.error(result.error.message);
+        const fieldError = result.error.fieldErrors?.reason?.[0];
+        if (fieldError) setError(fieldError);
+        else toast.error(result.error.message);
         return;
       }
       toast.success("Solicitud enviada a tu gerente, supervisores y administradores");
@@ -109,16 +120,21 @@ function CreationBlocked({ overdue, pendingRequestAt }: Blocked) {
           </AlertDescription>
         </Alert>
       ) : (
-        <Field>
-          <FieldLabel htmlFor="exception-reason">Motivo (opcional)</FieldLabel>
+        <Field data-invalid={!!error}>
+          <FieldLabel htmlFor="exception-reason">Motivo</FieldLabel>
           <Textarea
             id="exception-reason"
             rows={3}
             maxLength={500}
             value={reason}
-            onChange={(e) => setReason(e.target.value)}
+            onChange={(e) => {
+              setReason(e.target.value);
+              setError(null);
+            }}
             placeholder="Ej. llegó un cliente a piso y no hay otro vendedor disponible"
+            aria-invalid={!!error}
           />
+          {error ? <FieldError>{error}</FieldError> : null}
           <FieldDescription>
             Si necesitas registrar a un cliente ahora, tu gerente, un supervisor o un administrador
             pueden autorizarte un alta para hoy.

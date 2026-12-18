@@ -1,12 +1,31 @@
 import { z } from "zod";
 
-import { optionalTrimmed, uuidSchema } from "@/lib/validation/common";
+import { uuidSchema } from "@/lib/validation/common";
 
-export const requestProspectExceptionSchema = z.object({ reason: optionalTrimmed(500) });
+/** Both sides explain themselves: the seller why they need the alta, the authorizer a rejection (48). */
+export const MIN_EXCEPTION_REASON_LENGTH = 10;
+
+const reasonSchema = (what: string) =>
+  z
+    .string({ error: `Escribe ${what}` })
+    .trim()
+    .min(
+      MIN_EXCEPTION_REASON_LENGTH,
+      `Escribe ${what} (al menos ${MIN_EXCEPTION_REASON_LENGTH} caracteres)`,
+    )
+    .max(500, "Máximo 500 caracteres");
+
+export const requestProspectExceptionSchema = z.object({
+  reason: reasonSchema("para qué necesitas el alta"),
+});
 export type RequestProspectExceptionInput = z.infer<typeof requestProspectExceptionSchema>;
 
-export const decideProspectExceptionSchema = z.object({
-  id: uuidSchema,
-  decision: z.enum(["approve", "reject"]),
-});
+export const decideProspectExceptionSchema = z.discriminatedUnion("decision", [
+  z.object({ id: uuidSchema, decision: z.literal("approve") }),
+  z.object({
+    id: uuidSchema,
+    decision: z.literal("reject"),
+    reason: reasonSchema("por qué la rechazas"),
+  }),
+]);
 export type DecideProspectExceptionInput = z.infer<typeof decideProspectExceptionSchema>;
