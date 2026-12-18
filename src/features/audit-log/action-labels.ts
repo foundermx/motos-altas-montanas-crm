@@ -396,6 +396,53 @@ function formatFieldValue(field: string, value: unknown): string {
   return label ?? formatChangeValue(value);
 }
 
+/** Metadata worth showing in the detail, in Spanish; anything else (ids, internals) stays hidden. */
+const METADATA_LABELS: Record<string, string> = {
+  typeLabel: "Tipo",
+  outcomeLabel: "Resultado",
+  occurredAt: "Fecha de la interacción",
+  notes: "Notas",
+  note: "Nota",
+  reason: "Motivo",
+  lostReason: "Motivo de la cancelación",
+  prospectName: "Prospecto",
+  folio: "Folio",
+  stageName: "Etapa",
+  branchName: "Sucursal",
+  assignedUserName: "Vendedor",
+  transferredToName: "Transferido a",
+  temperature: "Temperatura",
+  dueAt: "Fecha programada",
+  completedAt: "Completado el",
+  overdueCount: "Seguimientos vencidos",
+  assigneeOverdueCount: "Vencidos del vendedor",
+  transferredProspects: "Prospectos transferidos",
+  transferredFollowUps: "Seguimientos transferidos",
+  movedFollowUps: "Seguimientos movidos",
+  inactiveMonths: "Meses sin actividad",
+  role: "Rol",
+  automatic: "Automático",
+};
+
+/** The entry's metadata as label/value pairs: no JSON, no internal ids (46). */
+export function readableMetadata(metadata: unknown): { label: string; value: string }[] {
+  if (!metadata || typeof metadata !== "object") return [];
+  return Object.entries(metadata as Record<string, unknown>).flatMap(([key, value]) => {
+    const label = METADATA_LABELS[key];
+    if (!label || value === null || value === undefined || value === "") return [];
+    if (typeof value === "object" && !(value instanceof Date)) return [];
+    const text =
+      key === "folio" && typeof value === "number"
+        ? `#${value}`
+        : key === "temperature" && typeof value === "string"
+          ? (TEMPERATURE_LABELS[value as keyof typeof TEMPERATURE_LABELS] ?? value)
+          : key === "role" && typeof value === "string"
+            ? (ROLE_LABELS[value as keyof typeof ROLE_LABELS] ?? value)
+            : formatChangeValue(value);
+    return [{ label, value: text }];
+  });
+}
+
 export type ChangeSummary = { field: string; label: string; from: string; to: string };
 
 /** Flattens `changes` into labeled `from → to` entries (stable order). */

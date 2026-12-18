@@ -31,8 +31,14 @@ export async function deleteInteraction(input: unknown) {
       permission: "interactions:delete",
       handler: async ({ input, ctx }) => {
         const { interaction, prospect } = await getInteractionOrThrow(ctx, input.id);
-        const labels = await getCatalogLabels(ctx, [interaction.typeId]);
+        const labels = await getCatalogLabels(ctx, [
+          interaction.typeId,
+          interaction.outcomeId ?? "",
+        ]);
         const typeLabel = labels.get(interaction.typeId) ?? "Interacción";
+        const outcomeLabel = interaction.outcomeId
+          ? (labels.get(interaction.outcomeId) ?? null)
+          : null;
         const stage = await getStageOrThrow(ctx, prospect.stageId);
 
         await db.transaction(async (tx) => {
@@ -92,6 +98,9 @@ export async function deleteInteraction(input: unknown) {
             metadata: {
               prospectId: prospect.id,
               typeLabel,
+              // What was deleted, readable in the history (46): the row is hidden from the app.
+              outcomeLabel,
+              notes: interaction.notes,
               occurredAt: interaction.occurredAt.toISOString(),
               authorUserId: interaction.userId,
             },
