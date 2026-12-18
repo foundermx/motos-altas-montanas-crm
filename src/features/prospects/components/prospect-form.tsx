@@ -43,6 +43,7 @@ import {
   TEMPERATURES,
 } from "../prospect-labels";
 import { prospectFormSchemaFor, type ProspectFormValues } from "../schemas/prospect-schema";
+import { assigneeLabel, blockedAssigneeWarning } from "../services/assignee-rules";
 import { allowsMultipleProducts } from "../services/product-lines";
 import {
   creditApproved,
@@ -72,6 +73,8 @@ export type AssigneeOption = {
   name: string;
   branchId: string | null;
   tenantWide: boolean;
+  /** Overdue follow-ups that block them (only filled for whoever picks the seller). */
+  overdue?: number;
 };
 
 export type ProspectFormOptions = {
@@ -118,7 +121,7 @@ type Props = {
 function assigneeOptionsForBranch(assignees: AssigneeOption[], branchId: string): SelectOption[] {
   return assignees
     .filter((a) => a.tenantWide || a.branchId === branchId)
-    .map((a) => ({ value: a.id, label: a.name }));
+    .map((a) => ({ value: a.id, label: assigneeLabel(a) }));
 }
 
 /**
@@ -492,6 +495,13 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
                       disabled={options.assigneeLocked}
                       invalid={fieldState.invalid}
                     />
+                    {blockedAssigneeWarning(options.assignees.find((a) => a.id === field.value)) ? (
+                      <FieldDescription className="text-foreground font-medium">
+                        {blockedAssigneeWarning(
+                          options.assignees.find((a) => a.id === field.value),
+                        )}
+                      </FieldDescription>
+                    ) : null}
                     {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
                   </Field>
                 )}
