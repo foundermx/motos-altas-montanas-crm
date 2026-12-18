@@ -1,6 +1,13 @@
 import { expect, test } from "@playwright/test";
 
-import { USERS, fillProspectForm, login, uniquePhone, uniqueSuffix } from "./helpers";
+import {
+  fillProspectForm,
+  login,
+  purchaseDateAhead,
+  uniquePhone,
+  uniqueSuffix,
+  USERS,
+} from "./helpers";
 
 test.describe("varias motos por lead (solo de contado)", () => {
   test("con financiamiento no se puede agregar otra moto; de contado sí, con cantidad", async ({
@@ -55,7 +62,7 @@ test.describe("crédito aprobado", () => {
     await page.goto("/prospects/new");
     await fillProspectForm(page, { firstName, phone: uniquePhone() });
 
-    await page.getByLabel("Fecha estimada de compra").fill("2030-01-15");
+    await page.getByLabel("Fecha estimada de compra").fill(purchaseDateAhead());
     await page.getByLabel("Método de pago").click();
     await page.getByRole("option", { name: "Financiado" }).click();
     await expect(page.getByLabel("Forma de pago")).toHaveValue("Tarjeta");

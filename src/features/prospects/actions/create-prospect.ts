@@ -37,7 +37,7 @@ import { assertNoDuplicateProspect } from "../services/assert-no-duplicates";
 import { CANCELLED_CATEGORY } from "../services/cancel-rules";
 import { conversionBlocker, CONVERTED_CATEGORY } from "../services/convert-rules";
 import { commercialColumns } from "../services/prospect-fields";
-import { assertPurchaseDateNotPast } from "../services/purchase-date";
+import { assertPurchaseDateInRange } from "../services/purchase-date";
 import { replaceProductLines } from "../services/save-product-lines";
 import {
   FIRST_INTERACTION_OUTCOME_REQUIRED,
@@ -116,7 +116,7 @@ export async function createProspect(input: unknown) {
         });
 
         const blockedAssignee = await blockedAssigneeAudit(ctx, assignee);
-        assertPurchaseDateNotPast(input.expectedPurchaseDate, null, tenantTimeZone(ctx));
+        assertPurchaseDateInRange(input.expectedPurchaseDate, null, tenantTimeZone(ctx));
 
         // Stage: explicit active stage or the tenant default.
         const stage = input.stageId

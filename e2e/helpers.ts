@@ -43,6 +43,11 @@ export function uniqueSuffix() {
   return `${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`;
 }
 
+/** An estimated purchase date a month ahead (within the 12-month cap), "yyyy-mm-dd". */
+export function purchaseDateAhead(): string {
+  return new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+}
+
 /** Random 10-digit phone: duplicates are rejected tenant-wide, so every run needs a fresh one. */
 export function uniquePhone() {
   return `55${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;

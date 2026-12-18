@@ -22,7 +22,7 @@ import {
 import { ASSIGNEE_REQUIRED } from "../services/assignee-rules";
 import { conversionBlocker } from "../services/convert-rules";
 import { MAX_PRODUCT_QUANTITY, productLinesIssues } from "../services/product-lines";
-import { isPurchaseDatePast, PURCHASE_DATE_PAST_MESSAGE } from "../services/purchase-date";
+import { purchaseDateIssue } from "../services/purchase-date";
 import {
   FIRST_INTERACTION_OUTCOME_REQUIRED,
   FIRST_INTERACTION_TYPE_REQUIRED,
@@ -299,12 +299,13 @@ export function prospectFormSchemaFor(opts: {
     if (opts.requireAssignee && !v.assignedUserId) {
       ctx.addIssue({ code: "custom", message: ASSIGNEE_REQUIRED, path: ["assignedUserId"] });
     }
-    if (isPurchaseDatePast(v.expectedPurchaseDate, opts.previousPurchaseDate, DISPLAY_TIME_ZONE)) {
-      ctx.addIssue({
-        code: "custom",
-        message: PURCHASE_DATE_PAST_MESSAGE,
-        path: ["expectedPurchaseDate"],
-      });
+    const dateIssue = purchaseDateIssue(
+      v.expectedPurchaseDate,
+      opts.previousPurchaseDate,
+      DISPLAY_TIME_ZONE,
+    );
+    if (dateIssue) {
+      ctx.addIssue({ code: "custom", message: dateIssue, path: ["expectedPurchaseDate"] });
     }
     if (v.stageId && opts.convertedStageIds.includes(v.stageId)) {
       const blocker = conversionBlocker({
