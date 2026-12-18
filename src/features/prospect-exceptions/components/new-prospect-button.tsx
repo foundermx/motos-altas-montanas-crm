@@ -134,11 +134,11 @@ function CreationBlocked({ overdue, pendingRequestAt }: Blocked) {
             placeholder="Ej. llegó un cliente a piso y no hay otro vendedor disponible"
             aria-invalid={!!error}
           />
-          {error ? <FieldError>{error}</FieldError> : null}
           <FieldDescription>
             Si necesitas registrar a un cliente ahora, tu gerente, un supervisor o un administrador
             pueden autorizarte un alta para hoy.
           </FieldDescription>
+          {error ? <FieldError>{error}</FieldError> : null}
         </Field>
       )}
 
