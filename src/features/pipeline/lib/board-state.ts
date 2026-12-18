@@ -1,4 +1,7 @@
+import { differenceInCalendarDays } from "date-fns";
+
 import type { PipelineStageCategory } from "@/db/schema/catalogs";
+import { inZone } from "@/lib/utils/time-zone";
 import type { LeadTemperature, PaymentInstrument } from "@/db/schema/prospects";
 
 /** Pure, serializable board model shared by the query (server) and the Kanban (client). */
@@ -46,14 +49,19 @@ export function isTerminalCategory(category: PipelineStageCategory): boolean {
   return TERMINAL_CATEGORIES.includes(category);
 }
 
-const DAY_MS = 86_400_000;
-
 /** Whole days elapsed since the stage change (never negative; clock skew ⇒ 0). */
-export function computeDaysInStage(stageChangedAt: Date | string, now: Date = new Date()): number {
+/**
+ * Calendar days in the stage, in the business time zone (47): a change yesterday at 18:00 is
+ * "1 día" this morning, not "Hoy" because 24 hours have not passed yet.
+ */
+export function computeDaysInStage(
+  stageChangedAt: Date | string,
+  now: Date = new Date(),
+  timeZone = "UTC",
+): number {
   const changed = typeof stageChangedAt === "string" ? new Date(stageChangedAt) : stageChangedAt;
-  const diff = now.getTime() - changed.getTime();
-  if (!Number.isFinite(diff) || diff <= 0) return 0;
-  return Math.floor(diff / DAY_MS);
+  if (!Number.isFinite(changed.getTime())) return 0;
+  return Math.max(0, differenceInCalendarDays(inZone(now, timeZone), inZone(changed, timeZone)));
 }
 
 export function formatDaysInStage(days: number): string {

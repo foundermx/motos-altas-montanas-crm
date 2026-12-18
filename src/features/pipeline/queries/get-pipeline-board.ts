@@ -7,6 +7,7 @@ import { users } from "@/db/schema/auth";
 import { branches } from "@/db/schema/branches";
 import { followUps } from "@/db/schema/follow-ups";
 import { hasContactSql } from "@/features/interactions/queries/contact-interactions";
+import { tenantTimeZone } from "@/lib/utils/time-zone";
 import { products } from "@/db/schema/products";
 import { prospects } from "@/db/schema/prospects";
 import { getActiveStages } from "@/features/catalogs/queries/get-catalog-options";
@@ -173,7 +174,7 @@ export async function getPipelineBoard(
       assignedUserName: r.assignedUserName,
       primaryProductName: r.primaryProductName,
       stageChangedAt,
-      daysInStage: computeDaysInStage(stageChangedAt, now),
+      daysInStage: computeDaysInStage(stageChangedAt, now, tenantTimeZone(ctx)),
       hasOverdueFollowUp: r.hasOverdueFollowUp ?? false,
       nextFollowUpAt: toDate(r.nextFollowUpAt),
       hasDownPayment: r.hasDownPayment,
