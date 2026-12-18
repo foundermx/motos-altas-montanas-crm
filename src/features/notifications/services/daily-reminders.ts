@@ -22,7 +22,9 @@ import { getWhatsAppProvider, whatsAppDigestTemplate } from "@/lib/integrations/
 import { notify, type NewNotification } from "./notify";
 import {
   OVERDUE_FOLLOW_UPS_HREF,
+  OVERDUE_NOTICE_KEY,
   OVERDUE_NOTICE_KIND,
+  overdueNoticeBody,
   overdueNoticeTitle,
   TEAM_OVERDUE_KEY,
   TEAM_OVERDUE_KIND,
@@ -173,16 +175,14 @@ async function remindTenant(
       });
     }
     if (r.overdue > 0) {
-      const blocked = !can({ role: r.role }, "prospects:bypass_overdue_block");
+      // Same text as the live refresh in the bell (`syncOverdueNotice`).
       items.push({
         userId: r.userId,
         kind: OVERDUE_NOTICE_KIND,
         title: overdueNoticeTitle(r.overdue),
-        body: blocked
-          ? "No podrás registrar prospectos nuevos hasta completarlos."
-          : "Complétalos o reprográmalos.",
+        body: overdueNoticeBody(!can({ role: r.role }, "prospects:bypass_overdue_block")),
         href: OVERDUE_FOLLOW_UPS_HREF,
-        dedupeKey: "overdue",
+        dedupeKey: OVERDUE_NOTICE_KEY,
       });
     }
   }

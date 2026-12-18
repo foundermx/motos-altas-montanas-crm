@@ -4,11 +4,25 @@
  * soon as nothing is overdue. Pure, so the job, the bell and the tests share it.
  */
 export const OVERDUE_NOTICE_KIND = "follow_ups_overdue";
+export const OVERDUE_NOTICE_KEY = "overdue";
 /** Agenda filtered to overdue follow-ups (`status=overdue`, see `agendaFiltersSchema`). */
 export const OVERDUE_FOLLOW_UPS_HREF = "/follow-ups?status=overdue";
 
 export function overdueNoticeTitle(overdue: number): string {
   return overdue === 1 ? "Tienes 1 seguimiento vencido" : `Tienes ${overdue} seguimientos vencidos`;
+}
+
+/** `blocked`: the member can't register prospects while late (no `bypass_overdue_block`). */
+export function overdueNoticeBody(blocked: boolean): string {
+  return blocked
+    ? "No podrás registrar prospectos nuevos hasta completarlos."
+    : "Complétalos o reprográmalos.";
+}
+
+/** The stored notice said fewer overdue follow-ups than `overdue`: one more fell due since (50). */
+export function moreOverdueThan(storedTitle: string, overdue: number): boolean {
+  // ponytail: reads the count back from the title it wrote (`overdueNoticeTitle`).
+  return Number(storedTitle.match(/\d+/)?.[0] ?? 0) < overdue;
 }
 
 /**

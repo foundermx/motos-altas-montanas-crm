@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  moreOverdueThan,
   overdueNoticeTitle,
   expireSameDayNotices,
   someoneNewIsLate,
@@ -111,5 +112,14 @@ describe("expireSameDayNotices() (47)", () => {
       dayStart,
     );
     expect(other?.readAt).toBeNull();
+  });
+});
+
+describe("moreOverdueThan() (50)", () => {
+  it("is news only when the live count grew past the stored notice", () => {
+    expect(moreOverdueThan(overdueNoticeTitle(3), 7)).toBe(true);
+    expect(moreOverdueThan(overdueNoticeTitle(7), 7)).toBe(false);
+    expect(moreOverdueThan(overdueNoticeTitle(7), 6)).toBe(false);
+    expect(moreOverdueThan(overdueNoticeTitle(1), 2)).toBe(true);
   });
 });

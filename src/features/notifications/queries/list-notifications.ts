@@ -17,7 +17,7 @@ import {
   TEAM_OVERDUE_KIND,
   withLiveOverdue,
 } from "../services/overdue-notice";
-import { syncTeamOverdueNotice } from "../services/team-overdue-notice";
+import { syncOverdueNotice, syncTeamOverdueNotice } from "../services/team-overdue-notice";
 
 export type NotificationItem = {
   id: string;
@@ -33,19 +33,27 @@ const RECENT_LIMIT = 20;
 
 /**
  * The current user's latest notifications in the active tenant + unread count, both from the same
- * rows (`withLiveOverdue`). The overdue notice reflects the live count, so completing the last
- * overdue follow-up clears it right away instead of at the next daily run. Managers (whoever
- * authorizes) get the team notice refreshed the same way (43).
+ * rows (`withLiveOverdue`). The overdue notice is rewritten with the live count (and the time it
+ * changed) and completing the last overdue follow-up clears it right away, instead of at the next
+ * daily run (50). Managers (whoever authorizes) get the team notice refreshed the same way (43).
  */
 export async function listMyNotifications(
   ctx: TenantContext,
 ): Promise<{ items: NotificationItem[]; unread: number }> {
-  const team = can(ctx, "prospects:authorize_exception")
-    ? (await listBlockedSellers(ctx)).map((s) => ({ name: s.name, overdue: s.overdueCount }))
-    : null;
-  // ponytail: a write while reading the bell, the only moment we know a seller fell behind
-  // (Vercel Hobby crons run once a day); move it to a frequent cron if the plan allows one.
-  if (team) await syncTeamOverdueNotice(ctx, team);
+  const [team, overdue] = await Promise.all([
+    can(ctx, "prospects:authorize_exception")
+      ? listBlockedSellers(ctx).then((rows) =>
+          rows.map((s) => ({ name: s.name, overdue: s.overdueCount })),
+        )
+      : null,
+    countOverdueFollowUps(ctx, ctx.userId),
+  ]);
+  // ponytail: writes while reading the bell, the only moment we know someone fell behind
+  // (Vercel Hobby crons run once a day); move them to a frequent cron if the plan allows one.
+  await Promise.all([
+    team ? syncTeamOverdueNotice(ctx, team) : null,
+    syncOverdueNotice(ctx, overdue),
+  ]);
   const mine = and(
     eq(notifications.tenantId, ctx.tenantId),
     eq(notifications.userId, ctx.userId),
@@ -61,7 +69,7 @@ export async function listMyNotifications(
     readAt: notifications.readAt,
     createdAt: notifications.createdAt,
   };
-  const [others, [notice], overdue] = await Promise.all([
+  const [others, [notice]] = await Promise.all([
     db
       .select(columns)
       .from(notifications)
@@ -74,7 +82,6 @@ export async function listMyNotifications(
       .where(and(mine, eq(notifications.kind, OVERDUE_NOTICE_KIND)))
       .orderBy(desc(notifications.createdAt))
       .limit(1),
-    countOverdueFollowUps(ctx, ctx.userId),
   ]);
   const dayStart = new Date(startOfDay(inZone(new Date(), tenantTimeZone(ctx))).getTime());
   return withLiveOverdue(
