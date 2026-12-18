@@ -7,11 +7,14 @@ import { db } from "@/db/client";
 import { followUps } from "@/db/schema/follow-ups";
 import { interactions } from "@/db/schema/interactions";
 import { prospects } from "@/db/schema/prospects";
+import { getStageOrThrow } from "@/features/catalogs/queries/get-catalog-options";
+import { needsContact } from "@/features/prospects/services/stage-history-rules";
 import { recordActivity } from "@/lib/audit";
 import { AppError } from "@/lib/errors/app-error";
 import { runAction } from "@/lib/actions/run-action";
 import { fullName } from "@/lib/utils/format";
 
+import { countContactInteractions } from "../queries/contact-interactions";
 import { getCatalogLabels, getInteractionOrThrow } from "../queries/get-interaction-or-throw";
 import { deleteInteractionSchema } from "../schemas/interaction-schema";
 
@@ -19,6 +22,7 @@ import { deleteInteractionSchema } from "../schemas/interaction-schema";
  * Soft-deletes an interaction (managers and admins only): the row is marked with when and by whom
  * and disappears from the app, but stays in the database as part of the lead's history. The lead's
  * "Último contacto" is recomputed from what is left; the deletion shows in the lead's history.
+ * A lead past Nuevo never loses its last interaction with contact (the stage rests on it).
  */
 export async function deleteInteraction(input: unknown) {
   return runAction(
@@ -29,8 +33,22 @@ export async function deleteInteraction(input: unknown) {
         const { interaction, prospect } = await getInteractionOrThrow(ctx, input.id);
         const labels = await getCatalogLabels(ctx, [interaction.typeId]);
         const typeLabel = labels.get(interaction.typeId) ?? "Interacción";
+        const stage = await getStageOrThrow(ctx, prospect.stageId);
 
         await db.transaction(async (tx) => {
+          if (needsContact(stage.category)) {
+            const total = await countContactInteractions(tx, ctx.tenantId, prospect.id);
+            const left = await countContactInteractions(tx, ctx.tenantId, prospect.id, {
+              excludeId: interaction.id,
+            });
+            // ponytail: two managers deleting the last two at the same instant could both pass;
+            // lock the prospect row (`for update`) if that ever happens.
+            if (left === 0 && total > 0) {
+              throw AppError.businessRule(
+                `Es la única interacción con contacto de un prospecto en ${stage.name}; registra otra antes de borrarla`,
+              );
+            }
+          }
           const marked = await tx
             .update(interactions)
             .set({ deletedAt: new Date(), deletedByUserId: ctx.userId })
