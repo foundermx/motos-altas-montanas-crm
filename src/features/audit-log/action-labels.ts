@@ -248,6 +248,7 @@ export const FIELD_LABELS: Record<AuditedField, string> & Record<string, string 
   "temperature.hot": "Temperatura «Caliente»",
   deletionNote: "Motivo de eliminación",
   blockedAssignee: "Asignado a vendedor bloqueado",
+  homonymOf: "Homónimo confirmado de",
   sortOrder: "Orden",
   dueAt: "Fecha programada",
   scheduledAt: "Fecha programada",

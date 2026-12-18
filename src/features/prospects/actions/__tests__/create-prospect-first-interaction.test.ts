@@ -35,6 +35,8 @@ const h = vi.hoisted(() => {
       tenant: { settings: { timezone: "America/Mexico_City" } },
     },
     inserts: [] as { table: unknown; values: Record<string, unknown> }[],
+    /** Name matches the user confirmed ("Es otra persona, continuar"). */
+    homonyms: [] as unknown[],
     recordActivity: vi.fn(async () => undefined),
   };
 });
@@ -77,7 +79,8 @@ vi.mock("@/features/users/queries/get-assignable-users", () => ({
   assertAssignable: async (_ctx: unknown, uid: string) => ({ id: uid, name: "Vendedor" }),
 }));
 vi.mock("@/features/prospects/services/assert-no-duplicates", () => ({
-  assertNoDuplicateProspect: async () => undefined,
+  assertNoDuplicateProspect: async () => h.homonyms,
+  homonymLabel: () => "#7 Ana Prueba",
 }));
 vi.mock("@/features/prospects/services/allocate-folio", () => ({
   allocateProspectFolio: async () => 7,
@@ -110,6 +113,7 @@ const inserted = (table: unknown) => h.inserts.filter((i) => i.table === table);
 
 beforeEach(() => {
   h.inserts.length = 0;
+  h.homonyms = [];
   h.recordActivity.mockClear();
 });
 
@@ -176,5 +180,21 @@ describe("createProspect() with an initial stage past Nuevo", () => {
     expect(r).toMatchObject({ status: "success" });
     expect(inserted(interactions)).toEqual([]);
     expect(inserted(prospects)[0]?.values.lastContactAt).toBeNull();
+  });
+});
+
+describe("createProspect() with a confirmed homonym (44)", () => {
+  it("records in the alta entry which lead had the same name (the actor confirmed it)", async () => {
+    h.homonyms = [{ folio: 7 }];
+    const r = await createProspect({ ...base(h.NEW.id), confirmDuplicateName: true });
+    expect(r).toMatchObject({ status: "success" });
+    expect(h.recordActivity).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        action: "prospect.created",
+        actorUserId: "u-seller",
+        changes: expect.objectContaining({ homonymOf: { from: null, to: "#7 Ana Prueba" } }),
+      }),
+    );
   });
 });

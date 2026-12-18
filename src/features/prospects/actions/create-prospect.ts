@@ -33,7 +33,7 @@ import { tenantTimeZone } from "@/lib/utils/time-zone";
 
 import { createProspectSchema, type CreateProspectInput } from "../schemas/prospect-schema";
 import { allocateProspectFolio } from "../services/allocate-folio";
-import { assertNoDuplicateProspect } from "../services/assert-no-duplicates";
+import { assertNoDuplicateProspect, homonymLabel } from "../services/assert-no-duplicates";
 import { CANCELLED_CATEGORY } from "../services/cancel-rules";
 import { conversionBlocker, CONVERTED_CATEGORY } from "../services/convert-rules";
 import { commercialColumns } from "../services/prospect-fields";
@@ -153,7 +153,7 @@ export async function createProspect(input: unknown) {
         const phoneNormalized = normalizePhone(input.phone);
 
         const prospect = await db.transaction(async (tx) => {
-          await assertNoDuplicateProspect(tx, ctx, {
+          const homonyms = await assertNoDuplicateProspect(tx, ctx, {
             phone: input.phone,
             phoneNormalized,
             firstName: input.firstName,
@@ -201,7 +201,17 @@ export async function createProspect(input: unknown) {
             entityId: row.id,
             entityLabel: label,
             branchId,
-            ...(blockedAssignee ? { changes: blockedAssignee.changes } : {}),
+            // Who confirmed a homonym is the actor of this entry; the match stays named (44).
+            ...(blockedAssignee || homonyms.length > 0
+              ? {
+                  changes: {
+                    ...blockedAssignee?.changes,
+                    ...(homonyms.length > 0
+                      ? { homonymOf: { from: null, to: homonymLabel(ctx, homonyms) } }
+                      : {}),
+                  },
+                }
+              : {}),
             metadata: {
               ...blockedAssignee?.metadata,
               branchName: branch.name,
