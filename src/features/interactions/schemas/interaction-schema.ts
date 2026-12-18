@@ -29,6 +29,8 @@ export const createInteractionSchema = z.object({
   notes: optionalTrimmed(2000),
   /** "Mover a <etapa>": the stage the outcome leads to, when the user keeps the box checked. */
   stageId: optionalUuid,
+  /** Required when that stage cancels the lead (same rule as cancelling, `cancel-rules.ts`). */
+  lostReason: optionalTrimmed(1000),
 });
 export type CreateInteractionInput = z.infer<typeof createInteractionSchema>;
 

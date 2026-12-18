@@ -159,7 +159,8 @@ function CatalogItemForm({
                 />
                 <FieldDescription>
                   Al registrar una interacción con este resultado se ofrece mover el prospecto a esa
-                  etapa, si está más adelante en el pipeline.
+                  etapa, si está más adelante en el pipeline. Una etapa de cancelación se ofrece
+                  siempre y pide el motivo.
                 </FieldDescription>
                 {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
               </Field>

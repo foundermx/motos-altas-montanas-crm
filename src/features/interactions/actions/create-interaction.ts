@@ -112,7 +112,12 @@ export async function createInteraction(input: unknown) {
               occurredAt: occurredAtIso,
             },
           });
-          if (move) await applyStageChange(tx, ctx, prospect, move.to, { fromStage: move.from });
+          if (move) {
+            await applyStageChange(tx, ctx, prospect, move.to, {
+              fromStage: move.from,
+              lostReason: input.lostReason ?? null,
+            });
+          }
           return row.id;
         });
 

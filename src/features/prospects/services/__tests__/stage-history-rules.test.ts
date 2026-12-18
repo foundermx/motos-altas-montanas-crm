@@ -52,11 +52,22 @@ describe("outcomeStageOffer()", () => {
     expect(outcomeStageOffer(FOLLOW_UP, INTERESTED)).toBeNull();
   });
 
-  it("never reopens a closed lead nor jumps to a sale or a cancellation", () => {
+  it("never reopens a closed lead nor jumps to a sale", () => {
     expect(outcomeStageOffer({ ...LOST, sortOrder: 5 }, INTERESTED)).toBeNull();
     expect(outcomeStageOffer({ ...WON, sortOrder: 5 }, INTERESTED)).toBeNull();
     expect(outcomeStageOffer(NEW, WON)).toBeNull();
-    expect(outcomeStageOffer(NEW, LOST)).toBeNull();
+  });
+
+  it("'No interesado' offers the cancellation stage from any open stage", () => {
+    expect(outcomeStageOffer(NEW, LOST)).toBe(LOST);
+    expect(outcomeStageOffer({ ...FOLLOW_UP, sortOrder: 90 }, LOST)).toBe(LOST);
+    expect(outcomeStageOffer(LOST, LOST)).toBeNull();
+    expect(outcomeStageOffer(WON, LOST)).toBeNull();
+  });
+
+  it("an outcome leading to Nuevo (no contact) never moves the lead", () => {
+    expect(outcomeStageOffer(NEW, NEW)).toBeNull();
+    expect(outcomeStageOffer(CONTACTED, NEW)).toBeNull();
   });
 
   it("ignores an unmapped or inactive stage", () => {

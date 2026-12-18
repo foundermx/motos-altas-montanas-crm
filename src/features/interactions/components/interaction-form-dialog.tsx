@@ -21,7 +21,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -34,6 +34,11 @@ import { Textarea } from "@/components/ui/textarea";
 import type { ActionError } from "@/lib/actions/action-result";
 import { applyFieldErrors } from "@/lib/forms/apply-field-errors";
 
+import {
+  LOST_REASON_TOO_SHORT,
+  MIN_LOST_REASON_LENGTH,
+} from "@/features/prospects/services/cancel-rules";
+
 import { createInteraction } from "../actions/create-interaction";
 import { interactionFormSchema, type InteractionFormValues } from "../schemas/interaction-schema";
 
@@ -41,8 +46,11 @@ export type InteractionOption = {
   id: string;
   label: string;
   color?: string | null;
-  /** Outcomes: stage it leads to when further along than the prospect's ("Mover a …"). */
-  offer?: { id: string; name: string } | null;
+  /**
+   * Outcomes: stage it leads to when further along than the prospect's ("Mover a …"), or the
+   * cancellation stage (`cancels`: the move asks for the reason).
+   */
+  offer?: { id: string; name: string; cancels?: boolean } | null;
 };
 
 type Props = {
@@ -90,6 +98,8 @@ function InteractionForm({ prospectId, types, outcomes, onDone }: Props & { onDo
   const [serverError, setServerError] = useState<ActionError | null>(null);
   /** "Mover a <etapa>" starts checked whenever the chosen outcome offers a stage. */
   const [moveStage, setMoveStage] = useState(true);
+  const [lostReason, setLostReason] = useState("");
+  const [reasonError, setReasonError] = useState<string | null>(null);
 
   const form = useForm<InteractionFormValues>({
     resolver: zodResolver(interactionFormSchema),
@@ -107,6 +117,10 @@ function InteractionForm({ prospectId, types, outcomes, onDone }: Props & { onDo
   function onSubmit(values: InteractionFormValues) {
     setServerError(null);
     const moveTo = offer && moveStage ? offer : null;
+    if (moveTo?.cancels && lostReason.trim().length < MIN_LOST_REASON_LENGTH) {
+      setReasonError(LOST_REASON_TOO_SHORT);
+      return;
+    }
     startTransition(async () => {
       const result = await createInteraction({
         prospectId,
@@ -115,9 +129,15 @@ function InteractionForm({ prospectId, types, outcomes, onDone }: Props & { onDo
         occurredAt: dateTimeLocalToIso(values.occurredAt),
         notes: values.notes ?? "",
         stageId: moveTo?.id ?? "",
+        lostReason: moveTo?.cancels ? lostReason.trim() : "",
       });
       if (result.status === "error") {
         applyFieldErrors(form.setError, result.error);
+        const reason = result.error.fieldErrors?.lostReason?.[0];
+        if (reason) {
+          setReasonError(reason);
+          return;
+        }
         const known = ["typeId", "outcomeId", "occurredAt", "notes"];
         const keys = Object.keys(result.error.fieldErrors ?? {});
         if (!keys.some((k) => known.includes(k))) setServerError(result.error);
@@ -206,6 +226,30 @@ function InteractionForm({ prospectId, types, outcomes, onDone }: Props & { onDo
               onCheckedChange={(v) => setMoveStage(v === true)}
             />
             <FieldLabel htmlFor="interaction-move-stage">Mover a {offer.name}</FieldLabel>
+          </Field>
+        ) : null}
+        {offer?.cancels && moveStage ? (
+          <Field data-invalid={reasonError !== null}>
+            <FieldLabel htmlFor="interaction-lost-reason" data-required>
+              Motivo de la cancelación
+            </FieldLabel>
+            <Textarea
+              id="interaction-lost-reason"
+              rows={3}
+              maxLength={1000}
+              value={lostReason}
+              onChange={(e) => {
+                setLostReason(e.target.value);
+                setReasonError(null);
+              }}
+              placeholder="Ej. ya compró en otra agencia; no le interesa por el precio…"
+              aria-invalid={reasonError !== null}
+            />
+            <FieldDescription>
+              El prospecto pasa a {offer.name}. Mínimo {MIN_LOST_REASON_LENGTH} caracteres; lo
+              revisan gerentes y supervisores.
+            </FieldDescription>
+            {reasonError ? <FieldError>{reasonError}</FieldError> : null}
           </Field>
         ) : null}
         <Controller

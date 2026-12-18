@@ -103,7 +103,7 @@ describe("createInteraction() moving the stage the outcome leads to", () => {
       h.ctx,
       h.prospect,
       h.S.INTERESTED,
-      { fromStage: h.S.NEW },
+      { fromStage: h.S.NEW, lostReason: null },
     );
   });
 
@@ -120,7 +120,7 @@ describe("createInteraction() moving the stage the outcome leads to", () => {
       h.ctx,
       h.prospect,
       h.S.INTERESTED,
-      { fromStage: h.S.CONTACTED },
+      { fromStage: h.S.CONTACTED, lostReason: null },
     );
   });
 

@@ -20,7 +20,8 @@ export const DEFAULT_PIPELINE_STAGES: ReadonlyArray<{
 
 /**
  * `stageCategory` = "Lleva a la etapa" of an interaction outcome: the interaction form offers moving
- * the lead to the tenant's stage of that category (never backwards, see `outcomeStageOffer`).
+ * the lead to the tenant's stage of that category (never backwards, see `outcomeStageOffer`); the
+ * cancellation stage asks for the reason.
  */
 export const DEFAULT_CATALOG_ITEMS: Record<
   CatalogType,
@@ -38,7 +39,7 @@ export const DEFAULT_CATALOG_ITEMS: Record<
     { label: "Contestó", color: "#22c55e", stageCategory: "contacted" },
     { label: "No contestó", color: "#f59e0b" },
     { label: "Interesado", color: "#3b82f6", stageCategory: "interested" },
-    { label: "No interesado", color: "#ef4444" },
+    { label: "No interesado", color: "#ef4444", stageCategory: "not_interested" },
     { label: "Reagendar", color: "#8b5cf6" },
     { label: "Cita agendada", color: "#06b6d4", stageCategory: "follow_up" },
     { label: "Incontactable", color: "#64748b" },

@@ -1,12 +1,14 @@
 import type { PipelineStageCategory } from "@/db/schema/catalogs";
 
+import { CANCELLED_CATEGORY } from "./cancel-rules";
+
 /**
  * A lead only moves ahead with history behind it (pure; shared by the server, the pipeline board
  * and the interaction form):
  *  - leaving a Nuevo stage, by any route, needs at least one logged interaction;
  *  - an interaction outcome may point at a stage ("Lleva a la etapa" in Catálogos); the form offers
- *    that stage when it is further along an open lead's pipeline. Sales and cancellations are left
- *    out: they need their own data (down payment, written reason).
+ *    that stage when it is further along an open lead's pipeline, or the cancellation stage (with
+ *    its written reason). Sales are left out: they need their own data (down payment…).
  */
 export const NEW_CATEGORY = "new" satisfies PipelineStageCategory;
 export const NEEDS_INTERACTION_MESSAGE =
@@ -36,11 +38,21 @@ export function initialLastContactAt(category: PipelineStageCategory, now: Date)
   return needsFirstInteraction(category) ? now : null;
 }
 
-/** Stage categories an interaction outcome may lead to. */
-export const OUTCOME_STAGE_CATEGORIES: readonly PipelineStageCategory[] = [
+/** Stages an outcome moves an open lead forward to. */
+const FORWARD_CATEGORIES: readonly PipelineStageCategory[] = [
   "contacted",
   "interested",
   "follow_up",
+];
+const OPEN_CATEGORIES: readonly PipelineStageCategory[] = [NEW_CATEGORY, ...FORWARD_CATEGORIES];
+
+/**
+ * Stage categories an interaction outcome may lead to. Nuevo marks an attempt without contact
+ * ("No contestó"): it never moves the lead and never counts to leave Nuevo.
+ */
+export const OUTCOME_STAGE_CATEGORIES: readonly PipelineStageCategory[] = [
+  ...OPEN_CATEGORIES,
+  CANCELLED_CATEGORY,
 ];
 
 type StagePosition = {
@@ -50,14 +62,16 @@ type StagePosition = {
   isActive: boolean;
 };
 
-/** The outcome's stage when it is active and further along the pipeline of an open lead. */
+/**
+ * The outcome's stage for an open lead: the cancellation stage (the form then asks the reason) or
+ * a stage further along the pipeline. Never backwards, never a sale.
+ */
 export function outcomeStageOffer<T extends StagePosition>(
   current: StagePosition,
   target: T | null | undefined,
 ): T | null {
-  if (!target?.isActive || !OUTCOME_STAGE_CATEGORIES.includes(target.category)) return null;
-  if (!OUTCOME_STAGE_CATEGORIES.includes(current.category) && current.category !== NEW_CATEGORY) {
-    return null;
-  }
+  if (!target?.isActive || !OPEN_CATEGORIES.includes(current.category)) return null;
+  if (target.category === CANCELLED_CATEGORY) return target;
+  if (!FORWARD_CATEGORIES.includes(target.category)) return null;
   return target.sortOrder > current.sortOrder ? target : null;
 }

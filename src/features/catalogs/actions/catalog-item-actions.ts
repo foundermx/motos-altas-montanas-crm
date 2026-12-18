@@ -33,7 +33,7 @@ async function outcomeStageId(
   if (input.type !== "interaction_outcome" || !input.stageId) return null;
   const stage = await getStageOrThrow(ctx, input.stageId);
   if (!OUTCOME_STAGE_CATEGORIES.includes(stage.category)) {
-    const message = "Un resultado solo puede llevar a una etapa de contacto, interés o seguimiento";
+    const message = "Un resultado no puede llevar a la etapa de venta";
     throw AppError.validation(message, { stageId: [message] });
   }
   return stage.id;

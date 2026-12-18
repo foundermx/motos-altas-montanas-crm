@@ -2,6 +2,7 @@ import {
   getActiveStages,
   getCatalogOptions,
 } from "@/features/catalogs/queries/get-catalog-options";
+import { CANCELLED_CATEGORY } from "@/features/prospects/services/cancel-rules";
 import { outcomeStageOffer } from "@/features/prospects/services/stage-history-rules";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -41,7 +42,7 @@ export async function ProspectInteractionsSection({
           stages.find((s) => s.id === outcomeStageId),
         )
       : null;
-    return to ? { id: to.id, name: to.name } : null;
+    return to ? { id: to.id, name: to.name, cancels: to.category === CANCELLED_CATEGORY } : null;
   };
 
   const items: TimelineItem[] = rows.map((r) => ({
