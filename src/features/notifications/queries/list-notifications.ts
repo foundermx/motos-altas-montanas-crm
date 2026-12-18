@@ -1,5 +1,6 @@
 import "server-only";
 
+import { startOfDay } from "date-fns";
 import { and, desc, eq, ne } from "drizzle-orm";
 
 import { db } from "@/db/client";
@@ -8,8 +9,10 @@ import { countOverdueFollowUps } from "@/features/follow-ups/queries/count-overd
 import { listBlockedSellers } from "@/features/prospect-exceptions/queries/list-blocked-sellers";
 import { can } from "@/lib/permissions/can";
 import type { TenantContext } from "@/lib/tenant/types";
+import { inZone, tenantTimeZone } from "@/lib/utils/time-zone";
 
 import {
+  expireSameDayNotices,
   OVERDUE_NOTICE_KIND,
   TEAM_OVERDUE_KIND,
   withLiveOverdue,
@@ -73,5 +76,11 @@ export async function listMyNotifications(
       .limit(1),
     countOverdueFollowUps(ctx, ctx.userId),
   ]);
-  return withLiveOverdue(others, notice ?? null, overdue, RECENT_LIMIT);
+  const dayStart = new Date(startOfDay(inZone(new Date(), tenantTimeZone(ctx))).getTime());
+  return withLiveOverdue(
+    expireSameDayNotices(others, dayStart),
+    notice ?? null,
+    overdue,
+    RECENT_LIMIT,
+  );
 }

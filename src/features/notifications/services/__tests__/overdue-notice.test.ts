@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   overdueNoticeTitle,
+  expireSameDayNotices,
   someoneNewIsLate,
   teamOverdueText,
   withLiveOverdue,
@@ -86,5 +87,29 @@ describe("team overdue notice (43)", () => {
       ]),
     ).toBe(true);
     expect(someoneNewIsLate(null, [{ name: "Rafael Zilli", overdue: 1 }])).toBe(true);
+  });
+});
+
+describe("expireSameDayNotices() (47)", () => {
+  const dayStart = new Date("2026-12-17T06:00:00.000Z"); // 17 dic 00:00 in Mexico City
+  const approved = (createdAt: string) => ({
+    kind: "exception_approved",
+    readAt: null as Date | null,
+    createdAt: new Date(createdAt),
+  });
+
+  it("an authorization 'para hoy' from an earlier day no longer counts as unread", () => {
+    const [old] = expireSameDayNotices([approved("2026-11-03T16:00:00.000Z")], dayStart);
+    expect(old?.readAt).not.toBeNull();
+  });
+
+  it("today's stays unread, and other kinds are untouched", () => {
+    const [today] = expireSameDayNotices([approved("2026-12-17T15:00:00.000Z")], dayStart);
+    expect(today?.readAt).toBeNull();
+    const [other] = expireSameDayNotices(
+      [{ ...approved("2026-11-03T16:00:00.000Z"), kind: "stale_lead" }],
+      dayStart,
+    );
+    expect(other?.readAt).toBeNull();
   });
 });
