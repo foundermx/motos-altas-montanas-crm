@@ -277,7 +277,10 @@ inactividad solo aplica a Fríos y de Tibios/Calientes se notifica a vendedor y 
 leads activos por vendedor/sucursal en el dashboard; financiado sin aprobar ⇒ Frío, aprobado ⇒ al menos Tibio, Caliente = Tibio + enganche (aclaración 2026-12-17); forma de pago
 tarjeta/efectivo; actividad de usuarios 3 meses por defecto. Revisión (ADR 013): vencidos del vendedor solo se completan con nota o se reprograman con motivo, hasta N días
 (`followUpRescheduleDays`, en Configuración avanzada) y 2 veces como máximo, y siguen así después de reprogramarlos; teléfono de 10 dígitos con o sin prefijo de México; ventas no se eliminan;
-seguimientos a máximo 12 meses; eliminar pide motivo; datos de otra sucursal ocultos en avisos de duplicado. Pendiente de negocio: plantilla/cuenta de WhatsApp Business, importación masiva.
+seguimientos a máximo 12 meses; eliminar pide motivo; datos de otra sucursal ocultos en avisos de duplicado. Ronda 5 (ADR 015): contacto = interacción
+cuyo resultado no lleva a Nuevo (`countContactInteractions`); toda etapa salvo Nuevo/cancelación lo exige; regresar a
+Nuevo con contacto pide motivo; interacciones desde el día del alta; fecha de compra hasta 12 meses; completar un
+seguimiento registra una interacción; tenants nuevos con bitácora de 2 meses. Pendiente de negocio: plantilla/cuenta de WhatsApp Business, importación masiva.
 
 ## Decisiones registradas (ver docs/adr/)
 
