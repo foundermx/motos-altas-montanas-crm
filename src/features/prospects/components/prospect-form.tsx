@@ -158,6 +158,7 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
         newStageIds: mode === "create" ? options.newStageIds : null,
         previousPurchaseDate: initial?.expectedPurchaseDate || null,
         requireAssignee: mode === "create" && !options.assigneeLocked,
+        temperatureLabels,
       }),
     ),
   );
@@ -227,12 +228,18 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
     if (form.getFieldState("products").invalid) void form.trigger("products");
   }
 
-  /** Approving the credit lifts a Frío lead to Tibio; losing the approval lowers a Caliente. */
+  /** A new level re-checks what it asks for, so the old level's errors go away ("Usar Tibio"). */
+  function pickTemperature(t: LeadTemperature) {
+    form.setValue("temperature", t, { shouldValidate: true });
+    if (form.formState.isSubmitted) void form.trigger();
+  }
+
+  /** Approving the credit lifts a Frío lead to Tibio; losing it lowers what it no longer supports. */
   function syncTemperatureWithCredit() {
     const current = temperatureProfile(form.getValues());
     const next = temperatureAfterCreditChange(form.getValues("temperature"), current);
     if (!next) return;
-    form.setValue("temperature", next, { shouldValidate: true });
+    pickTemperature(next);
     toast.info(
       `${creditApproved(current) ? "Crédito aprobado" : "El crédito ya no está aprobado"}: el lead cambió automáticamente a ${temperatureLabels[next].label}`,
     );
@@ -776,7 +783,7 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
                         variant={selected ? "default" : "outline"}
                         size="sm"
                         disabled={approved && t === "cold"}
-                        onClick={() => field.onChange(t)}
+                        onClick={() => pickTemperature(t)}
                         style={
                           selected
                             ? { backgroundColor: temperatureLabels[t].color, color: "white" }
@@ -792,9 +799,7 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
                       type="button"
                       variant="link"
                       size="sm"
-                      onClick={() =>
-                        form.setValue("temperature", suggested, { shouldValidate: true })
-                      }
+                      onClick={() => pickTemperature(suggested)}
                     >
                       Usar {temperatureLabels[suggested].label}
                     </Button>
