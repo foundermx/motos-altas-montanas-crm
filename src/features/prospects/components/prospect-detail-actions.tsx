@@ -95,6 +95,8 @@ export function ProspectDetailActions({
   const [deleteOpen, setDeleteOpen] = useState(false);
   /** Stage picked in the select that cancels the lead: waits for the reason dialog. */
   const [cancelStageId, setCancelStageId] = useState<string | null>(null);
+  /** Nuevo picked for a lead that was contacted: waits for the reason dialog (40). */
+  const [backToNewStageId, setBackToNewStageId] = useState<string | null>(null);
 
   function run(
     fn: () => Promise<
@@ -158,6 +160,15 @@ export function ProspectDetailActions({
                 return;
               }
               setCancelStageId(stageId);
+              return;
+            }
+            // Same rule as `backToNewNeedsReason`.
+            if (
+              options.newStageIds.includes(stageId) &&
+              !options.newStageIds.includes(prospect.stageId) &&
+              prospect.hasContact
+            ) {
+              setBackToNewStageId(stageId);
               return;
             }
             run(
@@ -309,6 +320,32 @@ export function ProspectDetailActions({
             "Prospecto cancelado",
             () => {
               setCancelStageId(null);
+              router.refresh();
+            },
+          )
+        }
+      />
+
+      <CancelProspectDialog
+        kind="back_to_new"
+        open={backToNewStageId !== null}
+        onOpenChange={(open) => {
+          if (!open) setBackToNewStageId(null);
+        }}
+        prospectName={prospect.fullName}
+        stageName={options.stages.find((s) => s.value === backToNewStageId)?.label ?? ""}
+        pending={pending}
+        onConfirm={(note) =>
+          run(
+            () =>
+              changeProspectStage({
+                prospectId: prospect.id,
+                stageId: backToNewStageId ?? "",
+                note,
+              }),
+            "Etapa actualizada",
+            () => {
+              setBackToNewStageId(null);
               router.refresh();
             },
           )

@@ -1,6 +1,6 @@
 import type { PipelineStageCategory } from "@/db/schema/catalogs";
 
-import { CANCELLED_CATEGORY } from "./cancel-rules";
+import { CANCELLED_CATEGORY, MIN_LOST_REASON_LENGTH } from "./cancel-rules";
 
 /**
  * A lead only moves ahead with history behind it (pure; shared by the server, the pipeline board
@@ -23,6 +23,20 @@ export function needsContact(to: PipelineStageCategory): boolean {
 export function advancesWithoutContact(to: PipelineStageCategory, contactCount: number): boolean {
   return needsContact(to) && contactCount === 0;
 }
+
+/**
+ * Nuevo means "not contacted yet": sending back a lead that was contacted asks for a written
+ * reason (it stays in the stage change entry). Same rule for the detail, "Mover a" and drag.
+ */
+export function backToNewNeedsReason(
+  from: PipelineStageCategory,
+  to: PipelineStageCategory,
+  hasContact: boolean,
+): boolean {
+  return from !== NEW_CATEGORY && to === NEW_CATEGORY && hasContact;
+}
+export const MIN_BACK_TO_NEW_REASON_LENGTH = MIN_LOST_REASON_LENGTH;
+export const BACK_TO_NEW_REASON_MESSAGE = `Escribe por qué regresa a Nuevo (al menos ${MIN_BACK_TO_NEW_REASON_LENGTH} caracteres)`;
 
 /**
  * A lead registered past Nuevo was already contacted: the alta logs that first contact as an

@@ -183,6 +183,27 @@ describe("applyStageChange()", () => {
     ).rejects.toMatchObject({ code: "BUSINESS_RULE", message: expect.stringMatching(/contacto/) });
   });
 
+  it("a contacted lead goes back to Nuevo only with a written reason (40)", async () => {
+    const back = (interactions: number, note?: string) =>
+      applyStageChange(
+        fakeTx({ interactions }).tx,
+        ctx,
+        prospect({ stageId: "s-i" }),
+        stage("s-new", "new"),
+        { fromStage: stage("s-i", "interested"), note },
+      );
+    await expect(back(1)).rejects.toMatchObject({
+      code: "VALIDATION",
+      fieldErrors: { note: [expect.stringMatching(/regresa a Nuevo/)] },
+    });
+    await expect(back(1, "corto")).rejects.toMatchObject({ code: "VALIDATION" });
+    await expect(back(1, "se registró en el prospecto equivocado")).resolves.toMatchObject({
+      changed: true,
+    });
+    // Without any contact it was never really out of Nuevo: no reason asked.
+    await expect(back(0)).resolves.toMatchObject({ changed: true });
+  });
+
   it("cancelling a lead without contact is still allowed (with its reason)", async () => {
     await expect(
       applyStageChange(
@@ -212,9 +233,15 @@ describe("applyStageChange()", () => {
   it("only managers and admins take a lead out of Convertido", async () => {
     const won = prospect({ ...SALE, stageId: "s-won", convertedAt: new Date() });
     const move = (role: string) =>
-      applyStageChange(fakeTx().tx, { ...ctx, role } as TenantContext, won, stage("s-new", "new"), {
-        fromStage: stage("s-won", "converted"),
-      });
+      applyStageChange(
+        fakeTx().tx,
+        { ...ctx, role } as TenantContext,
+        won,
+        stage("s-c", "contacted"),
+        {
+          fromStage: stage("s-won", "converted"),
+        },
+      );
     await expect(move("seller")).rejects.toMatchObject({
       code: "FORBIDDEN",
     } satisfies Partial<AppError>);

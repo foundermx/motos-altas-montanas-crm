@@ -21,7 +21,14 @@ import {
   REOPEN_FORBIDDEN_MESSAGE,
   stageConversionBlocker,
 } from "./convert-rules";
-import { NEEDS_CONTACT_MESSAGE, needsContact } from "./stage-history-rules";
+import {
+  BACK_TO_NEW_REASON_MESSAGE,
+  backToNewNeedsReason,
+  MIN_BACK_TO_NEW_REASON_LENGTH,
+  NEEDS_CONTACT_MESSAGE,
+  needsContact,
+  NEW_CATEGORY,
+} from "./stage-history-rules";
 
 /**
  * Single implementation of a pipeline stage transition (used by the prospect detail, the
@@ -55,6 +62,15 @@ export async function applyStageChange(
     (await countContactInteractions(tx, ctx.tenantId, prospect.id)) === 0
   ) {
     throw AppError.businessRule(NEEDS_CONTACT_MESSAGE);
+  }
+  if (
+    toStage.category === NEW_CATEGORY &&
+    (opts.note ?? "").trim().length < MIN_BACK_TO_NEW_REASON_LENGTH
+  ) {
+    const contacted = (await countContactInteractions(tx, ctx.tenantId, prospect.id)) > 0;
+    if (backToNewNeedsReason(fromStage.category, toStage.category, contacted)) {
+      throw AppError.validation(BACK_TO_NEW_REASON_MESSAGE, { note: [BACK_TO_NEW_REASON_MESSAGE] });
+    }
   }
   const now = new Date();
   const convertedAt =

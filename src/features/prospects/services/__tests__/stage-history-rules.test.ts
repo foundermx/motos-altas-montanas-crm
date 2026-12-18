@@ -5,6 +5,7 @@ import type { PipelineStageCategory } from "@/db/schema/catalogs";
 import {
   initialLastContactAt,
   advancesWithoutContact,
+  backToNewNeedsReason,
   needsContact,
   outcomeStageOffer,
 } from "../stage-history-rules";
@@ -39,6 +40,15 @@ describe("advancesWithoutContact()", () => {
   it("going back to Nuevo or cancelling never needs one", () => {
     expect(advancesWithoutContact("new", 0)).toBe(false);
     expect(advancesWithoutContact("not_interested", 0)).toBe(false);
+  });
+});
+
+describe("backToNewNeedsReason()", () => {
+  it("only when a contacted lead goes back to Nuevo", () => {
+    expect(backToNewNeedsReason("interested", "new", true)).toBe(true);
+    expect(backToNewNeedsReason("interested", "new", false)).toBe(false);
+    expect(backToNewNeedsReason("new", "new", true)).toBe(false);
+    expect(backToNewNeedsReason("interested", "contacted", true)).toBe(false);
   });
 });
 
