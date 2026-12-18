@@ -129,7 +129,12 @@ test.describe("gerente: tercera revisión", () => {
       .getByRole("button", { name: "Eliminar interacción" })
       .click();
     await page.getByRole("button", { name: "Eliminar", exact: true }).click();
-    await expect(page.getByText("Primera llamada E2E")).toHaveCount(0);
+    // Gone from the interactions; its content stays in the history (46).
+    await expect(
+      page.getByRole("listitem").filter({ hasText: "Primera llamada E2E" }).getByRole("button", {
+        name: "Eliminar interacción",
+      }),
+    ).toHaveCount(0);
 
     // "Último contacto" falls back to the call that is left (today 00:05).
     const lead = await query<{ last: Date | null; kept: Date | null }>(
@@ -143,6 +148,7 @@ test.describe("gerente: tercera revisión", () => {
     expect(lead?.last?.toISOString()).toBe(lead?.kept?.toISOString());
     const history = page.getByRole("region", { name: "Historial de actividad" });
     await expect(history.getByText("eliminó una interacción")).toBeVisible();
+    await expect(history.getByText(/«Primera llamada E2E»/)).toBeVisible();
     await expect(history.getByText("Carla Centro").first()).toBeVisible();
   });
 

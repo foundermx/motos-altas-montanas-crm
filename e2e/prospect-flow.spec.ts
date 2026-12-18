@@ -95,7 +95,8 @@ test.describe("flujo comercial del vendedor", () => {
       page.getByRole("heading", { name: new RegExp(`#\\d+ · ${firstName} Prueba`) }),
     ).toBeVisible();
     await expect(page.getByText("Historial de cambios")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Eliminar interacción" })).toBeVisible();
+    // Two interactions: the call and the completed follow-up (47).
+    await expect(page.getByRole("button", { name: "Eliminar interacción" }).first()).toBeVisible();
   });
 });
 
