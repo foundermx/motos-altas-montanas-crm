@@ -19,6 +19,7 @@ import {
   tenantFollowUpRescheduleDays,
 } from "../services/follow-up-limits";
 import { NewFollowUpButton, type FollowUpFormContext } from "./follow-up-form-dialog";
+import { InteractionTypesProvider } from "./interaction-types-context";
 import { FollowUpItem, type FollowUpItemData } from "./follow-up-item";
 
 /**
@@ -101,11 +102,13 @@ export async function ProspectFollowUpsSection({
             className="py-6"
           />
         ) : (
-          <ul className="flex flex-col gap-2.5">
-            {pendingItems.map((item) => (
-              <FollowUpItem key={item.id} item={item} formContext={formContext} />
-            ))}
-          </ul>
+          <InteractionTypesProvider types={formContext?.types ?? []}>
+            <ul className="flex flex-col gap-2.5">
+              {pendingItems.map((item) => (
+                <FollowUpItem key={item.id} item={item} formContext={formContext} />
+              ))}
+            </ul>
+          </InteractionTypesProvider>
         )}
         {doneItems.length > 0 ? (
           <Collapsible>

@@ -66,6 +66,10 @@ test.describe("flujo comercial del vendedor", () => {
       completeDialog.getByText("Escribe al menos 10 caracteres (llevas 1)."),
     ).toBeVisible();
     await completeDialog.getByLabel("Notas").fill("Contestó y pidió cotización (E2E)");
+    // Completing logs an interaction: a follow-up without type asks for one (47).
+    await expect(completeDialog.getByRole("button", { name: "Completar" })).toBeDisabled();
+    await completeDialog.getByLabel("Tipo de interacción").click();
+    await page.getByRole("option", { name: "Llamada" }).click();
     await completeDialog.getByRole("button", { name: "Completar" }).click();
     await expect(page.getByRole("dialog")).toBeHidden();
     await expect(page.getByText("Sin seguimientos pendientes")).toBeVisible();
