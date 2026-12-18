@@ -145,6 +145,7 @@ export default async function ProspectDetailPage(props: PageProps<"/prospects/[i
           <Suspense fallback={<SectionSkeleton title="Interacciones" />}>
             <ProspectInteractionsSection
               prospectId={prospect.id}
+              createdAt={prospect.createdAt}
               stageId={prospect.stageId}
               canEdit={canEdit}
             />

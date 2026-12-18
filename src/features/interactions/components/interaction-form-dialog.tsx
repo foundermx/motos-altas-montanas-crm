@@ -7,7 +7,11 @@ import { useState, useTransition } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 
-import { dateTimeLocalToIso, toDateTimeLocalValue } from "@/components/shared/datetime-local";
+import {
+  dateTimeLocalToIso,
+  parseDateTimeLocalValue,
+  toDateTimeLocalValue,
+} from "@/components/shared/datetime-local";
 import { FormError } from "@/components/shared/form-error";
 import { SubmitButton } from "@/components/shared/submit-button";
 import { Button } from "@/components/ui/button";
@@ -40,7 +44,11 @@ import {
 } from "@/features/prospects/services/cancel-rules";
 
 import { createInteraction } from "../actions/create-interaction";
-import { interactionFormSchema, type InteractionFormValues } from "../schemas/interaction-schema";
+import {
+  interactionFormSchema,
+  interactionRangeMessage,
+  type InteractionFormValues,
+} from "../schemas/interaction-schema";
 
 export type InteractionOption = {
   id: string;
@@ -55,6 +63,9 @@ export type InteractionOption = {
 
 type Props = {
   prospectId: string;
+  /** ISO: start of the prospect's alta day; earlier dates are refused (server too). */
+  earliestAt: string;
+  timeZone: string;
   types: InteractionOption[];
   outcomes: InteractionOption[];
 };
@@ -62,7 +73,13 @@ type Props = {
 const NONE = "__none__";
 
 /** "Registrar interacción" button + dialog. The form mounts only while open (no reset effects). */
-export function InteractionFormDialog({ prospectId, types, outcomes }: Props) {
+export function InteractionFormDialog({
+  prospectId,
+  earliestAt,
+  timeZone,
+  types,
+  outcomes,
+}: Props) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -81,6 +98,8 @@ export function InteractionFormDialog({ prospectId, types, outcomes }: Props) {
           {open ? (
             <InteractionForm
               prospectId={prospectId}
+              earliestAt={earliestAt}
+              timeZone={timeZone}
               types={types}
               outcomes={outcomes}
               onDone={() => setOpen(false)}
@@ -92,7 +111,14 @@ export function InteractionFormDialog({ prospectId, types, outcomes }: Props) {
   );
 }
 
-function InteractionForm({ prospectId, types, outcomes, onDone }: Props & { onDone: () => void }) {
+function InteractionForm({
+  prospectId,
+  earliestAt,
+  timeZone,
+  types,
+  outcomes,
+  onDone,
+}: Props & { onDone: () => void }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [serverError, setServerError] = useState<ActionError | null>(null);
@@ -116,6 +142,12 @@ function InteractionForm({ prospectId, types, outcomes, onDone }: Props & { onDo
 
   function onSubmit(values: InteractionFormValues) {
     setServerError(null);
+    const earliest = new Date(earliestAt);
+    const occurred = parseDateTimeLocalValue(values.occurredAt);
+    if (occurred && occurred < earliest) {
+      form.setError("occurredAt", { message: interactionRangeMessage(earliest, timeZone) });
+      return;
+    }
     const moveTo = offer && moveStage ? offer : null;
     if (moveTo?.cancels && lostReason.trim().length < MIN_LOST_REASON_LENGTH) {
       setReasonError(LOST_REASON_TOO_SHORT);
@@ -264,6 +296,7 @@ function InteractionForm({ prospectId, types, outcomes, onDone }: Props & { onDo
                 id="interaction-occurred-at"
                 type="datetime-local"
                 step={60}
+                min={toDateTimeLocalValue(new Date(earliestAt))}
                 {...field}
                 aria-invalid={fieldState.invalid}
               />
