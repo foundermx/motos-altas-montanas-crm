@@ -27,7 +27,7 @@ function card(id: string, over: Partial<PipelineCard> = {}): PipelineCard {
     nextFollowUpAt: null,
     hasDownPayment: false,
     paymentInstrument: null,
-    hasInteractions: false,
+    hasContact: false,
     ...over,
   };
 }

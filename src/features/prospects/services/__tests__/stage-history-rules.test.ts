@@ -4,7 +4,8 @@ import type { PipelineStageCategory } from "@/db/schema/catalogs";
 
 import {
   initialLastContactAt,
-  leavesNewWithoutHistory,
+  advancesWithoutContact,
+  needsContact,
   outcomeStageOffer,
 } from "../stage-history-rules";
 
@@ -21,23 +22,23 @@ const FOLLOW_UP = st("s-follow-up", "follow_up", 40);
 const LOST = st("s-lost", "not_interested", 50);
 const WON = st("s-won", "converted", 60);
 
-describe("leavesNewWithoutHistory()", () => {
-  it("blocks every way out of Nuevo while the lead has no interaction", () => {
-    for (const to of [
-      "contacted",
-      "interested",
-      "follow_up",
-      "not_interested",
-      "converted",
-    ] as const) {
-      expect(leavesNewWithoutHistory("new", to, 0)).toBe(true);
+describe("advancesWithoutContact()", () => {
+  it("every stage but Nuevo and cancelling needs an interaction with contact", () => {
+    for (const to of ["contacted", "interested", "follow_up", "converted"] as const) {
+      expect(advancesWithoutContact(to, 0)).toBe(true);
+      expect(advancesWithoutContact(to, 1)).toBe(false);
     }
   });
 
-  it("allows it once an interaction is logged and never applies to other stages", () => {
-    expect(leavesNewWithoutHistory("new", "contacted", 1)).toBe(false);
-    expect(leavesNewWithoutHistory("contacted", "interested", 0)).toBe(false);
-    expect(leavesNewWithoutHistory("new", "new", 0)).toBe(false);
+  it("whatever stage the lead comes from (not only Nuevo)", () => {
+    // Same function for the detail select, "Mover a" and drag: the origin does not matter.
+    expect(needsContact("interested")).toBe(true);
+    expect(needsContact("follow_up")).toBe(true);
+  });
+
+  it("going back to Nuevo or cancelling never needs one", () => {
+    expect(advancesWithoutContact("new", 0)).toBe(false);
+    expect(advancesWithoutContact("not_interested", 0)).toBe(false);
   });
 });
 

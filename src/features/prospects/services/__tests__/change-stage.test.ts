@@ -80,8 +80,11 @@ function fakeTx({
   const updates: Record<string, unknown>[] = [];
   const inserts: Record<string, unknown>[] = [];
   const tx = {
-    // The interaction count read before a lead leaves Nuevo.
-    select: () => ({ from: () => ({ where: async () => [{ total: interactions }] }) }),
+    // The count of interactions with contact read before a lead moves past Nuevo.
+    select: () => {
+      const query = { leftJoin: () => query, where: async () => [{ total: interactions }] };
+      return { from: () => query };
+    },
     update: () => ({
       set: (v: Record<string, unknown>) => ({
         where: () => {
@@ -147,7 +150,7 @@ describe("applyStageChange()", () => {
     expect(updates).toHaveLength(0);
   });
 
-  it("refuses to take a lead out of Nuevo without a logged interaction", async () => {
+  it("refuses to take a lead out of Nuevo without an interaction with contact", async () => {
     const { tx, updates } = fakeTx({ interactions: 0 });
     await expect(
       applyStageChange(tx, ctx, prospect(), stage("s-contacted", "contacted"), {
@@ -160,12 +163,15 @@ describe("applyStageChange()", () => {
     expect(updates).toHaveLength(0);
   });
 
-  it("lets a lead leave Nuevo once it has an interaction; later stages never need one", async () => {
+  it("lets a lead leave Nuevo once it has an interaction with contact", async () => {
     await expect(
       applyStageChange(fakeTx({ interactions: 1 }).tx, ctx, prospect(), stage("s-c", "contacted"), {
         fromStage: stage("s-new", "new"),
       }),
     ).resolves.toMatchObject({ changed: true });
+  });
+
+  it("any later move forward needs it too: Contactado with 0 interactions cannot reach Interesado (35)", async () => {
     await expect(
       applyStageChange(
         fakeTx({ interactions: 0 }).tx,
@@ -173,6 +179,18 @@ describe("applyStageChange()", () => {
         prospect({ stageId: "s-c" }),
         stage("s-i", "interested"),
         { fromStage: stage("s-c", "contacted") },
+      ),
+    ).rejects.toMatchObject({ code: "BUSINESS_RULE", message: expect.stringMatching(/contacto/) });
+  });
+
+  it("cancelling a lead without contact is still allowed (with its reason)", async () => {
+    await expect(
+      applyStageChange(
+        fakeTx({ interactions: 0 }).tx,
+        ctx,
+        prospect({ stageId: "s-c" }),
+        { ...stage("s-lost", "contacted"), category: "not_interested" },
+        { fromStage: stage("s-c", "contacted"), lostReason: "ya compró en otra agencia" },
       ),
     ).resolves.toMatchObject({ changed: true });
   });

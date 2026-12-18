@@ -41,7 +41,7 @@ import { deleteProspect } from "../actions/delete-prospect";
 import { transferProspectBranch } from "../actions/transfer-prospect-branch";
 import { CANCEL_FORBIDDEN_MESSAGE } from "../services/cancel-rules";
 import { REOPEN_FORBIDDEN_MESSAGE, stageConversionBlocker } from "../services/convert-rules";
-import { NEEDS_INTERACTION_MESSAGE } from "../services/stage-history-rules";
+import { NEEDS_CONTACT_MESSAGE } from "../services/stage-history-rules";
 import { CancelProspectDialog } from "./cancel-prospect-dialog";
 import { ProspectForm, type ProspectFormInitial, type ProspectFormOptions } from "./prospect-form";
 
@@ -56,8 +56,8 @@ type Props = {
     deleteAvailableAt: string;
     deletableNow: boolean;
     isConverted: boolean;
-    /** At least one logged interaction (leaving Nuevo needs one). */
-    hasInteractions: boolean;
+    /** At least one interaction with contact (every stage past Nuevo but cancelling needs one). */
+    hasContact: boolean;
   };
   initial: ProspectFormInitial;
   options: ProspectFormOptions;
@@ -139,11 +139,11 @@ export function ProspectDetailActions({
                   })
                 : prospect.isConverted && !toConverted && !capabilities.canReopenConverted
                   ? REOPEN_FORBIDDEN_MESSAGE
-                  : // Same rule as `leavesNewWithoutHistory`.
-                    options.newStageIds.includes(prospect.stageId) &&
-                      !options.newStageIds.includes(stageId) &&
-                      !prospect.hasInteractions
-                    ? NEEDS_INTERACTION_MESSAGE
+                  : // Same rule as `advancesWithoutContact`.
+                    !options.newStageIds.includes(stageId) &&
+                      !options.cancelStageIds.includes(stageId) &&
+                      !prospect.hasContact
+                    ? NEEDS_CONTACT_MESSAGE
                     : null;
             if (blocker) {
               toast.error(blocker);

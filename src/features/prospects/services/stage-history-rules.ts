@@ -5,21 +5,23 @@ import { CANCELLED_CATEGORY } from "./cancel-rules";
 /**
  * A lead only moves ahead with history behind it (pure; shared by the server, the pipeline board
  * and the interaction form):
- *  - leaving a Nuevo stage, by any route, needs at least one logged interaction;
+ *  - every stage past Nuevo except cancelling, by any route, needs at least one interaction with
+ *    contact (an outcome leading to Nuevo, like "No contestó", is an attempt, not contact);
  *  - an interaction outcome may point at a stage ("Lleva a la etapa" in Catálogos); the form offers
  *    that stage when it is further along an open lead's pipeline, or the cancellation stage (with
  *    its written reason). Sales are left out: they need their own data (down payment…).
  */
 export const NEW_CATEGORY = "new" satisfies PipelineStageCategory;
-export const NEEDS_INTERACTION_MESSAGE =
-  "Registra al menos una interacción antes de sacar al prospecto de Nuevo";
+export const NEEDS_CONTACT_MESSAGE =
+  "Registra al menos una interacción en la que sí hubo contacto antes de mover al prospecto a esta etapa";
 
-export function leavesNewWithoutHistory(
-  from: PipelineStageCategory,
-  to: PipelineStageCategory,
-  interactionCount: number,
-): boolean {
-  return from === NEW_CATEGORY && to !== NEW_CATEGORY && interactionCount === 0;
+/** Stages that need an interaction with contact behind them: all but Nuevo and cancelling. */
+export function needsContact(to: PipelineStageCategory): boolean {
+  return to !== NEW_CATEGORY && to !== CANCELLED_CATEGORY;
+}
+
+export function advancesWithoutContact(to: PipelineStageCategory, contactCount: number): boolean {
+  return needsContact(to) && contactCount === 0;
 }
 
 /**
