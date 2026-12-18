@@ -1,6 +1,9 @@
 import { addDays, addMonths, endOfDay, startOfMinute } from "date-fns";
 
+import type { PipelineStageCategory } from "@/db/schema/catalogs";
 import type { TenantSettings } from "@/db/schema/tenants";
+import { CANCELLED_CATEGORY } from "@/features/prospects/services/cancel-rules";
+import { CONVERTED_CATEGORY } from "@/features/prospects/services/convert-rules";
 import { TZDate } from "@date-fns/tz";
 
 import { can, type Actor } from "@/lib/permissions/can";
@@ -26,6 +29,19 @@ export const MIN_OVERDUE_NOTE_LENGTH = 5;
 /** Completing any follow-up (overdue or not) needs a note of how it went. */
 export const MIN_COMPLETION_NOTE_LENGTH = 10;
 export const MAX_OVERDUE_RESCHEDULES = 2;
+
+/**
+ * A sale or a lost lead closed its agenda (`changeStage` cancels its pending follow-ups), so nothing
+ * new is scheduled on it and it never blocks its seller (50). `null` = it can have follow-ups.
+ */
+export function closedLeadFollowUpMessage(stage: {
+  category: PipelineStageCategory;
+  name: string;
+}): string | null {
+  return stage.category === CONVERTED_CATEGORY || stage.category === CANCELLED_CATEGORY
+    ? `El prospecto está en «${stage.name}»: ya no se le programan seguimientos`
+    : null;
+}
 
 export function overdueReschedulesLeft(usedCount: number): number {
   return Math.max(0, MAX_OVERDUE_RESCHEDULES - usedCount);

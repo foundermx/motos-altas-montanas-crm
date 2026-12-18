@@ -11,7 +11,7 @@ import { AppError } from "@/lib/errors/app-error";
 import { memberCoversBranch } from "@/lib/permissions/scope";
 
 import { requestProspectExceptionSchema } from "../schemas/exception-schema";
-import { getCreationGate } from "../services/creation-gate";
+import { exceptionNoticeKey, getCreationGate } from "../services/creation-gate";
 
 /**
  * A seller blocked by overdue follow-ups asks to register one prospect. Whoever can authorize it
@@ -53,7 +53,7 @@ export async function requestProspectException(input: unknown) {
               tenantId: ctx.tenantId,
               sellerUserId: ctx.userId,
               branchId: ctx.branchId,
-              reason: input.reason ?? null,
+              reason: input.reason,
               overdueCount: gate.overdue,
             })
             .returning({ id: prospectCreationExceptions.id });
@@ -67,7 +67,7 @@ export async function requestProspectException(input: unknown) {
             entityId: created.id,
             entityLabel: ctx.user.name,
             branchId: ctx.branchId,
-            metadata: { overdueCount: gate.overdue, reason: input.reason ?? null },
+            metadata: { overdueCount: gate.overdue, reason: input.reason },
           });
 
           await notify(
@@ -77,8 +77,9 @@ export async function requestProspectException(input: unknown) {
               userId: m.userId,
               kind: "exception_requested" as const,
               title: `${ctx.user.name} solicita registrar un prospecto`,
-              body: `Tiene ${pendingLabel}${ctx.branchName ? ` (${ctx.branchName})` : ""}.${input.reason ? ` Motivo: ${input.reason}` : ""}`,
+              body: `Tiene ${pendingLabel}${ctx.branchName ? ` (${ctx.branchName})` : ""}. Motivo: ${input.reason}`,
               href: "/authorizations",
+              dedupeKey: exceptionNoticeKey(created.id),
             })),
           );
           return created;

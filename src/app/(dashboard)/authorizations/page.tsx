@@ -9,6 +9,7 @@ import { listBlockedSellers } from "@/features/prospect-exceptions/queries/list-
 import { listProspectExceptions } from "@/features/prospect-exceptions/queries/list-exceptions";
 import { can } from "@/lib/permissions/can";
 import { requireTenantContextOrRedirect } from "@/lib/tenant/get-tenant-context";
+import { tenantTimeZone } from "@/lib/utils/time-zone";
 
 export const metadata: Metadata = { title: "Autorizaciones" };
 
@@ -17,6 +18,14 @@ export default async function AuthorizationsPage() {
   if (!can(ctx, "prospects:authorize_exception")) forbidden();
 
   const [sellers, rows] = await Promise.all([listBlockedSellers(ctx), listProspectExceptions(ctx)]);
+  // "hora de Ciudad de México" for the approval's "válida hasta las 23:59 de hoy (…)".
+  const zoneLabel =
+    new Intl.DateTimeFormat("es-MX", {
+      timeZone: tenantTimeZone(ctx),
+      timeZoneName: "shortGeneric",
+    })
+      .formatToParts()
+      .find((p) => p.type === "timeZoneName")?.value ?? tenantTimeZone(ctx);
 
   return (
     <>
@@ -34,6 +43,7 @@ export default async function AuthorizationsPage() {
             Solicitudes
           </h2>
           <ExceptionsTable
+            zoneLabel={zoneLabel}
             rows={rows.map((r) => ({
               id: r.id,
               status: r.status,

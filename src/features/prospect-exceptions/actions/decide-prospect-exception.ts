@@ -1,11 +1,12 @@
 "use server";
 
 import { endOfDay } from "date-fns";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
 import { db } from "@/db/client";
 import { users } from "@/db/schema/auth";
+import { notifications } from "@/db/schema/notifications";
 import { prospectCreationExceptions } from "@/db/schema/prospect-creation-exceptions";
 import { notify } from "@/features/notifications/services/notify";
 import { runAction } from "@/lib/actions/run-action";
@@ -15,6 +16,7 @@ import { memberCoversBranch } from "@/lib/permissions/scope";
 import { inZone, tenantTimeZone } from "@/lib/utils/time-zone";
 
 import { decideProspectExceptionSchema } from "../schemas/exception-schema";
+import { exceptionNoticeKey } from "../services/creation-gate";
 
 /** Approve (valid for one prospect until the end of today, tenant time zone) or reject. */
 export async function decideProspectException(input: unknown) {
@@ -49,6 +51,7 @@ export async function decideProspectException(input: unknown) {
         }
 
         const approve = input.decision === "approve";
+        const rejection = input.decision === "reject" ? input.reason : null;
         const now = new Date();
         const expiresAt = approve
           ? new Date(endOfDay(inZone(now, tenantTimeZone(ctx))).getTime())
@@ -81,7 +84,7 @@ export async function decideProspectException(input: unknown) {
             entityId: request.id,
             entityLabel: request.sellerName,
             branchId: request.branchId,
-            metadata: { sellerUserId: request.sellerUserId },
+            metadata: { sellerUserId: request.sellerUserId, reason: rejection },
           });
 
           await notify(tx, ctx.tenantId, [
@@ -93,10 +96,28 @@ export async function decideProspectException(input: unknown) {
                 : "Tu solicitud para registrar un prospecto fue rechazada",
               body: approve
                 ? `Autorizó ${ctx.user.name}. La autorización vence al final del día.`
-                : `Resolvió ${ctx.user.name}. Completa tus seguimientos vencidos para registrar prospectos.`,
+                : `Resolvió ${ctx.user.name}. Motivo: «${rejection}». Completa tus seguimientos vencidos para registrar prospectos.`,
               href: approve ? "/prospects/new" : "/follow-ups",
             },
           ]);
+
+          // Every authorizer's copy of the request notice now says how it ended, and stops
+          // asking for attention: nothing left to do, whoever decided it (49).
+          await tx
+            .update(notifications)
+            .set({
+              title: `${request.sellerName}: solicitud ${approve ? "autorizada" : "rechazada"}`,
+              body: approve
+                ? `Autorizó ${ctx.user.name}: 1 alta hasta las 23:59 de hoy.`
+                : `Rechazó ${ctx.user.name}. Motivo: «${rejection}».`,
+              readAt: sql`coalesce(${notifications.readAt}, ${now.toISOString()}::timestamptz)`,
+            })
+            .where(
+              and(
+                eq(notifications.tenantId, ctx.tenantId),
+                eq(notifications.dedupeKey, exceptionNoticeKey(request.id)),
+              ),
+            );
         });
 
         revalidatePath("/authorizations");

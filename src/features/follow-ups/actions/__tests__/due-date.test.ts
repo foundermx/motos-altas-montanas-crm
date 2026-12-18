@@ -25,6 +25,7 @@ const h = vi.hoisted(() => {
       lastName: "Prueba",
       deletedAt: null,
     },
+    stage: { category: "contacted", name: "Contactado" },
     followUp: {} as Record<string, unknown>,
     inserts: [] as { table: unknown; values: Record<string, unknown> }[],
   };
@@ -42,6 +43,9 @@ vi.mock("@/features/follow-ups/queries/get-follow-up-or-throw", () => ({
 }));
 vi.mock("@/features/users/queries/get-assignable-users", () => ({
   assertAssignable: async (_ctx: unknown, id: string) => ({ id, name: "Vendedor" }),
+}));
+vi.mock("@/features/catalogs/queries/get-stage-or-throw", () => ({
+  getStageRowOrThrow: async () => h.stage,
 }));
 vi.mock("@/features/catalogs/queries/get-catalog-options", () => ({
   assertCatalogItem: async () => undefined,
@@ -85,6 +89,7 @@ afterAll(() => vi.useRealTimers());
 
 beforeEach(() => {
   h.inserts.length = 0;
+  h.stage = { category: "contacted", name: "Contactado" };
   h.followUp = {
     id: "33333333-3333-4333-8333-333333333333",
     tenantId: h.ctx.tenantId,
@@ -122,6 +127,28 @@ describe("createFollowUp() due date", () => {
     expect(await createFollowUp({ ...base, dueAt: "2026-12-16T18:00:00.000Z" })).toMatchObject({
       status: "success",
     });
+  });
+});
+
+describe("createFollowUp() on a closed lead (50)", () => {
+  it("refuses a new follow-up on a sale or a lost lead, even by a direct call", async () => {
+    for (const stage of [
+      { category: "converted", name: "Convertido" },
+      { category: "not_interested", name: "No interesado" },
+    ]) {
+      h.stage = stage;
+      expect(
+        await createFollowUp({
+          prospectId: h.prospect.id,
+          title: "Entregar moto",
+          dueAt: TOMORROW,
+        }),
+      ).toMatchObject({
+        status: "error",
+        error: { code: "BUSINESS_RULE", message: expect.stringContaining(stage.name) },
+      });
+    }
+    expect(h.inserts).toHaveLength(0);
   });
 });
 
