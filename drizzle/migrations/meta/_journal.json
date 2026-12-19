@@ -92,6 +92,13 @@
       "when": 1797480378299,
       "tag": "0012_temporary_password",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797710466725,
+      "tag": "0013_member_last_seen",
+      "breakpoints": true
     }
   ]
 }

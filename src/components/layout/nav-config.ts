@@ -37,7 +37,8 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     label: "Administración",
     items: [
-      { title: "Sucursales", href: "/branches", icon: "branches", permission: "branches:view" },
+      // A branch manager has one branch and can't edit it: the page stays reachable, not in the menu.
+      { title: "Sucursales", href: "/branches", icon: "branches", permission: "branches:update" },
       { title: "Usuarios", href: "/users", icon: "users", permission: "users:view" },
       { title: "Catálogos", href: "/catalogs", icon: "catalogs", permission: "catalogs:manage" },
       { title: "Actividad", href: "/activity", icon: "activity", permission: "activity_log:view" },

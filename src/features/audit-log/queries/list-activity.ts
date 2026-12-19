@@ -2,8 +2,6 @@ import "server-only";
 
 import {
   and,
-  count,
-  countDistinct,
   desc,
   eq,
   gte,
@@ -29,8 +27,6 @@ import { AppError } from "@/lib/errors/app-error";
 import { assertCan } from "@/lib/permissions/can";
 import { getDataScope } from "@/lib/permissions/scope";
 import type { TenantContext } from "@/lib/tenant/types";
-import { resolvePeriod } from "@/lib/utils/date-range";
-import { tenantTimeZone } from "@/lib/utils/time-zone";
 
 import { productLabel } from "@/features/products/product-label";
 import { resolveTemperatureLabels } from "@/features/prospects/prospect-labels";
@@ -172,23 +168,6 @@ export async function listActivity(
     page,
     pageSize,
   };
-}
-
-export type ActivityStats = { total: number; actors: number; entityTypes: number; today: number };
-
-/** Summary counters for the page header: same scope as `listActivity`, list filters ignored. */
-export async function getActivityStats(ctx: TenantContext): Promise<ActivityStats> {
-  const today = resolvePeriod("today", undefined, new Date(), tenantTimeZone(ctx));
-  const [row] = await db
-    .select({
-      total: count(),
-      actors: countDistinct(activityLogs.actorUserId),
-      entityTypes: countDistinct(activityLogs.entityType),
-      today: sql<number>`(count(*) filter (where ${activityLogs.createdAt} >= ${today.from.toISOString()}::timestamptz))::int`,
-    })
-    .from(activityLogs)
-    .where(activityScopeCondition(ctx));
-  return row ?? { total: 0, actors: 0, entityTypes: 0, today: 0 };
 }
 
 /**

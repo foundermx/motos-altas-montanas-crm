@@ -65,7 +65,7 @@ export function NotificationsMenu({
       <span className={cn(!n.read && "font-semibold")}>
         {!n.read ? (
           <span
-            className="bg-primary mr-1.5 inline-block size-2 rounded-full"
+            className="bg-foreground mr-1.5 inline-block size-2 rounded-full"
             aria-label="Sin leer"
           />
         ) : null}
