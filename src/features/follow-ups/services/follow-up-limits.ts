@@ -63,13 +63,13 @@ export function isPastDueAt(dueAt: Date, now: Date): boolean {
   return dueAt.getTime() < startOfMinute(now).getTime();
 }
 
-/** Default for a new follow-up: tomorrow at 10:00 in the business time zone. */
-export function defaultFollowUpDueAt(now: Date, timeZone = DISPLAY_TIME_ZONE): Date {
+/** Default for a new follow-up: in `days` (tomorrow) at 10:00 in the business time zone. */
+export function defaultFollowUpDueAt(now: Date, timeZone = DISPLAY_TIME_ZONE, days = 1): Date {
   const today = new TZDate(now, timeZone);
   const due = new TZDate(
     today.getFullYear(),
     today.getMonth(),
-    today.getDate() + 1,
+    today.getDate() + days,
     10,
     0,
     timeZone,

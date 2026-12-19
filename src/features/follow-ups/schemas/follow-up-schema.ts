@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { contactFields } from "@/features/interactions/schemas/interaction-schema";
 import {
   dateSchema,
   optionalTrimmed,
@@ -76,8 +77,9 @@ export const completeFollowUpSchema = z.object({
     .trim()
     .min(MIN_COMPLETION_NOTE_LENGTH, COMPLETION_NOTE_SHORT)
     .max(2000, "Máximo 2000 caracteres"),
-  /** Type of the interaction it logs, when the follow-up has none (47). */
+  /** Type of the interaction it logs; defaults to the follow-up's own (47). */
   typeId: uuidSchema.optional(),
+  ...contactFields,
 });
 export type CompleteFollowUpInput = z.infer<typeof completeFollowUpSchema>;
 
