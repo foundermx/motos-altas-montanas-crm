@@ -37,13 +37,3 @@ export function getEmailProvider(): EmailProvider {
 export function isEmailDeliveryAvailable(): boolean {
   return getEmailProvider().name !== "none";
 }
-
-/** For user-provided values (names) interpolated into an email's HTML. */
-export function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}

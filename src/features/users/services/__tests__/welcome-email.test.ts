@@ -12,18 +12,25 @@ describe("welcome email", () => {
     loginUrl: "https://crm.ejemplo.mx/login",
   };
 
-  it("tells the person where to log in and with which email", () => {
-    const email = buildWelcomeEmail(input);
+  it("tells the person where to log in and with which email", async () => {
+    const email = await buildWelcomeEmail(input);
     expect(email.to).toBe("ana@ejemplo.mx");
     expect(email.text).toContain("https://crm.ejemplo.mx/login");
     expect(email.text).toContain("ana@ejemplo.mx");
     expect(email.html).toContain('href="https://crm.ejemplo.mx/login"');
   });
 
-  it("escapes user-provided names in the HTML", () => {
-    const { html } = buildWelcomeEmail(input);
+  it("escapes user-provided names in the HTML", async () => {
+    const { html } = await buildWelcomeEmail(input);
     expect(html).toContain("Ana &lt;b&gt;");
     expect(html).toContain("Motos &amp; Co");
     expect(html).not.toContain("Ana <b>");
+  });
+
+  it("loads the logo from an absolute, optimized URL", async () => {
+    const { html } = await buildWelcomeEmail(input);
+    expect(html).toMatch(
+      /<img[^>]+src="https?:\/\/[^"]+\/_next\/image\?url=%2Flogo\.png&amp;w=256/,
+    );
   });
 });
