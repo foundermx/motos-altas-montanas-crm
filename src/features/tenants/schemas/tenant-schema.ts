@@ -86,6 +86,14 @@ export const updateTenantSettingsSchema = z
     (v) => v.prospectAutoDeleteMonths > v.prospectDeleteAfterMonths,
     AUTO_DELETE_AFTER_MANUAL,
   );
+/** The two settings that delete things: their effect is shown before saving. */
+export const previewRetentionSchema = z.object({
+  activityRetentionMonths: activityRetentionMonthsSchema,
+  prospectAutoDeleteMonths: monthsOptionSchema(
+    PROSPECT_AUTO_DELETE_MONTHS_OPTIONS,
+    "Plazo inválido",
+  ),
+});
 export type UpdateTenantSettingsInput = z.infer<typeof updateTenantSettingsSchema>;
 
 /** Client-side form values (react-hook-form): strings only; the server schema normalizes. */

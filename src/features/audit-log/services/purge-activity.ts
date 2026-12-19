@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, inArray, lt } from "drizzle-orm";
+import { count, and, asc, eq, inArray, lt } from "drizzle-orm";
 
 import { db } from "@/db/client";
 import { activityLogs } from "@/db/schema/activity-logs";
@@ -124,4 +124,19 @@ async function purgeTenant(tenant: TenantPurgeTarget, progress: { deleted: numbe
     progress.deleted += batchDeleted;
     if (batchDeleted < BATCH_SIZE) return;
   }
+}
+
+/** How many log rows a run with that cutoff would purge (preview in Configuración). */
+export async function countPurgeable(tenantId: string, cutoff: Date): Promise<number> {
+  const [row] = await db
+    .select({ total: count() })
+    .from(activityLogs)
+    .where(
+      and(
+        eq(activityLogs.tenantId, tenantId),
+        inArray(activityLogs.action, [...OPERATIONAL_ACTIONS]),
+        lt(activityLogs.createdAt, cutoff),
+      ),
+    );
+  return row?.total ?? 0;
 }

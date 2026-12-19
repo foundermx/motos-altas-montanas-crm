@@ -1,7 +1,7 @@
 import "server-only";
 
 import { subMonths } from "date-fns";
-import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { count, type SQL, and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 
 import { db } from "@/db/client";
 import { pipelineStages } from "@/db/schema/catalogs";
@@ -68,6 +68,33 @@ export async function autoDeleteInactiveProspects(
   return results;
 }
 
+/** What the job deletes: live, cold, not sold and without activity since `cutoff`. */
+function isAutoDeletable(tenantId: string, cutoff: Date): SQL {
+  return and(
+    eq(prospects.tenantId, tenantId),
+    isNull(prospects.deletedAt),
+    eq(prospects.temperature, "cold"),
+    ne(pipelineStages.category, "converted"),
+    sql`${prospectLastActivityAt} < ${cutoff.toISOString()}::timestamptz`,
+  )!;
+}
+
+/** How many leads a run with that cutoff would delete (preview in Configuración). */
+export async function autoDeleteCandidates(tenantId: string, cutoff: Date): Promise<number> {
+  const [row] = await db
+    .select({ total: count() })
+    .from(prospects)
+    .innerJoin(
+      pipelineStages,
+      and(
+        eq(pipelineStages.id, prospects.stageId),
+        eq(pipelineStages.tenantId, prospects.tenantId),
+      ),
+    )
+    .where(isAutoDeletable(tenantId, cutoff));
+  return row?.total ?? 0;
+}
+
 async function deleteBatch(
   tenantId: string,
   cutoff: Date,
@@ -85,15 +112,7 @@ async function deleteBatch(
           eq(pipelineStages.tenantId, prospects.tenantId),
         ),
       )
-      .where(
-        and(
-          eq(prospects.tenantId, tenantId),
-          isNull(prospects.deletedAt),
-          eq(prospects.temperature, "cold"),
-          ne(pipelineStages.category, "converted"),
-          sql`${prospectLastActivityAt} < ${cutoff.toISOString()}::timestamptz`,
-        ),
-      )
+      .where(isAutoDeletable(tenantId, cutoff))
       .orderBy(asc(prospects.createdAt))
       .limit(BATCH_SIZE);
     if (candidates.length === 0) return 0;

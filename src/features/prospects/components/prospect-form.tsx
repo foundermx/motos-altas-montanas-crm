@@ -46,6 +46,7 @@ import {
 } from "../prospect-labels";
 import { prospectFormSchemaFor, type ProspectFormValues } from "../schemas/prospect-schema";
 import { assigneeLabel, blockedAssigneeWarning } from "../services/assignee-rules";
+import { clearDraft, readDraft, saveDraft } from "../services/prospect-draft";
 import { allowsMultipleProducts } from "../services/product-lines";
 import {
   creditApproved,
@@ -212,6 +213,43 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
     },
   });
 
+  // Keeps what is being typed across an idle sign-out (see prospect-draft.ts). Only on create.
+  useEffect(() => {
+    if (mode !== "create") return;
+    const draft = readDraft(currentUserId);
+    if (draft) {
+      const clean = form.getValues();
+      // Defaults win for what the actor can't choose: their branch and, for a seller, themselves.
+      form.reset(
+        {
+          ...clean,
+          ...draft,
+          ...(options.branches ? {} : { branchId: clean.branchId }),
+          ...(options.assigneeLocked ? { assignedUserId: clean.assignedUserId } : {}),
+        },
+        { keepDefaultValues: true },
+      );
+      toast.info("Recuperamos lo que estabas capturando", {
+        action: {
+          label: "Empezar de cero",
+          onClick: () => {
+            clearDraft(currentUserId);
+            form.reset();
+          },
+        },
+      });
+    }
+    const unsubscribe = form.subscribe({
+      formState: { values: true, isDirty: true },
+      callback: ({ values, isDirty }) => {
+        if (isDirty) saveDraft(currentUserId, values);
+      },
+    });
+    return unsubscribe;
+    // Once per form: the draft is read on arrival and then only written.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const branchId = form.watch("branchId");
   const stageId = useWatch({ control: form.control, name: "stageId" });
   /** Registered past Nuevo: the alta asks for the first interaction (same rule as the server). */
@@ -300,6 +338,7 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
         }
         return;
       }
+      if (mode === "create") clearDraft(currentUserId);
       toast.success(mode === "edit" ? "Prospecto actualizado" : "Prospecto creado");
       if (onDone) onDone();
       if (mode === "create") {
@@ -863,7 +902,13 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
         <Button
           type="button"
           variant="outline"
-          onClick={onCancel ?? (() => router.push("/prospects"))}
+          onClick={
+            onCancel ??
+            (() => {
+              clearDraft(currentUserId);
+              router.push("/prospects");
+            })
+          }
           disabled={pending}
         >
           Cancelar

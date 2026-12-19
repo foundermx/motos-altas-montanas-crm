@@ -2,13 +2,15 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { useEffect, useState, useTransition } from "react";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { FormError } from "@/components/shared/form-error";
 import { OptionSelect, type SelectOption } from "@/components/shared/option-select";
 import { SubmitButton } from "@/components/shared/submit-button";
+import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { FOLLOW_UP_RESCHEDULE_DAYS_OPTIONS } from "@/features/follow-ups/services/follow-up-limits";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,9 +23,11 @@ import {
 import { ACTIVITY_RETENTION_MONTHS_OPTIONS } from "@/lib/audit/retention";
 import { SESSION_IDLE_MINUTES_OPTIONS } from "@/lib/auth/session-idle";
 import { applyFieldErrors } from "@/lib/forms/apply-field-errors";
+import { formatDate } from "@/lib/utils/format";
 
 import { useTemperatureLabels } from "@/features/prospects/components/temperature-labels-provider";
 
+import { previewRetention } from "../actions/preview-retention";
 import { updateTenantSettings } from "../actions/update-tenant-settings";
 import { tenantSettingsFormSchema, type TenantSettingsFormValues } from "../schemas/tenant-schema";
 
@@ -78,6 +82,13 @@ const RESCHEDULE_DAYS_OPTIONS: SelectOption[] = FOLLOW_UP_RESCHEDULE_DAYS_OPTION
   label: d === 1 ? "1 día" : `${d} días`,
 }));
 
+type RetentionPreview = {
+  prospects: number;
+  prospectsAt: string;
+  activities: number;
+  activitiesAt: string;
+};
+
 type Props = {
   tenant: {
     name: string;
@@ -119,7 +130,50 @@ export function TenantSettingsForm({ tenant }: Props) {
     },
   });
 
+  const { dirtyFields } = form.formState;
+  const changes = Object.keys(dirtyFields).length;
+  const destructive =
+    dirtyFields.prospectAutoDeleteMonths || dirtyFields.activityRetentionMonths || false;
+  const [autoDelete, retention] = useWatch({
+    control: form.control,
+    name: ["prospectAutoDeleteMonths", "activityRetentionMonths"],
+  });
+  const [preview, setPreview] = useState<RetentionPreview | null>(null);
+  /** Values waiting for the confirmation, when the change deletes something. */
+  const [confirming, setConfirming] = useState<TenantSettingsFormValues | null>(null);
+
+  useEffect(() => {
+    if (!destructive) return;
+    let stale = false;
+    void previewRetention({
+      prospectAutoDeleteMonths: autoDelete,
+      activityRetentionMonths: retention,
+    }).then((r) => {
+      if (!stale) setPreview(r.status === "success" ? r.data : null);
+    });
+    return () => {
+      stale = true;
+    };
+  }, [destructive, autoDelete, retention]);
+
+  const leadsEffect = preview
+    ? preview.prospects === 0
+      ? `Con este cambio no se eliminaría ningún prospecto ${temperatureLabels.cold.label}.`
+      : `Con este cambio se ${preview.prospects === 1 ? "eliminaría 1 prospecto" : `eliminarían ${preview.prospects} prospectos`} ${temperatureLabels.cold.label} el ${formatDate(preview.prospectsAt)}.`
+    : "Calculando el efecto…";
+  const logEffect = preview
+    ? preview.activities === 0
+      ? "Con este cambio no se borraría ningún registro de la bitácora."
+      : `Con este cambio se ${preview.activities === 1 ? "borraría 1 registro" : `borrarían ${preview.activities} registros`} de la bitácora el ${formatDate(preview.activitiesAt)}.`
+    : "Calculando el efecto…";
+
   function onSubmit(values: TenantSettingsFormValues) {
+    if (destructive) setConfirming(values);
+    else save(values);
+  }
+
+  function save(values: TenantSettingsFormValues) {
+    setConfirming(null);
     setServerError(null);
     startTransition(async () => {
       const result = await updateTenantSettings(values);
@@ -131,6 +185,7 @@ export function TenantSettingsForm({ tenant }: Props) {
         return;
       }
       toast.success("Configuración guardada");
+      form.reset(values);
       router.refresh();
     });
   }
@@ -231,6 +286,7 @@ export function TenantSettingsForm({ tenant }: Props) {
                     de este tiempo. El historial de cambios de cada prospecto y las acciones
                     administrativas se conservan siempre.
                   </FieldDescription>
+                  {dirtyFields.activityRetentionMonths ? <Effect>{logEffect}</Effect> : null}
                   {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
                 </Field>
               )}
@@ -278,6 +334,7 @@ export function TenantSettingsForm({ tenant }: Props) {
                       {temperatureLabels.warm.label} y {temperatureLabels.hot.label} se avisa al
                       vendedor y al gerente. Los convertidos (venta) nunca se eliminan.
                     </FieldDescription>
+                    {dirtyFields.prospectAutoDeleteMonths ? <Effect>{leadsEffect}</Effect> : null}
                     {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
                   </Field>
                 )}
@@ -344,12 +401,51 @@ export function TenantSettingsForm({ tenant }: Props) {
           />
         </CardContent>
       </Card>
-      <div className="flex flex-col gap-4 xl:col-span-2">
+      <div className="xl:col-span-2">
         <FormError error={serverError} />
-        <div>
-          <SubmitButton pending={pending}>Guardar cambios</SubmitButton>
-        </div>
       </div>
+      {changes > 0 ? (
+        <div
+          role="region"
+          aria-label="Cambios sin guardar"
+          className="bg-popover/85 sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-5 py-3 shadow-lg backdrop-blur-xl md:bottom-4 xl:col-span-2"
+        >
+          <p className="font-medium" aria-live="polite">
+            {changes === 1 ? "1 cambio sin guardar" : `${changes} cambios sin guardar`}
+          </p>
+          <div className="flex gap-2">
+            <Button type="button" variant="outline" onClick={() => form.reset()} disabled={pending}>
+              Descartar
+            </Button>
+            <SubmitButton pending={pending}>Guardar cambios</SubmitButton>
+          </div>
+        </div>
+      ) : null}
+      <ConfirmDialog
+        open={confirming !== null}
+        onOpenChange={(o) => !o && setConfirming(null)}
+        title="¿Guardar estos plazos?"
+        description={[
+          dirtyFields.prospectAutoDeleteMonths ? leadsEffect : null,
+          dirtyFields.activityRetentionMonths ? logEffect : null,
+          "Después seguirá pasando cada día con lo que cumpla el plazo.",
+        ]
+          .filter(Boolean)
+          .join(" ")}
+        confirmLabel="Guardar"
+        destructive={(preview?.prospects ?? 0) + (preview?.activities ?? 0) > 0}
+        pending={pending}
+        onConfirm={() => confirming && save(confirming)}
+      />
     </form>
+  );
+}
+
+/** What a setting would delete, next to it and before saving. */
+function Effect({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="rounded-lg bg-(--tint) px-3 py-2 text-sm font-medium" aria-live="polite">
+      {children}
+    </p>
   );
 }
