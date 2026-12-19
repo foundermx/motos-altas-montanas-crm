@@ -1,11 +1,13 @@
 import { redirect } from "next/navigation";
 
 import { AppSidebar } from "@/components/layout/app-sidebar";
+import { MobileNav } from "@/components/layout/mobile-nav";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { IdleGuard } from "@/features/auth/components/idle-guard";
 import { TemperatureLabelsProvider } from "@/features/prospects/components/temperature-labels-provider";
 import { resolveTemperatureLabels } from "@/features/prospects/prospect-labels";
 import { tenantSessionIdleMinutes } from "@/lib/auth/session-idle";
+import { can } from "@/lib/permissions/can";
 import { requireTenantContextOrRedirect } from "@/lib/tenant/get-tenant-context";
 
 /**
@@ -25,7 +27,11 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
       {/* Icon rail: 44px items and a 52px logo with room around them. */}
       <SidebarProvider style={{ "--sidebar-width-icon": "4.25rem" } as React.CSSProperties}>
         <AppSidebar ctx={ctx} />
-        <SidebarInset className="min-w-0">{children}</SidebarInset>
+        {/* Room for the bar fixed at the bottom on phones (`MobileNav`, or the page's own). */}
+        <SidebarInset className="min-w-0 bg-(--panel) max-md:pb-[calc(4rem+env(safe-area-inset-bottom))]">
+          {children}
+        </SidebarInset>
+        <MobileNav isTeam={can(ctx, "users:view")} canCreate={can(ctx, "prospects:create")} />
       </SidebarProvider>
     </TemperatureLabelsProvider>
   );

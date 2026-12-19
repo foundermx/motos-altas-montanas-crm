@@ -1,10 +1,6 @@
-import {
-  NewFollowUpButton,
-  type FollowUpFormContext,
-} from "@/features/follow-ups/components/follow-up-form-dialog";
+import type { FollowUpFormContext } from "@/features/follow-ups/components/follow-up-form-dialog";
 import { closedLeadFollowUpMessage } from "@/features/follow-ups/services/follow-up-limits";
 import { ContactCatalogProvider } from "@/features/interactions/components/contact-catalog-context";
-import { InteractionFormDialog } from "@/features/interactions/components/interaction-form-dialog";
 import { getContactCatalog } from "@/features/interactions/queries/get-contact-catalog";
 import { earliestInteractionAt } from "@/features/interactions/schemas/interaction-schema";
 import { getAssignableUsers } from "@/features/users/queries/get-assignable-users";
@@ -13,12 +9,10 @@ import { requireTenantContext } from "@/lib/tenant/get-tenant-context";
 import { fullName } from "@/lib/utils/format";
 import { tenantTimeZone } from "@/lib/utils/time-zone";
 
+import { LeadActions } from "./lead-actions";
 import type { ProspectDetail } from "../queries/get-prospect-detail";
 
-/**
- * The daily actions of a lead, in its header: "Registrar interacción" is the page's only primary
- * button, "Programar seguimiento" goes next to it. Render it only for actors who may edit the lead.
- */
+/** Loads what the lead's daily actions need. Render it only for actors who may edit the lead. */
 export async function ProspectQuickActions({ prospect }: { prospect: ProspectDetail }) {
   const ctx = await requireTenantContext();
   const [catalog, assignees] = await Promise.all([
@@ -38,15 +32,16 @@ export async function ProspectQuickActions({ prospect }: { prospect: ProspectDet
 
   return (
     <ContactCatalogProvider catalog={catalog}>
-      <InteractionFormDialog
-        prospectId={prospect.id}
-        prospectName={fullName(prospect.firstName, prospect.lastName)}
-        stageId={prospect.stageId}
+      <LeadActions
+        prospect={{
+          id: prospect.id,
+          name: fullName(prospect.firstName, prospect.lastName),
+          phone: prospect.phone,
+          stageId: prospect.stageId,
+        }}
         earliestAt={earliestInteractionAt(prospect.createdAt, tenantTimeZone(ctx)).toISOString()}
+        followUpContext={closedLeadFollowUpMessage(prospect.stage) ? null : followUpContext}
       />
-      {closedLeadFollowUpMessage(prospect.stage) ? null : (
-        <NewFollowUpButton context={followUpContext} />
-      )}
     </ContactCatalogProvider>
   );
 }

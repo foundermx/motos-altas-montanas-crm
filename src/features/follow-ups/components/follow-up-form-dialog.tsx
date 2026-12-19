@@ -1,7 +1,6 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CalendarPlus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Controller, useForm } from "react-hook-form";
@@ -58,20 +57,6 @@ type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 };
-
-/** "Programar seguimiento" button that owns its dialog state (lead header). */
-export function NewFollowUpButton({ context }: { context: FollowUpFormContext }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <Button variant="outline" onClick={() => setOpen(true)}>
-        <CalendarPlus data-icon="inline-start" />
-        Programar seguimiento
-      </Button>
-      <FollowUpFormDialog context={context} open={open} onOpenChange={setOpen} />
-    </>
-  );
-}
 
 export function FollowUpFormDialog({ context, followUp, open, onOpenChange }: Props) {
   const isEdit = Boolean(followUp);
