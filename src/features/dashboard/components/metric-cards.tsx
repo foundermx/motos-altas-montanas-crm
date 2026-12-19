@@ -9,7 +9,7 @@ import {
   Users,
 } from "lucide-react";
 
-import { StatCard, type StatTone } from "@/components/shared/stat-card";
+import { StatCard } from "@/components/shared/stat-card";
 import { formatNumber } from "@/lib/utils/format";
 
 import type { DashboardMetrics } from "../queries/get-metrics";
@@ -23,7 +23,7 @@ type Kpi = {
   hint: string;
   icon: LucideIcon;
   value: string;
-  tone: StatTone;
+  alert?: boolean;
   className?: string;
 };
 
@@ -41,7 +41,6 @@ export function MetricCards({
       hint: "Total en tu alcance",
       icon: Users,
       value: formatNumber(metrics.totalProspects),
-      tone: "orange",
     },
     {
       key: "newInPeriod",
@@ -49,7 +48,6 @@ export function MetricCards({
       hint: periodLabel,
       icon: Sparkles,
       value: formatNumber(metrics.newInPeriod),
-      tone: "blue",
     },
     {
       key: "interested",
@@ -57,7 +55,6 @@ export function MetricCards({
       hint: "Etapa actual",
       icon: UserRound,
       value: formatNumber(metrics.interested),
-      tone: "violet",
     },
     {
       key: "inFollowUp",
@@ -65,7 +62,6 @@ export function MetricCards({
       hint: "Etapa actual",
       icon: CalendarClock,
       value: formatNumber(metrics.inFollowUp),
-      tone: "lilac",
     },
     {
       key: "notInterested",
@@ -73,7 +69,6 @@ export function MetricCards({
       hint: "Etapa actual",
       icon: ThumbsDown,
       value: formatNumber(metrics.notInterested),
-      tone: "gray",
     },
     {
       key: "converted",
@@ -81,7 +76,6 @@ export function MetricCards({
       hint: periodLabel,
       icon: Trophy,
       value: formatNumber(metrics.converted),
-      tone: "green",
     },
     {
       key: "pendingFollowUps",
@@ -92,7 +86,7 @@ export function MetricCards({
           : "Sin vencidos",
       icon: AlarmClock,
       value: formatNumber(metrics.pendingFollowUps),
-      tone: metrics.overdueFollowUps > 0 ? "red" : "orange",
+      alert: metrics.overdueFollowUps > 0,
       className: "col-span-2",
     },
   ];
@@ -106,7 +100,7 @@ export function MetricCards({
           value={k.value}
           hint={k.hint}
           icon={<k.icon />}
-          tone={k.tone}
+          alert={k.alert}
           className={k.className}
         />
       ))}

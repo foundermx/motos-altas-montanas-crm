@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 
 import { EmptyState } from "@/components/shared/empty-state";
-import { StatCard, type StatTone } from "@/components/shared/stat-card";
+import { StatCard } from "@/components/shared/stat-card";
 import { cn } from "@/lib/utils";
 
 import {
@@ -23,16 +23,9 @@ import { FollowUpItem, type FollowUpItemData } from "./follow-up-item";
 
 const BUCKET_STYLES: Record<AgendaBucket, string> = {
   overdue: "text-destructive",
-  today: "text-(--primary-text)",
+  today: "",
   upcoming: "",
   later: "text-muted-foreground",
-};
-
-const BUCKET_TONES: Record<AgendaBucket, StatTone> = {
-  overdue: "red",
-  today: "orange",
-  upcoming: "blue",
-  later: "lilac",
 };
 
 const BUCKET_ICONS = {
@@ -56,7 +49,6 @@ export function AgendaSummary({ counts }: { counts: Record<AgendaBucket, number>
           label={AGENDA_BUCKET_LABELS[b]}
           value={counts[b]}
           icon={<BucketIcon bucket={b} />}
-          tone={BUCKET_TONES[b]}
         />
       ))}
     </div>
@@ -121,14 +113,14 @@ export function AgendaWeek({ days }: { days: WeekDay<FollowUpItemData>[] }) {
             <div
               key={day.date.toISOString()}
               className={cn(
-                "bg-card/45 ring-card/70 flex min-h-[320px] flex-col rounded-2xl ring-1",
-                today && "bg-card ring-primary/40",
+                "bg-foreground/4 ring-transparent flex min-h-[320px] flex-col rounded-2xl ring-1",
+                today && "bg-card ring-foreground/25",
               )}
             >
               <div
                 className={cn(
                   "px-3 pt-3 pb-1 font-medium capitalize",
-                  today && "text-(--primary-text)",
+                  today && "font-bold",
                 )}
               >
                 {format(day.date, "EEE d", { locale: es })}
@@ -160,7 +152,7 @@ export function AgendaBoard({ buckets }: { buckets: Bucketed<FollowUpItemData> }
         {AGENDA_BUCKETS.map((b) => (
           <section
             key={b}
-            className="bg-card/45 ring-card/70 rounded-group flex min-h-40 flex-col gap-2 p-2 ring-1"
+            className="bg-foreground/4 ring-transparent rounded-group flex min-h-40 flex-col gap-2 p-2 ring-1"
             aria-label={AGENDA_BUCKET_LABELS[b]}
           >
             <h2 className={cn("px-2 pt-1 text-lg font-semibold", BUCKET_STYLES[b])}>

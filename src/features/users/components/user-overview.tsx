@@ -28,21 +28,18 @@ export function UserStatCards({ stats, branchCount }: { stats: UserStats; branch
         value={stats.active}
         hint={`${formatPercent(activePct, 0)} activos`}
         icon={<span className="bg-success size-4 rounded-full" />}
-        tone="green"
       />
       <StatCard
         label="Sucursales"
         value={branchCount}
         hint="Sucursales activas"
         icon={<Building2 />}
-        tone="gray"
       />
       <StatCard
         label="Roles"
         value={stats.roles}
         hint="Roles asignados"
         icon={<ShieldCheck />}
-        tone="violet"
       />
     </div>
   );

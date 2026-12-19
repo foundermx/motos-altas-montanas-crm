@@ -59,21 +59,18 @@ export default async function ActivityPage(props: PageProps<"/activity">) {
             value={stats.actors}
             hint="Realizaron acciones"
             icon={<UserRound />}
-            tone="blue"
           />
           <StatCard
             label="Entidades"
             value={stats.entityTypes}
             hint="Tipos de registros"
             icon={<FileText />}
-            tone="green"
           />
           <StatCard
             label="Hoy"
             value={stats.today}
             hint="Actividades registradas"
             icon={<CalendarDays />}
-            tone="violet"
           />
         </div>
 

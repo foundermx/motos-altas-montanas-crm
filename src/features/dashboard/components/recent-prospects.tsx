@@ -28,7 +28,7 @@ export function RecentProspects({
           <CardTitle>Prospectos recientes</CardTitle>
           <CardDescription>Los últimos registrados, con su último contacto</CardDescription>
         </div>
-        <Link href="/prospects" className="shrink-0 text-lg text-(--primary-text) hover:underline">
+        <Link href="/prospects" className="shrink-0 text-lg font-medium underline-offset-4 hover:underline">
           Ver todos
         </Link>
       </CardHeader>

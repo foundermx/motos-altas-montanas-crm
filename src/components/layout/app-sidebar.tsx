@@ -66,7 +66,7 @@ export async function AppSidebar({ ctx }: { ctx: TenantContext }) {
   };
 
   return (
-    <Sidebar collapsible="icon" className="py-3 pl-3 group-data-[side=left]:border-r-0">
+    <Sidebar collapsible="icon" className="bg-sidebar py-3">
       <SidebarHeader className="pb-2">
         <TenantSwitcher
           tenant={{ id: ctx.tenant.id, name: ctx.tenant.name }}

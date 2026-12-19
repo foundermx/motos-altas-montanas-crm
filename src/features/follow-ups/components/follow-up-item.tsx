@@ -114,7 +114,7 @@ export function FollowUpItem({ item, formContext, compact = false }: Props) {
           <span
             className={cn(
               "bg-card hidden size-10 shrink-0 items-center justify-center rounded-full border @sm:flex",
-              item.isOverdue ? "text-destructive" : "text-primary",
+              item.isOverdue ? "text-destructive" : "text-muted-foreground",
             )}
             aria-hidden
           >

@@ -92,7 +92,7 @@ function SellerCard({ seller: s }: { seller: BlockedSeller }) {
         {s.followUps.length > shown.length ? (
           <Link
             href={`/follow-ups?status=overdue&assignedUserId=${encodeURIComponent(s.userId)}`}
-            className="text-(--primary-text) hover:underline"
+            className="font-medium underline-offset-4 hover:underline"
           >
             Ver los {s.followUps.length} en Seguimientos
           </Link>

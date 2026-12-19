@@ -100,7 +100,7 @@ export function BranchTable({ branches, canCreate, canUpdate }: Props) {
               <Card className="h-full">
                 <CardContent className="flex h-full flex-col gap-5">
                   <div className="flex items-start gap-3">
-                    <span className="bg-card text-primary flex size-12 shrink-0 items-center justify-center rounded-full border">
+                    <span className="bg-muted text-muted-foreground flex size-12 shrink-0 items-center justify-center rounded-full border">
                       <Building2 className="size-6" aria-hidden />
                     </span>
                     <div className="min-w-0 flex-1">

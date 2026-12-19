@@ -21,7 +21,7 @@ export function TodayFollowUps({ data }: { data: TodayData }) {
               : "Seguimientos pendientes para hoy y vencidos"}
           </CardDescription>
         </div>
-        <Link href="/follow-ups" className="shrink-0 text-lg text-(--primary-text) hover:underline">
+        <Link href="/follow-ups" className="shrink-0 text-lg font-medium underline-offset-4 hover:underline">
           Ver todos
         </Link>
       </CardHeader>
@@ -36,7 +36,7 @@ export function TodayFollowUps({ data }: { data: TodayData }) {
             {items.map((f) => (
               <li key={f.id} className="flex items-center gap-3 rounded-2xl border px-4 py-3">
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-full border">
-                  <CalendarClock className="text-primary size-5" aria-hidden />
+                  <CalendarClock className="text-muted-foreground size-5" aria-hidden />
                 </span>
                 <div className="min-w-0 flex-1">
                   <Link

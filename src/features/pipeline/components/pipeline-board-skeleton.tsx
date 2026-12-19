@@ -12,7 +12,7 @@ export function PipelineBoardSkeleton() {
       {COLUMNS.map((cards, i) => (
         <div
           key={i}
-          className="bg-card/45 ring-card/70 rounded-group flex w-[320px] shrink-0 flex-col gap-2.5 p-2.5 ring-1"
+          className="bg-foreground/4 ring-transparent rounded-group flex w-[320px] shrink-0 flex-col gap-2.5 p-2.5 ring-1"
         >
           <div className="flex items-center justify-between px-1 py-1">
             <Skeleton className="h-5 w-24 rounded-full" />

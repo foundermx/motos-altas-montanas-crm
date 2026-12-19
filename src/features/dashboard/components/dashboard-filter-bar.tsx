@@ -20,7 +20,7 @@ const PERIODS: { value: PeriodPreset; label: string }[] = [
 ];
 
 /** Translucent rail holding a filter's label and control, matching the period pills. */
-const RAIL = "bg-card/45 ring-card/70 rounded-rail flex items-center gap-2 p-1.5 pl-5 ring-1";
+const RAIL = "bg-foreground/4 ring-transparent rounded-rail flex items-center gap-2 p-1.5 pl-5 ring-1";
 /** Select or date field as the rail's white pill. */
 const PILL_CONTROL =
   "[&_select]:h-10 [&_select]:rounded-full [&_select]:[corner-shape:round] [&_select]:border-transparent [&_select]:pl-4 [&_select]:text-base";

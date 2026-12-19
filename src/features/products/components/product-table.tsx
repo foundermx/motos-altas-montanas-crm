@@ -117,11 +117,11 @@ export function ProductTable({
               <li key={p.id} className={p.isActive ? undefined : "opacity-60"}>
                 <Card
                   size="sm"
-                  className="stat-glow h-full inset-shadow-(--stat-rim) [--tone:var(--primary)]"
+                  className="h-full"
                 >
                   <CardContent className="flex h-full flex-col gap-4">
                     <div className="flex items-start gap-3">
-                      <span className="bg-card text-primary flex size-11 shrink-0 items-center justify-center rounded-full border">
+                      <span className="bg-muted text-muted-foreground flex size-11 shrink-0 items-center justify-center rounded-full border">
                         <Bike className="size-5" aria-hidden />
                       </span>
                       <div className="min-w-0 flex-1">

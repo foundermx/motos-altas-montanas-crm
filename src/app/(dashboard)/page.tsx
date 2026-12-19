@@ -94,7 +94,7 @@ export default async function DashboardPage(props: PageProps<"/">) {
               </span>
               <Link
                 href={`/prospects?assignedUserId=${UNASSIGNED}`}
-                className="font-medium text-(--primary-text) hover:underline"
+                className="font-medium underline-offset-4 hover:underline"
               >
                 Ver y asignar
               </Link>

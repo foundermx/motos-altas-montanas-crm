@@ -65,7 +65,7 @@ export default async function BranchDetailPage(props: PageProps<"/branches/[id]"
       <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">
         <PageHeader
           leading={
-            <span className="bg-card text-primary flex size-14 shrink-0 items-center justify-center rounded-full">
+            <span className="bg-muted text-muted-foreground flex size-14 shrink-0 items-center justify-center rounded-full">
               <Building2 className="size-7" aria-hidden />
             </span>
           }

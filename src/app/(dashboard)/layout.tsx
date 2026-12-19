@@ -22,11 +22,10 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
       labels={resolveTemperatureLabels(ctx.tenant.settings.temperatureLabels)}
     >
       <IdleGuard idleMinutes={tenantSessionIdleMinutes(ctx.tenant.settings)} />
-      {/* Icon rail: 12px of window frame + 68px for 44px items and a 52px logo with room around them. */}
-      <SidebarProvider style={{ "--sidebar-width-icon": "5rem" } as React.CSSProperties}>
+      {/* Icon rail: 44px items and a 52px logo with room around them. */}
+      <SidebarProvider style={{ "--sidebar-width-icon": "4.25rem" } as React.CSSProperties}>
         <AppSidebar ctx={ctx} />
-        <SidebarInset className="min-w-0 md:p-3 lg:pl-0">{children}</SidebarInset>
-        <div aria-hidden className="app-frame hidden md:block" />
+        <SidebarInset className="min-w-0">{children}</SidebarInset>
       </SidebarProvider>
     </TemperatureLabelsProvider>
   );

@@ -57,7 +57,7 @@ export function PipelineColumn({ column, stages, canMove, canReorder, onMove }: 
       style={{ transform: CSS.Translate.toString(transform), transition }}
       aria-label={`${column.name} (${column.total})`}
       className={cn(
-        "bg-card/45 ring-card/70 rounded-group flex max-h-full w-[320px] shrink-0 snap-start flex-col ring-1",
+        "bg-foreground/4 ring-transparent rounded-group flex max-h-full w-[320px] shrink-0 snap-start flex-col ring-1",
         terminal && "bg-card/25",
         isOver && !fromHere && !draggingColumn && "ring-primary/50 bg-primary/5 ring-2",
         isDragging && "opacity-40",
@@ -107,7 +107,7 @@ export function PipelineColumn({ column, stages, canMove, canReorder, onMove }: 
         {showAll ? (
           <Link
             href={`/prospects?stageId=${column.id}`}
-            className="hover:bg-card inline-flex items-center justify-center gap-1 rounded-full px-3 py-2 text-sm font-medium text-(--primary-text)"
+            className="hover:bg-card inline-flex items-center justify-center gap-1 rounded-full px-3 py-2 text-sm font-medium"
           >
             Ver todos ({column.total})
             <ArrowRight className="size-4" aria-hidden />
