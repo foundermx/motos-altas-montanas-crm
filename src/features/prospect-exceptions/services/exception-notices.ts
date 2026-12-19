@@ -24,3 +24,8 @@ export function exceptionRequestNotice(r: {
     body: `Tiene ${pending}${r.branchName ? ` (${r.branchName})` : ""}. Motivo: ${r.reason ?? "—"}`,
   };
 }
+
+/** The request a notice is about, from either key above. */
+export function exceptionIdFromKey(key: string | null): string | null {
+  return key?.match(/^exception(?:-answer)?:([0-9a-f-]{36})$/)?.[1] ?? null;
+}

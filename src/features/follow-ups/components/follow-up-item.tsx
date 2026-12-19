@@ -114,13 +114,16 @@ export function FollowUpItem({ item, formContext, compact = false, showAssignee 
       )}
     >
       <div
-        className={cn("flex flex-wrap gap-x-4 gap-y-2", compact ? "items-start" : "items-center")}
+        className={cn(
+          "flex flex-wrap items-start gap-x-3 gap-y-2",
+          !compact && "@lg:items-center @lg:gap-x-4",
+        )}
       >
         {/* When, first: the column the eye runs down. Red only means overdue. */}
         <div
           className={cn(
             "shrink-0 leading-tight tabular-nums",
-            compact ? "w-full" : "w-24",
+            compact ? "w-full" : "w-14 @lg:w-24",
             item.isOverdue && "text-destructive",
           )}
           title={formatDateTime(item.dueAt)}

@@ -25,6 +25,7 @@ export type NotificationItem = {
   title: string;
   body: string | null;
   href: string | null;
+  dedupeKey: string | null;
   readAt: Date | null;
   createdAt: Date;
 };
@@ -66,6 +67,7 @@ export async function listMyNotifications(
     title: notifications.title,
     body: notifications.body,
     href: notifications.href,
+    dedupeKey: notifications.dedupeKey,
     readAt: notifications.readAt,
     createdAt: notifications.createdAt,
   };
