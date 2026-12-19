@@ -20,36 +20,44 @@ type Tab = { title: string; href: string; icon: NavIconKey };
 /** Pages with their own fixed bar at the bottom: the lead's actions, the form's Guardar. */
 const OWN_BAR = /^\/prospects\/[^/]+/;
 
+const HOY: Tab = { title: "Hoy", href: "/", icon: "dashboard" };
+const PROSPECTS: Tab = { title: "Prospectos", href: "/prospects", icon: "prospects" };
+const PIPELINE: Tab = { title: "Pipeline", href: "/pipeline", icon: "pipeline" };
+const REQUESTS: Tab = { title: "Autorizaciones", href: "/authorizations", icon: "authorizations" };
+const TEAM: Tab = { title: "Equipo", href: "/users", icon: "users" };
+const PRODUCTS: Tab = { title: "Catálogo", href: "/products", icon: "products" };
+
 /**
- * Bottom bar on phones: the four daily pages and "+" in the middle. `isTeam`: managers get their
- * team instead of the product list. `isAdmin`: they decide rather than capture, so authorizations
- * take the place of the board and "Más" opens the whole menu (products, catalogs, settings…).
+ * Whoever sells gets "+" in the middle; whoever runs the whole organization decides rather than
+ * captures: authorizations take the place of the board and "Más" opens the rest of the menu.
  */
+const TABS = {
+  seller: [HOY, PROSPECTS, PIPELINE, PRODUCTS],
+  manager: [HOY, PROSPECTS, PIPELINE, TEAM],
+  supervisor: [HOY, REQUESTS, TEAM, PROSPECTS],
+  admin: [HOY, PROSPECTS, REQUESTS, TEAM],
+} satisfies Record<string, Tab[]>;
+
+/** Bottom bar on phones: the daily pages of each kind of user. */
 export function MobileNav({
-  isTeam,
-  isAdmin,
+  variant,
   canCreate,
+  pendingRequests,
 }: {
-  isTeam: boolean;
-  isAdmin: boolean;
+  variant: keyof typeof TABS;
   canCreate: boolean;
+  /** Authorization requests waiting for an answer. */
+  pendingRequests: number;
 }) {
   const pathname = usePathname();
   const { openMobile, setOpenMobile } = useSidebar();
   if (OWN_BAR.test(pathname)) return null;
 
-  const tabs: Tab[] = [
-    { title: "Hoy", href: "/", icon: "dashboard" },
-    { title: "Prospectos", href: "/prospects", icon: "prospects" },
-    isAdmin
-      ? { title: "Autorizaciones", href: "/authorizations", icon: "authorizations" }
-      : { title: "Pipeline", href: "/pipeline", icon: "pipeline" },
-    isTeam
-      ? { title: "Equipo", href: "/users", icon: "users" }
-      : { title: "Catálogo", href: "/products", icon: "products" },
-  ];
+  const tabs: Tab[] = TABS[variant];
+  const hasMore = variant === "supervisor" || variant === "admin";
   const item = ({ title, href, icon }: Tab) => {
     const Icon = NAV_ICONS[icon];
+    const waiting = href === REQUESTS.href ? pendingRequests : 0;
     const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
     return (
       <Link
@@ -60,11 +68,17 @@ export function MobileNav({
       >
         <span
           className={cn(
-            "flex h-7 w-12 items-center justify-center rounded-full",
+            "relative flex h-7 w-12 items-center justify-center rounded-full",
             active && "bg-(image:--sidebar-active) text-(--primary-text)",
           )}
         >
           <Icon className="size-5" aria-hidden />
+          {waiting > 0 ? (
+            <span className="bg-destructive absolute -top-1 right-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1 text-[0.6875rem] font-semibold text-white">
+              {waiting > 99 ? "99+" : waiting}
+              <span className="sr-only"> pendientes</span>
+            </span>
+          ) : null}
         </span>
         {title}
       </Link>
@@ -77,7 +91,7 @@ export function MobileNav({
       className="bg-background/80 fixed inset-x-0 bottom-0 z-30 flex h-[calc(4rem+env(safe-area-inset-bottom))] items-stretch border-t px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
     >
       {tabs.slice(0, 2).map(item)}
-      {canCreate && !isAdmin ? (
+      {canCreate && !hasMore ? (
         <Link
           href="/prospects/new"
           aria-label="Nuevo prospecto"
@@ -87,7 +101,7 @@ export function MobileNav({
         </Link>
       ) : null}
       {tabs.slice(2).map(item)}
-      {isAdmin ? (
+      {hasMore ? (
         <button
           type="button"
           onClick={() => setOpenMobile(true)}
