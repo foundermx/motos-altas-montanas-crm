@@ -13,24 +13,13 @@ import {
   AgendaSummary,
   AgendaWeek,
 } from "@/features/follow-ups/components/agenda-views";
-import type { FollowUpItemData } from "@/features/follow-ups/components/follow-up-item";
-import { overdueCutoff } from "@/features/follow-ups/queries/count-overdue-follow-ups";
-import {
-  AGENDA_MAX_ITEMS,
-  listAgenda,
-  type AgendaItem,
-} from "@/features/follow-ups/queries/list-agenda";
+import { AGENDA_MAX_ITEMS, listAgenda } from "@/features/follow-ups/queries/list-agenda";
+import { agendaItemData } from "@/features/follow-ups/services/agenda-item-data";
 import {
   bucketFollowUps,
   groupByWeekDay,
-  isOverdue,
   weekStartOf,
 } from "@/features/follow-ups/services/bucket-follow-ups";
-import {
-  isOverdueLocked,
-  overdueReschedulesLeft,
-  tenantFollowUpRescheduleDays,
-} from "@/features/follow-ups/services/follow-up-limits";
 import { resolveAgendaFilters } from "@/features/follow-ups/services/resolve-agenda-filters";
 import { can } from "@/lib/permissions/can";
 import { getDataScope } from "@/lib/permissions/scope";
@@ -55,28 +44,7 @@ export default async function FollowUpsPage(props: PageProps<"/follow-ups">) {
   ]);
   const isSeller = getDataScope(ctx).kind === "own";
 
-  const cutoff = overdueCutoff(ctx, now);
-  const rescheduleMaxDays = tenantFollowUpRescheduleDays(ctx.tenant.settings);
-  const toItem = (r: AgendaItem): FollowUpItemData => ({
-    id: r.id,
-    title: r.title,
-    status: r.status,
-    dueAt: r.dueAt,
-    completedAt: r.completedAt,
-    notes: r.notes,
-    typeId: null,
-    typeLabel: r.typeLabel,
-    assignedUserId: r.assignedUserId,
-    assignedUserName: r.assignedUserName,
-    assignedUserImage: r.assignedUserImage,
-    isOverdue: r.status === "pending" && isOverdue(r.dueAt, now),
-    canManage: true,
-    overdueLocked: isOverdueLocked(ctx, r, cutoff),
-    rescheduleMaxDays,
-    overdueReschedulesLeft: overdueReschedulesLeft(r.overdueRescheduleCount),
-    prospect: { id: r.prospectId, name: r.prospectName, phone: r.prospectPhone },
-  });
-  const items = result.items.map(toItem);
+  const items = result.items.map((r) => agendaItemData(ctx, r, now));
 
   return (
     <>

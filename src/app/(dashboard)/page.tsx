@@ -21,6 +21,8 @@ import {
   parseDashboardFilters,
   resolveDashboardFilters,
 } from "@/features/dashboard/schemas/dashboard-filters-schema";
+import { CreationBlockedBanner } from "@/features/prospect-exceptions/components/new-prospect-button";
+import { getCreationBlock } from "@/features/prospect-exceptions/queries/get-creation-block";
 import { countUnassignedProspects } from "@/features/prospects/queries/count-unassigned-prospects";
 import { UNASSIGNED } from "@/features/prospects/schemas/prospect-filters-schema";
 import { getSellerOptions } from "@/features/users/queries/get-assignable-users";
@@ -43,11 +45,12 @@ export default async function DashboardPage(props: PageProps<"/">) {
   const input = parseDashboardFilters(sp);
 
   // Filter options respect the actor's scope (and double as the allow-list for the user filter).
-  const [branchOptions, userOptions, unassigned] = await Promise.all([
+  const [branchOptions, userOptions, unassigned, blocked] = await Promise.all([
     showBranch ? getBranchOptions(ctx) : Promise.resolve([]),
     showUser ? getSellerOptions(ctx) : Promise.resolve([]),
     // Old leads without a seller: nobody gets them in their agenda until a manager assigns them.
     can(ctx, "prospects:assign") ? countUnassignedProspects(ctx) : Promise.resolve(0),
+    getCreationBlock(ctx),
   ]);
   const filters = resolveDashboardFilters(
     ctx,
@@ -81,6 +84,8 @@ export default async function DashboardPage(props: PageProps<"/">) {
           showBranch={showBranch}
           showUser={showUser}
         />
+
+        {blocked ? <CreationBlockedBanner blocked={blocked} /> : null}
 
         {unassigned > 0 ? (
           <Alert>

@@ -7,8 +7,11 @@ import { PageHeader } from "@/components/shared/page-header";
 import { getBranchOptions } from "@/features/branches/queries/get-branches";
 import { getActiveStages } from "@/features/catalogs/queries/get-catalog-options";
 import { getProductOptions } from "@/features/products/queries/get-product-options";
-import { NewProspectButton } from "@/features/prospect-exceptions/components/new-prospect-button";
-import { getCreationGate } from "@/features/prospect-exceptions/services/creation-gate";
+import {
+  CreationBlockedBanner,
+  NewProspectButton,
+} from "@/features/prospect-exceptions/components/new-prospect-button";
+import { getCreationBlock } from "@/features/prospect-exceptions/queries/get-creation-block";
 import { ProspectFilters } from "@/features/prospects/components/prospect-filters";
 import { ProspectTable } from "@/features/prospects/components/prospect-table";
 import { listProspects } from "@/features/prospects/queries/list-prospects";
@@ -34,22 +37,14 @@ export default async function ProspectsPage(props: PageProps<"/prospects">) {
   const scope = getDataScope(ctx);
   const canCreate = can(ctx, "prospects:create");
 
-  const [result, branches, sellers, stages, products, gate] = await Promise.all([
+  const [result, branches, sellers, stages, products, blocked] = await Promise.all([
     listProspects(ctx, filters),
     getBranchOptions(ctx),
     scope.kind === "own" ? Promise.resolve([]) : getSellerOptions(ctx),
     getActiveStages(ctx),
     getProductOptions(ctx),
-    canCreate ? getCreationGate(ctx) : null,
+    getCreationBlock(ctx),
   ]);
-
-  const blocked =
-    gate?.kind === "blocked"
-      ? {
-          overdue: gate.overdue,
-          pendingRequestAt: gate.pendingRequest?.createdAt.toISOString() ?? null,
-        }
-      : null;
 
   return (
     <>
@@ -71,6 +66,7 @@ export default async function ProspectsPage(props: PageProps<"/prospects">) {
             </>
           }
         />
+        {blocked ? <CreationBlockedBanner blocked={blocked} /> : null}
         <ProspectFilters
           branches={
             scope.kind === "tenant" ? branches.map((b) => ({ value: b.id, label: b.name })) : null

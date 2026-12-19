@@ -25,6 +25,7 @@ export type AgendaItem = {
   overdueRescheduleCount: number;
   completedAt: Date | null;
   notes: string | null;
+  typeId: string | null;
   typeLabel: string | null;
   assignedUserId: string;
   assignedUserName: string;
@@ -111,6 +112,7 @@ export async function listAgenda(
         overdueRescheduleCount: followUps.overdueRescheduleCount,
         completedAt: followUps.completedAt,
         notes: followUps.notes,
+        typeId: followUps.typeId,
         typeLabel: catalogItems.label,
         assignedUserId: followUps.assignedUserId,
         assignedUserName: users.name,
