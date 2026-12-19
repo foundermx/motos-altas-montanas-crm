@@ -153,7 +153,7 @@ test.describe("dashboard y último contacto", () => {
       .locator("[data-slot=card]")
       .filter({ hasText: "Perdidos (no interesados)" });
     await expect(funnel.locator(".recharts-label-list text")).toHaveCount(5);
-    await expect(page.getByTestId("metric-cards").getByText(/^\d+ de \d+ nuevos$/)).toBeVisible();
+    await expect(page.getByText(/^\d+ de \d+ nuevos? ya (es|son) venta$/)).toBeVisible();
   });
 });
 

@@ -22,7 +22,41 @@ export async function login(page: Page, email: string) {
 }
 
 /**
- * First sign-in of a member created with a temporary password (typed by whoever added them):
+ * An admin adds a seller; returns the invitation link shown at the end (it replaces the initial
+ * password). Expects the admin signed in.
+ */
+export async function inviteSeller(
+  page: Page,
+  m: { name: string; email: string; branch: string },
+): Promise<string> {
+  await page.goto("/users");
+  await page.getByRole("button", { name: "Nuevo usuario" }).first().click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByLabel("Nombre").fill(m.name);
+  await sheet.getByLabel("Correo").fill(m.email);
+  await sheet.getByLabel("Rol").click();
+  await page.getByRole("option", { name: "Vendedor", exact: true }).click();
+  await sheet.getByLabel("Sucursal").click();
+  await page.getByRole("option", { name: m.branch }).click();
+  await sheet.getByRole("button", { name: "Crear e invitar" }).click();
+  const link = await page.getByLabel("Enlace de invitación").inputValue();
+  await page.getByRole("button", { name: "Listo" }).click();
+  return link;
+}
+
+/** The invited member picks their password and lands in the app, signed in. */
+export async function acceptInvite(page: Page, link: string, password: string) {
+  await page.context().clearCookies();
+  await page.goto(new URL(link).pathname);
+  await page.getByLabel("Crea tu contraseña").fill(password);
+  await page.getByLabel("Repite la contraseña").fill(password);
+  await page.getByRole("button", { name: "Entrar al CRM" }).click();
+  await page.waitForURL((url) => url.pathname === "/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+}
+
+/**
+ * First sign-in with a temporary password (an admin reset it):
  * the app sends them to /change-password before anything else.
  */
 export async function loginFirstTime(page: Page, email: string, ownPassword: string) {

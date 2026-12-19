@@ -89,7 +89,7 @@ export function UserTable({
               <TableBody>
                 {rows.map((r) => (
                   <TableRow key={r.membershipId} className={r.isActive ? undefined : "opacity-60"}>
-                    <TableCell className="whitespace-normal @max-[36rem]:w-full @max-[36rem]:max-w-0">
+                    <TableCell className="max-w-64 whitespace-normal @max-[36rem]:w-full @max-[36rem]:max-w-0">
                       <div className="flex min-w-0 items-center gap-3">
                         <UserAvatar
                           name={r.name}
