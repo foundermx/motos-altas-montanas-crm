@@ -27,7 +27,6 @@ import { applyFieldErrors } from "@/lib/forms/apply-field-errors";
 import { createStage, updateStage } from "../actions/stage-actions";
 import { CATEGORY_OPTIONS } from "../category-labels";
 import { stageFormSchema, type StageFormValues } from "../schemas/stage-schema";
-import { ColorField } from "./color-field";
 
 export type StageFormData = {
   id: string;
@@ -69,7 +68,6 @@ function StageForm({ stage, onDone }: { stage?: StageFormData | null; onDone: ()
     resolver: zodResolver(stageFormSchema),
     defaultValues: {
       name: stage?.name ?? "",
-      color: stage?.color ?? "#3b82f6",
       category: stage?.category ?? "new",
       isDefault: stage?.isDefault ?? false,
     },
@@ -108,41 +106,23 @@ function StageForm({ stage, onDone }: { stage?: StageFormData | null; onDone: ()
             </Field>
           )}
         />
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Controller
-            control={form.control}
-            name="color"
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="stage-color">Color</FieldLabel>
-                <ColorField
-                  id="stage-color"
-                  value={field.value}
-                  onChange={field.onChange}
-                  invalid={fieldState.invalid}
-                />
-                {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
-              </Field>
-            )}
-          />
-          <Controller
-            control={form.control}
-            name="category"
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="stage-category">Categoría</FieldLabel>
-                <OptionSelect
-                  id="stage-category"
-                  value={field.value}
-                  onChange={field.onChange}
-                  options={CATEGORY_OPTIONS}
-                  invalid={fieldState.invalid}
-                />
-                {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
-              </Field>
-            )}
-          />
-        </div>
+        <Controller
+          control={form.control}
+          name="category"
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor="stage-category">Categoría</FieldLabel>
+              <OptionSelect
+                id="stage-category"
+                value={field.value}
+                onChange={field.onChange}
+                options={CATEGORY_OPTIONS}
+                invalid={fieldState.invalid}
+              />
+              {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
+            </Field>
+          )}
+        />
         <Controller
           control={form.control}
           name="isDefault"

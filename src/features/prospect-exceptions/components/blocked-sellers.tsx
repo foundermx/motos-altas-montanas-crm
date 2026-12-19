@@ -14,9 +14,9 @@ import type { BlockedSeller } from "../queries/list-blocked-sellers";
 const MAX_SHOWN = 5;
 
 const ACCESS: Record<BlockedSeller["access"], { label: string; color: string }> = {
-  blocked: { label: "Bloqueado", color: "#ef4444" },
-  requested: { label: "Bloqueado · pidió autorización", color: "#f59e0b" },
-  authorized: { label: "Autorizado: 1 alta hoy", color: "#22c55e" },
+  blocked: { label: "Bloqueado", color: "var(--destructive)" },
+  requested: { label: "Bloqueado · pidió autorización", color: "var(--temp-warm)" },
+  authorized: { label: "Autorizado: 1 alta hoy", color: "var(--success)" },
 };
 
 /** Who is blocked from registering prospects right now, and the overdue follow-ups behind it. */

@@ -792,16 +792,19 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
                         type="button"
                         role="radio"
                         aria-checked={selected}
-                        variant={selected ? "default" : "outline"}
-                        size="sm"
+                        variant="outline"
+                        className={cn(
+                          selected &&
+                            "border-foreground bg-foreground text-background hover:bg-foreground/90 hover:text-background",
+                        )}
                         disabled={approved && t === "cold"}
                         onClick={() => pickTemperature(t)}
-                        style={
-                          selected
-                            ? { backgroundColor: temperatureLabels[t].color, color: "white" }
-                            : undefined
-                        }
                       >
+                        <span
+                          className="size-2.5 rounded-full"
+                          style={{ backgroundColor: temperatureLabels[t].color }}
+                          aria-hidden
+                        />
                         {temperatureLabels[t].label}
                       </Button>
                     );

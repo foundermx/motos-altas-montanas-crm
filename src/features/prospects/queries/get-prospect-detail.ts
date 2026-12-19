@@ -4,6 +4,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 
 import { db } from "@/db/client";
 import type { PipelineStageCategory } from "@/db/schema/catalogs";
+import { stageColor } from "@/features/catalogs/stage-color";
 import { hasContactSql } from "@/features/interactions/queries/contact-interactions";
 import {
   prospects,
@@ -134,7 +135,7 @@ export async function getProspectDetail(
       updatedAt: true,
     },
     with: {
-      stage: { columns: { id: true, name: true, color: true, category: true, isActive: true } },
+      stage: { columns: { id: true, name: true, category: true, isActive: true } },
       branch: { columns: { id: true, name: true } },
       assignedUser: { columns: { id: true, name: true, email: true, image: true } },
       createdBy: { columns: { id: true, name: true } },
@@ -201,7 +202,7 @@ export async function getProspectDetail(
     deletableNow: canDeleteProspectNow(retentionActivityAt, deleteAfterMonths, new Date()),
     isConverted: row.stage.category === "converted",
     hasContact: activity?.hasContact ?? false,
-    stage: row.stage,
+    stage: { ...row.stage, color: stageColor(row.stage.category) },
     branch: row.branch,
     assignedUser: row.assignedUser,
     createdBy: row.createdBy,

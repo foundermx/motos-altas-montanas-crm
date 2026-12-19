@@ -83,10 +83,22 @@
   --border: oklch(0.91 0.008 70);
   --input: oklch(0.91 0.008 70);
   --ring: oklch(0.728 0.186 52.3);
-  --chart-1: oklch(0.728 0.186 52.3);
+  /* Semantic palette. Stages: one neutral family that gains accent as the lead advances; green only
+     for a sale, gray for a lost lead. Temperature: blue, amber, red. Brand orange is never a state
+     and red otherwise means overdue or error. */
+  --stage-new: oklch(0.74 0.015 290);
+  --stage-contacted: oklch(0.68 0.06 290);
+  --stage-interested: oklch(0.6 0.12 290);
+  --stage-follow_up: oklch(0.5 0.18 290);
+  --stage-converted: oklch(0.6 0.16 150);
+  --stage-not_interested: oklch(0.6 0 0);
+  --temp-cold: oklch(0.6 0.18 258);
+  --temp-warm: oklch(0.76 0.16 75);
+  --temp-hot: oklch(0.6 0.22 27);
+  --chart-1: var(--stage-interested);
   --chart-2: oklch(0.3 0.004 60);
   --chart-3: oklch(0.675 0.164 301.3);
-  --chart-4: oklch(0.505 0.209 290.5);
+  --chart-4: oklch(0.65 0.1 220);
   --chart-5: oklch(0.55 0.16 40);
   --corner: 1;
   --radius: calc(1.25rem * var(--corner));
@@ -134,10 +146,19 @@
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.728 0.186 52.3);
-  --chart-1: oklch(0.728 0.186 52.3);
+  --stage-new: oklch(0.55 0.015 290);
+  --stage-contacted: oklch(0.6 0.06 290);
+  --stage-interested: oklch(0.67 0.12 290);
+  --stage-follow_up: oklch(0.74 0.15 290);
+  --stage-converted: oklch(0.74 0.17 150);
+  --stage-not_interested: oklch(0.6 0 0);
+  --temp-cold: oklch(0.68 0.15 258);
+  --temp-warm: oklch(0.8 0.15 78);
+  --temp-hot: oklch(0.68 0.19 25);
+  --chart-1: var(--stage-interested);
   --chart-2: oklch(0.78 0.006 70);
   --chart-3: oklch(0.7 0.14 301);
-  --chart-4: oklch(0.622 0.182 293.3);
+  --chart-4: oklch(0.72 0.1 220);
   --chart-5: oklch(0.58 0.16 40);
   --sidebar: oklch(0.11 0.004 60);
   --sidebar-foreground: oklch(0.93 0.008 70);
@@ -233,7 +254,7 @@
   /* Translucent rail of filters on the panel; its controls read as white pills, as on the
      dashboard. The layout (flex or grid) comes from the element that uses it. */
   .filter-rail {
-    @apply bg-foreground/4 ring-transparent rounded-rail gap-1.5 p-1.5 ring-1;
+    @apply bg-foreground/4 rounded-rail gap-1.5 p-1.5 ring-1 ring-transparent;
     corner-shape: round;
 
     & [data-slot="input"],

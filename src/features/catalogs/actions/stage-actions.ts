@@ -26,7 +26,7 @@ import {
   sortOrderFor,
 } from "../services/stage-rules";
 
-const AUDITED_FIELDS = ["name", "color", "category", "isDefault"] as const;
+const AUDITED_FIELDS = ["name", "category", "isDefault"] as const;
 
 function revalidate() {
   revalidatePath("/catalogs");
@@ -62,7 +62,6 @@ export async function createStage(input: unknown) {
             .values({
               tenantId: ctx.tenantId,
               name: input.name,
-              color: input.color,
               category: input.category,
               isDefault: input.isDefault || existing.length === 0,
               sortOrder: sortOrderFor(existing.length),
@@ -117,7 +116,6 @@ export async function updateStage(input: unknown) {
             .update(pipelineStages)
             .set({
               name: fields.name,
-              color: fields.color,
               category: fields.category,
               isDefault: fields.isDefault,
             })

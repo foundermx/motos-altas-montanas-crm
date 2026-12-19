@@ -11,7 +11,7 @@ import { runAction } from "@/lib/actions/run-action";
 
 import { temperatureLabelsSchema } from "../schemas/temperature-labels-schema";
 
-/** Renames/recolors the three temperature levels of the tenant (levels and rules stay fixed). */
+/** Renames the three temperature levels of the tenant (levels and rules stay fixed). */
 export async function updateTemperatureLabels(input: unknown) {
   return runAction(
     {
@@ -32,10 +32,10 @@ export async function updateTemperatureLabels(input: unknown) {
           const changes: AuditChanges = {};
           for (const t of TEMPERATURES) {
             const [from, to] = [previous[t], input[t]];
-            if (from.label === to.label && from.color === to.color) continue;
+            if (from.label === to.label) continue;
             changes[`temperature.${t}` as const] = {
-              from: `${from.label} ${from.color}`,
-              to: `${to.label} ${to.color}`,
+              from: from.label,
+              to: to.label,
             };
           }
           await recordActivity(tx, {

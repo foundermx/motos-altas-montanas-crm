@@ -23,7 +23,7 @@ import {
 import { assertCanDeactivateCatalogItem } from "../services/catalog-item-rules";
 import { assertValidReorder, sortOrderFor } from "../services/stage-rules";
 
-const AUDITED_FIELDS = ["label", "color", "stageId"] as const;
+const AUDITED_FIELDS = ["label", "stageId"] as const;
 
 /** "Lleva a la etapa": outcomes only, a stage of this tenant an outcome may lead to. */
 async function outcomeStageId(
@@ -59,7 +59,6 @@ export async function createCatalogItem(input: unknown) {
               tenantId: ctx.tenantId,
               type: input.type,
               label: input.label,
-              color: input.color,
               stageId,
               sortOrder: sortOrderFor(existing.length),
             })
@@ -95,7 +94,7 @@ export async function updateCatalogItem(input: unknown) {
           const before = await getCatalogItemOrThrow(ctx, input.type, input.id, tx);
           await tx
             .update(catalogItems)
-            .set({ label: input.label, color: input.color, stageId })
+            .set({ label: input.label, stageId })
             .where(and(eq(catalogItems.id, input.id), eq(catalogItems.tenantId, ctx.tenantId)));
           await recordActivity(tx, {
             tenantId: ctx.tenantId,
@@ -104,11 +103,7 @@ export async function updateCatalogItem(input: unknown) {
             entityType: "catalog_item",
             entityId: input.id,
             entityLabel: input.label,
-            changes: diffChanges(
-              before,
-              { label: input.label, color: input.color, stageId },
-              AUDITED_FIELDS,
-            ),
+            changes: diffChanges(before, { label: input.label, stageId }, AUDITED_FIELDS),
             metadata: { type: input.type },
           });
         });

@@ -8,8 +8,9 @@ import type { TenantSettings } from "@/db/schema/tenants";
 
 /**
  * Spanish labels for prospect enums (safe for client use). Internal keys never change.
- * Temperature labels/colors below are the DEFAULTS; each tenant may rename/recolor the three
- * levels (`tenants.settings.temperatureLabels`) — resolve them with `resolveTemperatureLabels`.
+ * Temperature labels below are the DEFAULTS; each tenant may rename the three levels
+ * (`tenants.settings.temperatureLabels`) — resolve them with `resolveTemperatureLabels`. Their
+ * colors are fixed tokens (blue, amber, red), so a stored custom color is ignored.
  */
 export const TEMPERATURE_LABELS: Record<LeadTemperature, string> = {
   cold: "Frío",
@@ -18,16 +19,16 @@ export const TEMPERATURE_LABELS: Record<LeadTemperature, string> = {
 };
 
 export const TEMPERATURE_COLORS: Record<LeadTemperature, string> = {
-  cold: "#3b82f6",
-  warm: "#f59e0b",
-  hot: "#ef4444",
+  cold: "var(--temp-cold)",
+  warm: "var(--temp-warm)",
+  hot: "var(--temp-hot)",
 };
 
 export const TEMPERATURES = Object.keys(TEMPERATURE_LABELS) as LeadTemperature[];
 
 export type TemperatureLabels = Record<LeadTemperature, { label: string; color: string }>;
 
-/** Effective names/colors of a tenant (defaults for anything not customized). */
+/** Effective names of a tenant (defaults for anything not customized). */
 export function resolveTemperatureLabels(
   custom: TenantSettings["temperatureLabels"] | undefined,
 ): TemperatureLabels {
@@ -36,7 +37,7 @@ export function resolveTemperatureLabels(
       t,
       {
         label: custom?.[t]?.label?.trim() || TEMPERATURE_LABELS[t],
-        color: custom?.[t]?.color || TEMPERATURE_COLORS[t],
+        color: TEMPERATURE_COLORS[t],
       },
     ]),
   ) as TemperatureLabels;

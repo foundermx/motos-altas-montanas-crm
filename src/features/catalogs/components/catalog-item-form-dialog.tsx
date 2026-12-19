@@ -27,7 +27,6 @@ import { applyFieldErrors } from "@/lib/forms/apply-field-errors";
 import { createCatalogItem, updateCatalogItem } from "../actions/catalog-item-actions";
 import { CATALOG_TYPE_SINGULAR } from "../catalog-type-labels";
 import { catalogItemFormSchema, type CatalogItemFormValues } from "../schemas/catalog-item-schema";
-import { ColorField } from "./color-field";
 
 export type CatalogItemFormData = {
   id: string;
@@ -87,7 +86,6 @@ function CatalogItemForm({
     resolver: zodResolver(catalogItemFormSchema),
     defaultValues: {
       label: item?.label ?? "",
-      color: item?.color ?? "",
       stageId: item?.stageId ?? "",
     },
   });
@@ -121,23 +119,6 @@ function CatalogItemForm({
             <Field data-invalid={fieldState.invalid}>
               <FieldLabel htmlFor="ci-label">Etiqueta</FieldLabel>
               <Input id="ci-label" {...field} autoFocus aria-invalid={fieldState.invalid} />
-              {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
-            </Field>
-          )}
-        />
-        <Controller
-          control={form.control}
-          name="color"
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="ci-color">Color (opcional)</FieldLabel>
-              <ColorField
-                id="ci-color"
-                value={field.value ?? ""}
-                onChange={field.onChange}
-                invalid={fieldState.invalid}
-                allowEmpty
-              />
               {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
             </Field>
           )}

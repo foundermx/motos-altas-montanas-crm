@@ -5,6 +5,7 @@ import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { db, type DbExecutor } from "@/db/client";
 import { pipelineStages, type PipelineStage } from "@/db/schema/catalogs";
 import { prospects } from "@/db/schema/prospects";
+import { stageColorSql } from "@/features/catalogs/stage-color";
 import { assertCan } from "@/lib/permissions/can";
 import type { TenantContext } from "@/lib/tenant/types";
 
@@ -38,7 +39,7 @@ export async function listStagesWithUsage(ctx: TenantContext): Promise<StageWith
     .select({
       id: pipelineStages.id,
       name: pipelineStages.name,
-      color: pipelineStages.color,
+      color: stageColorSql(pipelineStages.category),
       category: pipelineStages.category,
       sortOrder: pipelineStages.sortOrder,
       isDefault: pipelineStages.isDefault,

@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { StatusBadge } from "@/components/shared/status-badge";
 import { formatFolio, type TemperatureLabels } from "@/features/prospects/prospect-labels";
 import { cn } from "@/lib/utils";
 import { formatDate } from "@/lib/utils/format";
@@ -27,11 +28,9 @@ export function TemperatureTransitionsList({
           return (
             <li key={`${t.from}-${t.to}`} className="flex items-center justify-between text-sm">
               <span>
-                <span style={{ color: labels[t.from].color }}>{labels[t.from].label}</span>
-                <span className={cn("mx-1.5", up ? "text-emerald-600" : "text-destructive")}>
-                  {up ? "↑" : "↓"}
-                </span>
-                <span style={{ color: labels[t.to].color }}>{labels[t.to].label}</span>
+                <StatusBadge label={labels[t.from].label} color={labels[t.from].color} size="sm" />
+                <span className={cn("mx-1.5", "text-muted-foreground")}>{up ? "↑" : "↓"}</span>
+                <StatusBadge label={labels[t.to].label} color={labels[t.to].color} size="sm" />
               </span>
               <span className="font-medium tabular-nums">{t.count}</span>
             </li>

@@ -23,6 +23,7 @@ import { pipelineStages, type PipelineStageCategory } from "@/db/schema/catalogs
 import { followUps } from "@/db/schema/follow-ups";
 import { products } from "@/db/schema/products";
 import { prospectProducts, prospects, type LeadTemperature } from "@/db/schema/prospects";
+import { stageColorSql } from "@/features/catalogs/stage-color";
 import { getSellerOptions } from "@/features/users/queries/get-assignable-users";
 import { isOpenLead } from "@/features/dashboard/queries/shared";
 import { resolveBranchFilter, scopeCondition } from "@/lib/permissions/scope";
@@ -228,7 +229,7 @@ export async function listProspects(
         assignedUserName: users.name,
         stageId: pipelineStages.id,
         stageName: pipelineStages.name,
-        stageColor: pipelineStages.color,
+        stageColor: stageColorSql(pipelineStages.category),
         stageCategory: pipelineStages.category,
         primaryProductName: productSummarySql(products.name, prospects.id),
         lastContactAt: prospects.lastContactAt,

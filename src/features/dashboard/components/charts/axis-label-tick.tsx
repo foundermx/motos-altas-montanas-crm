@@ -17,7 +17,14 @@ export function AxisLabelTick({ x, y, textAnchor = "end", payload }: Props) {
   const value = String(payload?.value ?? "");
   const label = value.length > MAX_CHARS ? `${value.slice(0, MAX_CHARS - 1)}…` : value;
   return (
-    <text x={x} y={y} dy="0.355em" textAnchor={textAnchor} fontSize={12}>
+    <text
+      x={x}
+      y={y}
+      dy="0.355em"
+      textAnchor={textAnchor}
+      fontSize={12}
+      className="fill-foreground"
+    >
       {label !== value ? <title>{value}</title> : null}
       {label}
     </text>
