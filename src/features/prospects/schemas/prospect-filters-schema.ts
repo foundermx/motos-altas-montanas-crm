@@ -54,6 +54,8 @@ export const prospectFiltersSchema = z.object({
     emptyToUndefined,
     z.enum(leadTemperatureEnum.enumValues).optional().catch(undefined),
   ),
+  /** `1`: open leads without contact for more than `UNTOUCHED_DAYS` ("sin tocar"). */
+  untouched: z.preprocess(emptyToUndefined, z.literal("1").optional().catch(undefined)),
   period: z.preprocess(emptyToUndefined, periodPresetSchema.optional().catch(undefined)),
   from: z.preprocess(emptyToUndefined, dateOnlySchema.optional().catch(undefined)),
   to: z.preprocess(emptyToUndefined, dateOnlySchema.optional().catch(undefined)),
@@ -72,6 +74,7 @@ export const DEFAULT_PROSPECT_FILTERS: ProspectFilters = {
   stageId: undefined,
   productId: undefined,
   temperature: undefined,
+  untouched: undefined,
   period: undefined,
   from: undefined,
   to: undefined,
@@ -89,6 +92,7 @@ export const PROSPECT_FILTER_KEYS = [
   "stageId",
   "productId",
   "temperature",
+  "untouched",
   "period",
   "from",
   "to",
@@ -115,6 +119,7 @@ export function hasActiveProspectFilters(filters: ProspectFilters): boolean {
     filters.stageId ||
     filters.productId ||
     filters.temperature ||
+    filters.untouched ||
     filters.period ||
     filters.from ||
     filters.to,

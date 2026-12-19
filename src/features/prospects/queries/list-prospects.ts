@@ -24,6 +24,7 @@ import { followUps } from "@/db/schema/follow-ups";
 import { products } from "@/db/schema/products";
 import { prospectProducts, prospects, type LeadTemperature } from "@/db/schema/prospects";
 import { getSellerOptions } from "@/features/users/queries/get-assignable-users";
+import { isOpenLead } from "@/features/dashboard/queries/shared";
 import { resolveBranchFilter, scopeCondition } from "@/lib/permissions/scope";
 import type { TenantContext } from "@/lib/tenant/types";
 import { resolvePeriod, type DateRange } from "@/lib/utils/date-range";
@@ -34,6 +35,7 @@ import {
   type ProspectFilters,
   type ProspectSortField,
 } from "../schemas/prospect-filters-schema";
+import { UNTOUCHED_DAYS } from "../services/untouched";
 import { productSummarySql } from "./product-summary";
 
 export type ProspectListItem = {
@@ -165,6 +167,13 @@ export async function listProspects(
     );
   }
   if (filters.temperature) conditions.push(eq(prospects.temperature, filters.temperature));
+  if (filters.untouched) {
+    // Never contacted counts from its alta day.
+    conditions.push(
+      isOpenLead,
+      sql`coalesce(${prospects.lastContactAt}, ${prospects.createdAt}) < now() - make_interval(days => ${UNTOUCHED_DAYS}::int)`,
+    );
+  }
 
   const range = resolveProspectDateRange(filters, new Date(), tenantTimeZone(ctx));
   if (range) {

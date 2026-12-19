@@ -70,6 +70,8 @@ type Props = {
   /** Needed for edit; omit when the item cannot be managed. */
   formContext?: FollowUpFormContext | null;
   compact?: boolean;
+  /** Off where every item is the reader's own. */
+  showAssignee?: boolean;
 };
 
 const STATUS_LABEL = {
@@ -78,7 +80,7 @@ const STATUS_LABEL = {
   cancelled: "Cancelado",
 } as const;
 
-export function FollowUpItem({ item, formContext, compact = false }: Props) {
+export function FollowUpItem({ item, formContext, compact = false, showAssignee = true }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [editOpen, setEditOpen] = useState(false);
@@ -156,14 +158,16 @@ export function FollowUpItem({ item, formContext, compact = false }: Props) {
                 ? `Vencido · ${formatRelative(item.dueAt)}`
                 : formatDateTime(item.dueAt)}
             </span>
-            <span className="inline-flex items-center gap-1">
-              <UserAvatar
-                name={item.assignedUserName}
-                image={item.assignedUserImage}
-                className="size-5"
-              />
-              {item.assignedUserName}
-            </span>
+            {showAssignee ? (
+              <span className="inline-flex items-center gap-1">
+                <UserAvatar
+                  name={item.assignedUserName}
+                  image={item.assignedUserImage}
+                  className="size-5"
+                />
+                {item.assignedUserName}
+              </span>
+            ) : null}
             {item.completedAt ? <span>Completado {formatRelative(item.completedAt)}</span> : null}
           </div>
           {item.notes && !compact ? (

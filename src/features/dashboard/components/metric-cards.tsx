@@ -1,32 +1,15 @@
-import type { LucideIcon } from "lucide-react";
-import {
-  AlarmClock,
-  CalendarClock,
-  Sparkles,
-  ThumbsDown,
-  Trophy,
-  UserRound,
-  Users,
-} from "lucide-react";
+import { Percent, Sparkles, Trophy, Users } from "lucide-react";
 
 import { StatCard } from "@/components/shared/stat-card";
-import { formatNumber } from "@/lib/utils/format";
+import { formatPercent } from "@/lib/utils/format";
 
+import { CONVERSION_FORMULA } from "../lib/metrics";
 import type { DashboardMetrics } from "../queries/get-metrics";
 
 /** Shared with the skeleton so streaming causes no layout shift. */
 export const METRICS_GRID = "grid grid-cols-2 gap-4 lg:grid-cols-4";
 
-type Kpi = {
-  key: keyof DashboardMetrics;
-  label: string;
-  hint: string;
-  icon: LucideIcon;
-  value: string;
-  alert?: boolean;
-  className?: string;
-};
-
+/** The four numbers of the period. What needs action today is not here: see `MyDaySection`. */
 export function MetricCards({
   metrics,
   periodLabel,
@@ -34,76 +17,19 @@ export function MetricCards({
   metrics: DashboardMetrics;
   periodLabel: string;
 }) {
-  const kpis: Kpi[] = [
-    {
-      key: "totalProspects",
-      label: "Prospectos",
-      hint: "Total",
-      icon: Users,
-      value: formatNumber(metrics.totalProspects),
-    },
-    {
-      key: "newInPeriod",
-      label: "Creados",
-      hint: periodLabel,
-      icon: Sparkles,
-      value: formatNumber(metrics.newInPeriod),
-    },
-    {
-      key: "interested",
-      label: "Interesados",
-      hint: "Etapa actual",
-      icon: UserRound,
-      value: formatNumber(metrics.interested),
-    },
-    {
-      key: "inFollowUp",
-      label: "En seguimiento",
-      hint: "Etapa actual",
-      icon: CalendarClock,
-      value: formatNumber(metrics.inFollowUp),
-    },
-    {
-      key: "notInterested",
-      label: "No interesados",
-      hint: "Etapa actual",
-      icon: ThumbsDown,
-      value: formatNumber(metrics.notInterested),
-    },
-    {
-      key: "converted",
-      label: "Convertidos",
-      hint: periodLabel,
-      icon: Trophy,
-      value: formatNumber(metrics.converted),
-    },
-    {
-      key: "pendingFollowUps",
-      label: "Seguimientos pendientes",
-      hint:
-        metrics.overdueFollowUps > 0
-          ? `${formatNumber(metrics.overdueFollowUps)} vencidos`
-          : "Sin vencidos",
-      icon: AlarmClock,
-      value: formatNumber(metrics.pendingFollowUps),
-      alert: metrics.overdueFollowUps > 0,
-      className: "col-span-2",
-    },
-  ];
-
   return (
     <div className={METRICS_GRID} data-testid="metric-cards">
-      {kpis.map((k) => (
+      <StatCard label="Activos" value={metrics.open} hint="Abiertos hoy" icon={<Users />} />
+      <StatCard label="Nuevos" value={metrics.newInPeriod} hint={periodLabel} icon={<Sparkles />} />
+      <StatCard label="Ventas" value={metrics.converted} hint={periodLabel} icon={<Trophy />} />
+      <div title={CONVERSION_FORMULA} className="grid">
         <StatCard
-          key={k.key}
-          label={k.label}
-          value={k.value}
-          hint={k.hint}
-          icon={<k.icon />}
-          alert={k.alert}
-          className={k.className}
+          label="Conversión"
+          value={formatPercent(metrics.conversionRate, 0)}
+          hint={`${metrics.convertedOfNew} de ${metrics.newInPeriod} nuevos`}
+          icon={<Percent />}
         />
-      ))}
+      </div>
     </div>
   );
 }

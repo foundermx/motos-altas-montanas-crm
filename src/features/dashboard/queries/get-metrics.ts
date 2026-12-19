@@ -11,11 +11,13 @@ import type { TenantContext } from "@/lib/tenant/types";
 
 import { conversionRate } from "../lib/metrics";
 import type { DashboardFilters } from "../schemas/dashboard-filters-schema";
-import { prospectScopeWhere } from "./shared";
+import { isOpenLead, prospectScopeWhere } from "./shared";
 
 export type DashboardMetrics = {
   /** Prospects currently visible to the actor (all time). */
   totalProspects: number;
+  /** Leads still being worked right now (not sold, not lost). */
+  open: number;
   /** Created inside the period. */
   newInPeriod: number;
   /** Current stage category = interested. */
@@ -57,6 +59,7 @@ export const getDashboardMetrics = cache(async function getDashboardMetrics(
   const prospectAgg = db
     .select({
       totalProspects: count(),
+      open: count(isOpenLead),
       newInPeriod: count(inRange(prospects.createdAt)),
       interested: count(sql`${pipelineStages.category} = 'interested'`),
       inFollowUp: count(sql`${pipelineStages.category} = 'follow_up'`),
@@ -95,6 +98,7 @@ export const getDashboardMetrics = cache(async function getDashboardMetrics(
   const convertedOfNew = p?.convertedOfNew ?? 0;
   return {
     totalProspects: p?.totalProspects ?? 0,
+    open: p?.open ?? 0,
     newInPeriod,
     interested: p?.interested ?? 0,
     inFollowUp: p?.inFollowUp ?? 0,

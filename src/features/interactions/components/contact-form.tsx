@@ -33,6 +33,7 @@ import {
   MIN_LOST_REASON_LENGTH,
 } from "@/features/prospects/services/cancel-rules";
 import { NEW_CATEGORY, outcomeStageOffer } from "@/features/prospects/services/stage-history-rules";
+import { cn } from "@/lib/utils";
 import { formatDateTime } from "@/lib/utils/format";
 
 import { createInteraction } from "../actions/create-interaction";
@@ -199,8 +200,10 @@ export function ContactForm(props: Props) {
         e.preventDefault();
         submit();
       }}
+      // Any answer clears the messages: they come back on the next try if they still apply.
+      onChange={() => setErrors({})}
       noValidate
-      className="flex flex-col gap-5"
+      className="flex min-w-0 flex-col gap-5"
     >
       <FieldGroup>
         {stageId !== null ? (
@@ -209,7 +212,11 @@ export function ContactForm(props: Props) {
               label="Tipo"
               required
               value={typeId}
-              onChange={setTypeId}
+              onChange={(v) => {
+                setTypeId(v);
+                setErrors({});
+              }}
+              fill
               error={errors.typeId}
               options={types.map((t) => {
                 const Icon = interactionTypeIcon(t.label);
@@ -380,6 +387,7 @@ function Choice({
   onChange,
   options,
   error,
+  fill = false,
 }: {
   label: string;
   required?: boolean;
@@ -387,6 +395,8 @@ function Choice({
   onChange: (value: string) => void;
   options: { value: string; label: string; icon?: ReactNode }[];
   error?: string;
+  /** Share the row (few short options). */
+  fill?: boolean;
 }) {
   return (
     <Field data-invalid={Boolean(error)}>
@@ -406,7 +416,10 @@ function Choice({
           <ToggleGroupItem
             key={o.value}
             value={o.value}
-            className="data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background h-11 rounded-full px-4"
+            className={cn(
+              "data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background h-11 rounded-full px-4",
+              fill && "flex-1 px-2",
+            )}
           >
             {o.icon}
             {o.label}

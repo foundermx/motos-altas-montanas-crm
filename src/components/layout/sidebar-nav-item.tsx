@@ -54,7 +54,7 @@ export function SidebarNavItem({
           className={cn(
             "rounded-full px-1.5 tabular-nums",
             badge.tone === "danger"
-              ? "bg-destructive text-white"
+              ? "bg-destructive text-white!"
               : "bg-sidebar-primary text-sidebar-primary-foreground",
           )}
           aria-label={badge.label}

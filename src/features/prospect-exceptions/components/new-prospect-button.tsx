@@ -116,7 +116,7 @@ function BlockedDialog({
           </DialogDescription>
         </DialogHeader>
         <ContactCatalogProvider catalog={blocked.catalog}>
-          <ul className="divide-y">
+          <ul className="min-w-0 divide-y">
             {blocked.followUps.map((f, i) => (
               <li key={f.id} className="flex items-center gap-3 py-3">
                 <div className="min-w-0 flex-1">

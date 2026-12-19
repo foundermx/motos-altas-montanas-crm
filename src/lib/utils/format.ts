@@ -44,6 +44,11 @@ export function formatDate(date: Date | string | null | undefined): string {
   return format(zoned(date), "d MMM yyyy", { locale: es });
 }
 
+/** "sábado 19 de diciembre" */
+export function formatWeekday(date: Date): string {
+  return format(zoned(date), "EEEE d 'de' MMMM", { locale: es });
+}
+
 export function formatDateTime(date: Date | string | null | undefined): string {
   if (!date) return "—";
   return format(zoned(date), "d MMM yyyy, HH:mm", { locale: es });
