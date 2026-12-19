@@ -58,7 +58,7 @@ export type DashboardCharts = {
   branchComparison: BranchPoint[] | null;
 };
 
-const UNASSIGNED_LABEL = "Sin asignar";
+const UNASSIGNED_LABEL = "Sin vendedor";
 
 const countInt = sql<number>`count(*)::int`;
 
