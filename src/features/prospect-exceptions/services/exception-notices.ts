@@ -18,10 +18,15 @@ export function exceptionRequestNotice(r: {
   overdue: number;
   reason: string | null;
 }): { title: string; body: string } {
-  const pending = r.overdue === 1 ? "1 seguimiento vencido" : `${r.overdue} seguimientos vencidos`;
+  const pending =
+    r.overdue === 0
+      ? "Ya no tiene seguimientos vencidos"
+      : r.overdue === 1
+        ? "Tiene 1 seguimiento vencido"
+        : `Tiene ${r.overdue} seguimientos vencidos`;
   return {
     title: `${r.sellerName} solicita registrar un prospecto`,
-    body: `Tiene ${pending}${r.branchName ? ` (${r.branchName})` : ""}. Motivo: ${r.reason ?? "—"}`,
+    body: `${pending}${r.branchName ? ` (${r.branchName})` : ""}. Motivo: ${r.reason ?? "—"}`,
   };
 }
 

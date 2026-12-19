@@ -1,98 +1,122 @@
 "use client";
 
-import { MoreHorizontal, Package, Pencil, Plus, Power } from "lucide-react";
+import { LayoutGrid, Package, Plus, Rows3 } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import { toast } from "sonner";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useState } from "react";
 
-import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { useRouter } from "@/components/layout/navigation-progress";
+import { DataTableShell } from "@/components/shared/data-table-shell";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PaginationControls } from "@/components/shared/pagination-controls";
-import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/utils/format";
 
-import { setProductActive } from "../actions/set-product-active";
 import type { ProductListItem, ProductListResult } from "../queries/list-products";
 import { InterestedLink } from "./interested-link";
+import { ProductActions } from "./product-actions";
 import { ProductFilters } from "./product-filters";
-import { ProductFormSheet, type ProductFormData } from "./product-form-sheet";
-import { ProductSilhouette } from "./product-silhouette";
+import { ProductFormSheet } from "./product-form-sheet";
+import { ProductPicture } from "./product-picture";
+
+export type ProductView = "table" | "cards";
 
 type Props = {
   result: ProductListResult;
   includeInactive: boolean;
   hasSearch: boolean;
   currency: string;
+  view: ProductView;
+  /** Brands already in the catalog, for the form. */
+  brands: string[];
   /** UI capability derived server-side from `products:manage` (server still enforces). */
   canManage: boolean;
   canExport: boolean;
 };
 
+const subtitle = (p: ProductListItem) => [p.brand, p.model, p.year].filter(Boolean).join(" · ");
+
+export function ProductStatus({ isActive }: { isActive: boolean }) {
+  return (
+    <StatusBadge
+      label={isActive ? "Activa" : "Inactiva"}
+      color={isActive ? "var(--success)" : "var(--stage-not_interested)"}
+      size="sm"
+    />
+  );
+}
+
+/** Catalog: cards to sell from, and a table for whoever manages it (always cards on phones). */
 export function ProductTable({
   result,
   includeInactive,
   hasSearch,
   currency,
+  view,
+  brands,
   canManage,
   canExport,
 }: Props) {
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const [editing, setEditing] = useState<ProductFormData | null>(null);
-  const [toggling, setToggling] = useState<ProductListItem | null>(null);
-
-  function openCreate() {
-    setEditing(null);
-    setSheetOpen(true);
-  }
-  function openEdit(p: ProductListItem) {
-    setEditing({
-      id: p.id,
-      name: p.name,
-      brand: p.brand,
-      model: p.model,
-      year: p.year,
-      price: p.price,
-      description: p.description,
-    });
-    setSheetOpen(true);
-  }
-  function confirmToggle() {
-    if (!toggling) return;
-    const target = toggling;
-    startTransition(async () => {
-      const res = await setProductActive({ id: target.id, isActive: !target.isActive });
-      if (res.status === "error") {
-        toast.error(res.error.message);
-      } else {
-        toast.success(target.isActive ? "Producto desactivado" : "Producto activado");
-        router.refresh();
-      }
-      setToggling(null);
-    });
-  }
-
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const [creating, setCreating] = useState(false);
   const { items, total, page, pageSize } = result;
+  const table = canManage && view === "table";
+
+  function changeView(next: string) {
+    if (!next) return;
+    const sp = new URLSearchParams(searchParams.toString());
+    sp.set("view", next);
+    router.replace(`${pathname}?${sp.toString()}`);
+  }
+
+  const actions = (p: ProductListItem, className?: string) =>
+    canManage ? (
+      <ProductActions product={p} currency={currency} brands={brands} className={className} />
+    ) : null;
 
   return (
     <>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <ProductFilters includeInactive={includeInactive} canExport={canExport} />
         {canManage ? (
-          <Button onClick={openCreate} className="w-full shrink-0 sm:w-auto">
-            <Plus />
-            Nuevo producto
-          </Button>
+          <div className="flex items-center gap-3 max-sm:w-full">
+            <ToggleGroup
+              type="single"
+              variant="pill"
+              spacing={1}
+              value={view}
+              onValueChange={changeView}
+              aria-label="Vista"
+              className="max-md:hidden [&_[data-slot=toggle-group-item]]:h-10 [&_[data-slot=toggle-group-item]]:px-4"
+            >
+              <ToggleGroupItem value="table" aria-label="Tabla">
+                <Rows3 />
+                Tabla
+              </ToggleGroupItem>
+              <ToggleGroupItem value="cards" aria-label="Tarjetas">
+                <LayoutGrid />
+                Tarjetas
+              </ToggleGroupItem>
+            </ToggleGroup>
+            <Button onClick={() => setCreating(true)} className="shrink-0 max-sm:w-full">
+              <Plus />
+              Nuevo producto
+            </Button>
+          </div>
         ) : null}
       </div>
 
@@ -107,23 +131,61 @@ export function ProductTable({
                 ? "Aún no hay productos registrados."
                 : "No hay productos activos. Activa 'Mostrar inactivos' o crea uno nuevo."
           }
-          action={
-            canManage && !hasSearch ? (
-              <Button onClick={openCreate}>Nuevo producto</Button>
-            ) : undefined
-          }
         />
       ) : (
         <>
-          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {table ? (
+            <DataTableShell className="hidden md:block">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Nombre</TableHead>
+                    <TableHead>Marca / modelo</TableHead>
+                    <TableHead>Año</TableHead>
+                    <TableHead className="text-right">Precio</TableHead>
+                    <TableHead>Interesados</TableHead>
+                    <TableHead>Estado</TableHead>
+                    <TableHead className="w-12" aria-label="Acciones" />
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {items.map((p) => (
+                    <TableRow key={p.id}>
+                      <TableCell>
+                        <div className="flex items-center gap-3">
+                          <ProductPicture product={p} className="size-11 shrink-0 rounded-lg" />
+                          <Link href={`/products/${p.id}`} className="font-medium hover:underline">
+                            {p.name}
+                          </Link>
+                        </div>
+                      </TableCell>
+                      <TableCell>{[p.brand, p.model].filter(Boolean).join(" ") || "—"}</TableCell>
+                      <TableCell className="tabular-nums">{p.year ?? "—"}</TableCell>
+                      <TableCell className="text-right font-medium tabular-nums">
+                        {formatCurrency(p.price, currency)}
+                      </TableCell>
+                      <TableCell>
+                        <InterestedLink productId={p.id} count={p.interestedCount} />
+                      </TableCell>
+                      <TableCell>
+                        <ProductStatus isActive={p.isActive} />
+                      </TableCell>
+                      <TableCell>{actions(p)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </DataTableShell>
+          ) : null}
+          <ul className={cn("grid gap-4 sm:grid-cols-2 xl:grid-cols-3", table && "md:hidden")}>
             {items.map((p) => (
-              <li key={p.id} className={p.isActive ? undefined : "opacity-60"}>
+              <li key={p.id} className={p.isActive ? undefined : "opacity-70"}>
                 <Card
                   size="sm"
-                  className="hover:bg-accent/40 has-[a:focus-visible]:ring-ring relative h-full transition-colors"
+                  className="hover:ring-primary/30 has-[a:focus-visible]:ring-ring relative h-full transition-shadow"
                 >
                   <CardContent className="flex h-full flex-col gap-4">
-                    <ProductSilhouette name={p.name} className="h-32" />
+                    <ProductPicture product={p} className="h-32" />
                     <div className="flex items-start gap-3">
                       <div className="min-w-0 flex-1">
                         {/* The whole card opens the detail; the other controls sit above this. */}
@@ -135,36 +197,10 @@ export function ProductTable({
                           {p.name}
                         </Link>
                         <p className="text-muted-foreground truncate text-sm">
-                          {[p.brand, p.model, p.year].filter(Boolean).join(" · ") || "—"}
+                          {subtitle(p) || "—"}
                         </p>
                       </div>
-                      {canManage ? (
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button
-                              variant="ghost"
-                              size="icon-sm"
-                              className="relative z-10 -mt-1 -mr-1"
-                              aria-label="Acciones"
-                            >
-                              <MoreHorizontal />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem onSelect={() => openEdit(p)}>
-                              <Pencil />
-                              Editar
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              onSelect={() => setToggling(p)}
-                              variant={p.isActive ? "destructive" : "default"}
-                            >
-                              <Power />
-                              {p.isActive ? "Desactivar" : "Activar"}
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      ) : null}
+                      {actions(p, "relative z-10 -mt-1 -mr-1")}
                     </div>
                     <p className="mt-auto text-3xl font-bold tracking-tight tabular-nums">
                       {formatCurrency(p.price, currency)}
@@ -175,7 +211,7 @@ export function ProductTable({
                         count={p.interestedCount}
                         className="relative z-10"
                       />
-                      {p.isActive ? null : <Badge variant="outline">Inactivo</Badge>}
+                      {p.isActive ? null : <ProductStatus isActive={false} />}
                     </div>
                   </CardContent>
                 </Card>
@@ -186,26 +222,14 @@ export function ProductTable({
         </>
       )}
 
-      <ProductFormSheet
-        open={sheetOpen}
-        onOpenChange={setSheetOpen}
-        product={editing}
-        currency={currency}
-      />
-      <ConfirmDialog
-        open={Boolean(toggling)}
-        onOpenChange={(o) => !o && setToggling(null)}
-        title={toggling?.isActive ? "Desactivar producto" : "Activar producto"}
-        description={
-          toggling?.isActive
-            ? "El producto dejará de aparecer en formularios. Los prospectos que ya lo tienen como interés lo conservan."
-            : "El producto volverá a estar disponible en formularios."
-        }
-        confirmLabel={toggling?.isActive ? "Desactivar" : "Activar"}
-        destructive={Boolean(toggling?.isActive)}
-        pending={pending}
-        onConfirm={confirmToggle}
-      />
+      {canManage ? (
+        <ProductFormSheet
+          open={creating}
+          onOpenChange={setCreating}
+          currency={currency}
+          brands={brands}
+        />
+      ) : null}
     </>
   );
 }

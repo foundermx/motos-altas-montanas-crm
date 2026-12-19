@@ -26,11 +26,18 @@ export async function MyDaySection({ ctx }: { ctx: TenantContext }) {
         <StatCard
           label="Vencidos"
           value={day.overdue}
+          tone="green"
           icon={<AlarmClock />}
           alert={day.overdue > 0}
           href="/follow-ups?status=overdue"
         />
-        <StatCard label="Hoy" value={day.today} icon={<CalendarClock />} href="/follow-ups" />
+        <StatCard
+          label="Hoy"
+          tone="blue"
+          value={day.today}
+          icon={<CalendarClock />}
+          href="/follow-ups"
+        />
         <StatCard
           label="Calientes sin contactar"
           value={day.hotUntouched}

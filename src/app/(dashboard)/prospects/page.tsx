@@ -54,7 +54,7 @@ export default async function ProspectsPage(props: PageProps<"/prospects">) {
       <AppHeader title="Prospectos" />
       <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">
         <PageHeader
-          description={`${result.total === 1 ? "1 prospecto" : `${result.total} prospectos`}${filters.untouched ? ` sin contacto hace más de ${UNTOUCHED_DAYS} días` : ""}`}
+          description={`${result.total === 1 ? "1 prospecto" : `${result.total} prospectos`}${filters.open ? (result.total === 1 ? " activo" : " activos") : ""}${filters.untouched ? ` sin contacto hace más de ${UNTOUCHED_DAYS} días` : ""}`}
           actions={
             <>
               {can(ctx, "prospects:export") ? (

@@ -14,10 +14,10 @@ import {
 import type { BranchPoint } from "../../queries/get-charts";
 
 const config = {
-  openCount: { label: "Prospectos activos", color: "var(--chart-3)" },
-  newCount: { label: "Creados", color: "var(--chart-2)" },
-  convertedCount: { label: "Convertidos", color: "var(--chart-4)" },
-  pendingFollowUps: { label: "Seguimientos pendientes", color: "var(--chart-1)" },
+  openCount: { label: "Activos", color: "var(--chart-3)" },
+  newCount: { label: "Nuevos", color: "var(--chart-2)" },
+  convertedCount: { label: "Ventas", color: "var(--chart-4)" },
+  pendingFollowUps: { label: "Pendientes", color: "var(--chart-1)" },
 } satisfies ChartConfig;
 
 /** Grouped bars per branch (tenant-wide roles only). */
@@ -27,14 +27,14 @@ export function BranchComparisonChart({ data }: { data: BranchPoint[] }) {
       <ChartContainer
         config={config}
         className="aspect-auto h-64"
-        style={{ minWidth: Math.max(320, data.length * 120) }}
+        style={{ minWidth: Math.max(240, data.length * 120) }}
       >
         <BarChart data={data} margin={{ left: -20, right: 4, top: 8 }} barGap={2}>
           <CartesianGrid vertical={false} />
           <XAxis dataKey="name" tickLine={false} axisLine={false} tickMargin={6} interval={0} />
           <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={40} />
           <ChartTooltip cursor={{ fillOpacity: 0.4 }} content={<ChartTooltipContent />} />
-          <ChartLegend content={<ChartLegendContent />} />
+          <ChartLegend content={<ChartLegendContent className="flex-wrap gap-y-1" />} />
           <Bar
             dataKey="openCount"
             fill="var(--color-openCount)"

@@ -6,21 +6,28 @@ import { Suspense } from "react";
 
 import { AppHeader } from "@/components/layout/app-header";
 import { PageHeader } from "@/components/shared/page-header";
+import { StatusBadge } from "@/components/shared/status-badge";
 import { UserAvatar } from "@/components/shared/user-avatar";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EntityActivityList } from "@/features/audit-log/components/entity-activity-list";
+import { getBranchOptions } from "@/features/branches/queries/get-branches";
+import { MemberActions } from "@/features/users/components/member-actions";
+import { getAssignableUsers } from "@/features/users/queries/get-assignable-users";
 import {
   findMembershipIdByUserId,
   getMembershipOrThrow,
 } from "@/features/users/queries/get-membership-or-throw";
+import { listUsers } from "@/features/users/queries/list-users";
+import { userFiltersSchema } from "@/features/users/schemas/user-schema";
+import { assignableRoles } from "@/features/users/services/membership-rules";
+import { toUserRow } from "@/features/users/services/user-row";
 import { isAppError } from "@/lib/errors/app-error";
 import { can } from "@/lib/permissions/can";
-import { ROLE_LABELS } from "@/lib/permissions/roles";
+import { ROLE_LABELS, ROLES } from "@/lib/permissions/roles";
 import { requireTenantContextOrRedirect } from "@/lib/tenant/get-tenant-context";
-import { formatDate } from "@/lib/utils/format";
+import { formatDate, formatRelative } from "@/lib/utils/format";
 import { uuidSchema } from "@/lib/validation/common";
 
 export const metadata: Metadata = { title: "Usuario" };
@@ -46,6 +53,14 @@ export default async function UserDetailPage(props: PageProps<"/users/[id]">) {
     throw error;
   }
 
+  const canToggle = can(ctx, "users:set_active");
+  const [list, branches, sellers] = await Promise.all([
+    listUsers(ctx, userFiltersSchema.parse({ status: "all" }), member.id),
+    getBranchOptions(ctx),
+    canToggle ? getAssignableUsers(ctx, undefined, { sellersOnly: true }) : Promise.resolve([]),
+  ]);
+  const row = list.items[0] ? toUserRow(ctx, list.items[0]) : null;
+
   return (
     <>
       <AppHeader>
@@ -69,15 +84,30 @@ export default async function UserDetailPage(props: PageProps<"/users/[id]">) {
           description={member.email}
           actions={
             <>
-              <Badge variant={member.isActive ? "secondary" : "outline"}>
-                {member.isActive ? "Activo" : "Inactivo"}
-              </Badge>
-              {can(ctx, "prospects:view") ? (
+              <StatusBadge
+                label={member.isActive ? "Activa" : "Inactiva"}
+                color={member.isActive ? "var(--success)" : null}
+              />
+              {/* Only sellers have leads: nothing to open for a manager or an empty portfolio. */}
+              {can(ctx, "prospects:view") && row && row.assignedProspectCount > 0 ? (
                 <Button asChild variant="outline">
                   <Link href={`/prospects?assignedUserId=${member.userId}`}>
                     Ver prospectos asignados
                   </Link>
                 </Button>
+              ) : null}
+              {row ? (
+                <MemberActions
+                  as="page"
+                  user={row}
+                  assignableRoles={assignableRoles(ctx, ROLES)}
+                  branches={branches}
+                  transferCandidates={sellers.map((u) => ({
+                    userId: u.id,
+                    name: u.name,
+                    branchId: u.branchId,
+                  }))}
+                />
               ) : null}
             </>
           }
@@ -112,6 +142,19 @@ export default async function UserDetailPage(props: PageProps<"/users/[id]">) {
               <p className="text-muted-foreground text-sm">Alta</p>
               <p>{formatDate(member.createdAt)}</p>
             </div>
+            <div>
+              <p className="text-muted-foreground text-sm">Último acceso</p>
+              <p>{row?.lastSeenAt ? formatRelative(row.lastSeenAt) : "Sin registro"}</p>
+            </div>
+            {row?.deactivation ? (
+              <div>
+                <p className="text-muted-foreground text-sm">Baja</p>
+                <p>
+                  {formatDate(row.deactivation.at)}
+                  {row.deactivation.to ? ` · cartera pasada a ${row.deactivation.to}` : ""}
+                </p>
+              </div>
+            ) : null}
           </CardContent>
         </Card>
 

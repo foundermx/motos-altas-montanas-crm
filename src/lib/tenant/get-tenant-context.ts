@@ -10,7 +10,11 @@ import { sessions, users } from "@/db/schema/auth";
 import { memberships } from "@/db/schema/memberships";
 import { tenants } from "@/db/schema/tenants";
 import { getSession } from "@/lib/auth/get-session";
-import { sessionIdleVerdict, tenantSessionIdleMinutes } from "@/lib/auth/session-idle";
+import {
+  SESSION_TOUCH_INTERVAL_MS,
+  sessionIdleVerdict,
+  tenantSessionIdleMinutes,
+} from "@/lib/auth/session-idle";
 import { AppError } from "@/lib/errors/app-error";
 
 import { readActiveTenantCookie } from "./active-tenant-cookie";
@@ -93,8 +97,10 @@ export const resolveTenantContext = cache(
         await db.delete(sessions).where(eq(sessions.id, session.session.id));
         return { status: "unauthenticated" };
       }
-      // Right after signing in the session is still fresh: the first visit counts too.
-      if (verdict === "touch" || !active.lastSeenAt) {
+      // "Último acceso" has its own clock: right after signing in the session is still fresh, and
+      // someone who signs in, looks and leaves came in too.
+      const seen = active.lastSeenAt?.getTime() ?? 0;
+      if (verdict === "touch" || now.getTime() - seen > SESSION_TOUCH_INTERVAL_MS) {
         await Promise.all([
           db.update(sessions).set({ lastActiveAt: now }).where(eq(sessions.id, session.session.id)),
           db

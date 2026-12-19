@@ -1,13 +1,19 @@
 "use server";
 
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
-import { db } from "@/db/client";
-import { pipelineStages } from "@/db/schema/catalogs";
+import { db, type DbExecutor } from "@/db/client";
+import { pipelineStages, type PipelineStage } from "@/db/schema/catalogs";
+import { prospects } from "@/db/schema/prospects";
+import { applyStageChange } from "@/features/prospects/services/change-stage";
 import { diffChanges, recordActivity } from "@/lib/audit";
 import { runAction } from "@/lib/actions/run-action";
+import { AppError, isAppError } from "@/lib/errors/app-error";
+import type { TenantContext } from "@/lib/tenant/types";
+import { fullName } from "@/lib/utils/format";
 
+import { getStageOrThrow } from "../queries/get-catalog-options";
 import { getStageRowOrThrow } from "../queries/get-stage-or-throw";
 import { listAllStages } from "../queries/list-stages-with-usage";
 import {
@@ -22,6 +28,7 @@ import {
   assertCanDeactivateStage,
   assertDefaultFlagChange,
   assertValidReorder,
+  isClosingCategory,
   otherDefaultIds,
   sortOrderFor,
 } from "../services/stage-rules";
@@ -33,6 +40,54 @@ function revalidate() {
   revalidatePath("/pipeline");
   revalidatePath("/prospects");
   revalidatePath("/");
+}
+
+/**
+ * Before an open stage goes away its leads move to another open one, each through the regular
+ * `applyStageChange` (same rules and history). If one can't, nothing changes and the message says
+ * which. Sold and lost leads stay where they are: that is their history.
+ * ponytail: one by one; batch it if a tenant ever empties a stage with thousands of leads.
+ */
+async function emptyStage(
+  tx: DbExecutor,
+  ctx: TenantContext,
+  stage: PipelineStage,
+  moveToStageId: string | null,
+): Promise<number> {
+  if (isClosingCategory(stage.category)) return 0;
+  const leads = await tx
+    .select()
+    .from(prospects)
+    .where(
+      and(
+        eq(prospects.tenantId, ctx.tenantId),
+        eq(prospects.stageId, stage.id),
+        isNull(prospects.deletedAt),
+      ),
+    );
+  if (leads.length === 0) return 0;
+  const message = `Elige a qué etapa pasar ${leads.length === 1 ? "su prospecto" : `sus ${leads.length} prospectos`}`;
+  if (!moveToStageId) throw AppError.validation(message, { moveToStageId: [message] });
+  const target = await getStageOrThrow(ctx, moveToStageId);
+  if (!target.isActive || target.id === stage.id || isClosingCategory(target.category)) {
+    throw AppError.validation("Elige otra etapa abierta y activa", {
+      moveToStageId: ["Elige otra etapa abierta y activa"],
+    });
+  }
+  for (const lead of leads) {
+    try {
+      await applyStageChange(tx, ctx, lead, target, {
+        fromStage: stage,
+        note: `La etapa «${stage.name}» se desactivó`,
+      });
+    } catch (error) {
+      if (!isAppError(error)) throw error;
+      throw AppError.businessRule(
+        `${fullName(lead.firstName, lead.lastName)} no puede pasar a «${target.name}»: ${error.message}`,
+      );
+    }
+  }
+  return leads.length;
 }
 
 export async function createStage(input: unknown) {
@@ -185,7 +240,11 @@ export async function setStageActive(input: unknown) {
           const before = all.find((s) => s.id === input.id);
           if (!before) await getStageRowOrThrow(ctx, input.id, tx); // throws NOT_FOUND
           if (!before || before.isActive === input.isActive) return;
-          if (!input.isActive) assertCanDeactivateStage(all, input.id);
+          let moved = 0;
+          if (!input.isActive) {
+            assertCanDeactivateStage(all, input.id);
+            moved = await emptyStage(tx, ctx, before, input.moveToStageId ?? null);
+          }
           await tx
             .update(pipelineStages)
             .set({ isActive: input.isActive })
@@ -197,6 +256,7 @@ export async function setStageActive(input: unknown) {
             entityType: "pipeline_stage",
             entityId: input.id,
             entityLabel: before.name,
+            ...(moved > 0 ? { metadata: { movedProspects: moved } } : {}),
           });
         });
         revalidate();

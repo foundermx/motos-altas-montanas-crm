@@ -34,9 +34,7 @@ export function PipelineStageList({ columns, stages, canMove, onMove }: Props) {
             onClick={() => setSelectedId(c.id)}
             className={cn(
               "flex h-11 shrink-0 items-center gap-2 rounded-full border px-4",
-              c.id === selected.id
-                ? "border-foreground bg-foreground text-background font-medium"
-                : "bg-card",
+              c.id === selected.id ? "border-primary/50 bg-(--tint) font-medium" : "bg-card",
             )}
           >
             <span

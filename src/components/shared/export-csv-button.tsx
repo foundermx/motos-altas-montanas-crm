@@ -18,7 +18,10 @@ export function ExportCsvButton({ path, className }: { path: string; className?:
     <Button asChild variant="outline" className={cn("ms-auto", className)}>
       <a href={qs ? `${path}?${qs}` : path}>
         <Download />
-        Exportar CSV
+        {/* Next to the page's main button on a phone there is no room for both words. */}
+        <span>
+          <span className="max-sm:sr-only">Exportar </span>CSV
+        </span>
       </a>
     </Button>
   );

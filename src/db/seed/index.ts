@@ -118,6 +118,7 @@ async function main() {
       {
         tenantId: tenant.id,
         name: "Urbana 150",
+        type: "motorcycle",
         brand: "Marca Demo",
         model: "U-150",
         year: 2025,
@@ -126,6 +127,7 @@ async function main() {
       {
         tenantId: tenant.id,
         name: "Trabajo 125 Cargo",
+        type: "work",
         brand: "Marca Demo",
         model: "T-125",
         year: 2025,
@@ -134,6 +136,7 @@ async function main() {
       {
         tenantId: tenant.id,
         name: "Deportiva 250",
+        type: "motorcycle",
         brand: "Marca Demo",
         model: "D-250",
         year: 2025,
@@ -142,6 +145,7 @@ async function main() {
       {
         tenantId: tenant.id,
         name: "Doble Propósito 200",
+        type: "motorcycle",
         brand: "Marca Demo",
         model: "DP-200",
         year: 2024,
@@ -150,6 +154,7 @@ async function main() {
       {
         tenantId: tenant.id,
         name: "Scooter 110",
+        type: "scooter",
         brand: "Marca Demo",
         model: "S-110",
         year: 2025,
@@ -158,6 +163,7 @@ async function main() {
       {
         tenantId: tenant.id,
         name: "Touring 400",
+        type: "motorcycle",
         brand: "Marca Demo",
         model: "TR-400",
         year: 2024,

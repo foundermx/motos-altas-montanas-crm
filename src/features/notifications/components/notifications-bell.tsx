@@ -18,16 +18,19 @@ export async function NotificationsBell() {
     <NotificationsMenu
       unread={unread}
       items={groupNotices(
-        items.map((n) => ({
-          id: n.id,
-          kind: n.kind,
-          title: n.title,
-          body: n.body,
-          href: n.href,
-          read: n.readAt !== null,
-          createdAt: n.createdAt.toISOString(),
-          request: requests.get(exceptionIdFromKey(n.dedupeKey) ?? "") ?? null,
-        })),
+        items.map((n) => {
+          const request = requests.get(exceptionIdFromKey(n.dedupeKey) ?? "") ?? null;
+          return {
+            id: n.id,
+            kind: n.kind,
+            title: n.title,
+            body: request?.waitingBody ?? n.body,
+            href: n.href,
+            read: n.readAt !== null,
+            createdAt: n.createdAt.toISOString(),
+            request,
+          };
+        }),
       )}
     />
   );

@@ -2,6 +2,7 @@ import "server-only";
 
 import { subDays } from "date-fns";
 import { aliasedTable, and, count, desc, eq, gte, or, sql } from "drizzle-orm";
+import { cache } from "react";
 
 import { db } from "@/db/client";
 import { activityLogs } from "@/db/schema/activity-logs";
@@ -89,11 +90,11 @@ export async function listProspectExceptions(ctx: TenantContext): Promise<Except
     .limit(200);
 }
 
-/** Pending requests count (sidebar badge). */
-export async function countPendingExceptions(ctx: TenantContext): Promise<number> {
+/** Pending requests count: the menu, the phone's bar and the dashboard share one query. */
+export const countPendingExceptions = cache(async (ctx: TenantContext): Promise<number> => {
   const [row] = await db
     .select({ total: count() })
     .from(t)
     .where(and(exceptionScope(ctx), eq(t.status, "pending")));
   return row?.total ?? 0;
-}
+});

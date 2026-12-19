@@ -6,28 +6,38 @@ import { appBaseURL } from "@/lib/auth/base-url";
 import { getEmailProvider, type EmailMessage } from "@/lib/integrations/email";
 import { EmailLayout, emailColors, emailText, renderEmail } from "@/lib/integrations/email/layout";
 
-type WelcomeEmailInput = { to: string; name: string; tenantName: string; loginUrl: string };
+type WelcomeEmailInput = {
+  to: string;
+  name: string;
+  tenantName: string;
+  loginUrl: string;
+  /** New person: link to set their own password. */
+  inviteUrl?: string | null;
+};
 
 /**
- * Sent when someone is given access to a tenant. It never carries the password: the person gets
- * it from whoever added them, or sets one with "¿Olvidaste tu contraseña?". Works for a brand-new
- * identity and for an existing one that keeps its current password.
+ * Sent when someone is given access to a tenant. It never carries a password: a new person gets
+ * the invitation link to create theirs; an existing identity keeps the one it had.
  */
 export async function buildWelcomeEmail({
   to,
   name,
   tenantName,
   loginUrl,
+  inviteUrl,
 }: WelcomeEmailInput): Promise<EmailMessage> {
   const subject = `Ya tienes acceso al CRM de ${tenantName}`;
-  const passwordHint =
-    "Si no tienes tu contraseña, pídela a quien te dio de alta o usa “¿Olvidaste tu contraseña?” en la pantalla de inicio.";
+  const url = inviteUrl ?? loginUrl;
+  const passwordHint = inviteUrl
+    ? "El enlace sirve una vez y vence en 72 horas. Si venció, pide otro a quien te dio de alta."
+    : "Si no recuerdas tu contraseña usa “¿Olvidaste tu contraseña?” en la pantalla de inicio.";
+  const callToAction = inviteUrl ? "Crear mi contraseña" : "Entrar al CRM";
   const text = [
     `Hola ${name},`,
     "",
     `Te dieron acceso al CRM de ${tenantName}.`,
     "",
-    `Entra aquí: ${loginUrl}`,
+    `${callToAction}: ${url}`,
     `Tu usuario es este correo: ${to}`,
     "",
     passwordHint,
@@ -56,7 +66,7 @@ export async function buildWelcomeEmail({
         </Text>
       </Section>
       <Button
-        href={loginUrl}
+        href={url}
         style={{
           display: "block",
           margin: "0 0 24px",
@@ -69,7 +79,7 @@ export async function buildWelcomeEmail({
           color: emailColors.text,
         }}
       >
-        Entrar al CRM
+        {callToAction}
       </Button>
       <Text style={emailText.note}>{passwordHint}</Text>
     </EmailLayout>,

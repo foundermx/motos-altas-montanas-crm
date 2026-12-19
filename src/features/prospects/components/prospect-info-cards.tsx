@@ -103,6 +103,9 @@ export function ProspectInfoCards({ prospect }: { prospect: ProspectDetail }) {
                   {prospect.products.map((p) => (
                     <li key={p.id}>
                       {productLabel(p)}
+                      {p.isActive ? null : (
+                        <StatusBadge label="Descontinuada" size="sm" className="ml-2" />
+                      )}
                       {p.quantity > 1 ? (
                         <span className="text-muted-foreground"> × {p.quantity}</span>
                       ) : null}

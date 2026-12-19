@@ -20,6 +20,15 @@ describe("welcome email", () => {
     expect(email.html).toContain('href="https://crm.ejemplo.mx/login"');
   });
 
+  it("sends a new person to create their password instead", async () => {
+    const email = await buildWelcomeEmail({
+      ...input,
+      inviteUrl: "https://crm.ejemplo.mx/invite/abc",
+    });
+    expect(email.html).toContain('href="https://crm.ejemplo.mx/invite/abc"');
+    expect(email.text).not.toContain("/login");
+  });
+
   it("escapes user-provided names in the HTML", async () => {
     const { html } = await buildWelcomeEmail(input);
     expect(html).toContain("Ana &lt;b&gt;");

@@ -7,7 +7,9 @@ import { IdleGuard } from "@/features/auth/components/idle-guard";
 import { TemperatureLabelsProvider } from "@/features/prospects/components/temperature-labels-provider";
 import { resolveTemperatureLabels } from "@/features/prospects/prospect-labels";
 import { tenantSessionIdleMinutes } from "@/lib/auth/session-idle";
+import { countPendingExceptions } from "@/features/prospect-exceptions/queries/list-exceptions";
 import { can } from "@/lib/permissions/can";
+import { getDataScope } from "@/lib/permissions/scope";
 import { requireTenantContextOrRedirect } from "@/lib/tenant/get-tenant-context";
 
 /**
@@ -19,6 +21,10 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
   // A temporary password (set by a manager) must be replaced before using the app.
   if (ctx.user.mustChangePassword) redirect("/change-password");
 
+  const pendingRequests = can(ctx, "prospects:authorize_exception")
+    ? await countPendingExceptions(ctx)
+    : 0;
+
   return (
     <TemperatureLabelsProvider
       labels={resolveTemperatureLabels(ctx.tenant.settings.temperatureLabels)}
@@ -28,10 +34,22 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
       <SidebarProvider style={{ "--sidebar-width-icon": "4.25rem" } as React.CSSProperties}>
         <AppSidebar ctx={ctx} />
         {/* Room for the bar fixed at the bottom on phones (`MobileNav`, or the page's own). */}
-        <SidebarInset className="min-w-0 bg-(--panel) max-md:pb-[calc(4rem+env(safe-area-inset-bottom))]">
+        <SidebarInset className="min-w-0 max-md:pb-[calc(4rem+env(safe-area-inset-bottom))]">
           {children}
         </SidebarInset>
-        <MobileNav isTeam={can(ctx, "users:view")} canCreate={can(ctx, "prospects:create")} />
+        <MobileNav
+          variant={
+            can(ctx, "catalogs:manage")
+              ? "admin"
+              : getDataScope(ctx).kind === "tenant"
+                ? "supervisor"
+                : can(ctx, "users:view")
+                  ? "manager"
+                  : "seller"
+          }
+          canCreate={can(ctx, "prospects:create")}
+          pendingRequests={pendingRequests}
+        />
       </SidebarProvider>
     </TemperatureLabelsProvider>
   );

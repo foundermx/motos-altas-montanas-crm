@@ -1,8 +1,10 @@
 import { resolveTemperatureLabels } from "@/features/prospects/prospect-labels";
 import type { TenantContext } from "@/lib/tenant/types";
 
+import { conversionCaption } from "../lib/metrics";
 import { getDashboardCharts } from "../queries/get-charts";
 import { getDeletedByMonth, getTemperatureDistribution } from "../queries/get-lead-health";
+import { getDashboardMetrics } from "../queries/get-metrics";
 import { getProspectsBySource } from "../queries/get-sources";
 import { getRecentCancellations, getTemperatureTransitions } from "../queries/get-team-performance";
 import type { DashboardFilters } from "../schemas/dashboard-filters-schema";
@@ -13,6 +15,7 @@ import { BUCKET_LABELS } from "./charts/format-bucket";
 import { FunnelChart } from "./charts/funnel-chart";
 import { PeriodBarChart } from "./charts/period-bar-chart";
 import { RankingBarChart } from "./charts/ranking-bar-chart";
+import { ConversionGauge } from "./conversion-gauge";
 import { PipelineStrip } from "./pipeline-strip";
 import { CancellationsList, TemperatureTransitionsList } from "./team-performance";
 import { TemperatureBars } from "./temperature-bars";
@@ -30,21 +33,38 @@ type Props = {
  * data. Cards without data are not rendered, so the grid closes up around the ones that have it.
  */
 export async function DashboardChartsSection({ ctx, filters, periodLabel, isOwnScope }: Props) {
-  const [charts, sources, deleted, temperatures, transitions, cancellations] = await Promise.all([
-    getDashboardCharts(ctx, filters, { includeSellerSeries: !isOwnScope }),
-    getProspectsBySource(ctx, filters),
-    isOwnScope ? Promise.resolve([]) : getDeletedByMonth(ctx, filters),
-    getTemperatureDistribution(ctx, filters),
-    getTemperatureTransitions(ctx, filters),
-    getRecentCancellations(ctx, filters),
-  ]);
+  const [metrics, charts, sources, deleted, temperatures, transitions, cancellations] =
+    await Promise.all([
+      getDashboardMetrics(ctx, filters), // cached: same call as the KPI tiles
+      getDashboardCharts(ctx, filters, { includeSellerSeries: !isOwnScope }),
+      getProspectsBySource(ctx, filters),
+      isOwnScope ? Promise.resolve([]) : getDeletedByMonth(ctx, filters),
+      getTemperatureDistribution(ctx, filters),
+      getTemperatureTransitions(ctx, filters),
+      getRecentCancellations(ctx, filters),
+    ]);
   const temperatureLabels = resolveTemperatureLabels(ctx.tenant.settings.temperatureLabels);
   const bucketLabel = BUCKET_LABELS[charts.bucket];
-  // A sale always has its seller; old ones without it would only add a "Sin asignar" bar.
-  const salesBySeller = charts.salesBySeller.filter((s) => s.userId !== null);
 
   return (
     <div className="flex flex-col gap-4" data-testid="dashboard-charts">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <ConversionGauge
+          value={metrics.conversionRate}
+          caption={conversionCaption(metrics.convertedOfNew, metrics.newInPeriod)}
+        />
+        <ChartCard
+          title="¿Cómo llegaron?"
+          description={`Prospectos creados · ${periodLabel}`}
+          empty={sources.length === 0}
+        >
+          <RankingBarChart
+            data={sources.map((s) => ({ name: s.label, count: s.count }))}
+            label="Prospectos"
+          />
+        </ChartCard>
+      </div>
+
       {charts.distributionByStage.length > 0 ? (
         <PipelineStrip stages={charts.distributionByStage} />
       ) : null}
@@ -78,19 +98,9 @@ export async function DashboardChartsSection({ ctx, filters, periodLabel, isOwnS
         <ChartCard
           title="Ventas por vendedor"
           description={periodLabel}
-          empty={salesBySeller.length === 0}
+          empty={charts.salesBySeller.length === 0}
         >
-          <RankingBarChart data={salesBySeller} label="Ventas" />
-        </ChartCard>
-        <ChartCard
-          title="¿Cómo llegaron?"
-          description={`Prospectos creados · ${periodLabel}`}
-          empty={sources.length === 0}
-        >
-          <RankingBarChart
-            data={sources.map((s) => ({ name: s.label, count: s.count }))}
-            label="Prospectos"
-          />
+          <RankingBarChart data={charts.salesBySeller} label="Ventas" />
         </ChartCard>
         <ChartCard
           title="Embudo"
@@ -101,7 +111,7 @@ export async function DashboardChartsSection({ ctx, filters, periodLabel, isOwnS
         </ChartCard>
         <ChartCard
           title="Temperatura de prospectos"
-          description="Prospectos activos (actual)"
+          description="De los prospectos activos hoy"
           empty={temperatures.every((t) => t.count === 0)}
         >
           <TemperatureBars data={temperatures} labels={temperatureLabels} />
@@ -130,7 +140,8 @@ export async function DashboardChartsSection({ ctx, filters, periodLabel, isOwnS
         <ChartCard
           title="Comparativa de sucursales"
           description={`Todas las sucursales · ${periodLabel}`}
-          empty={!charts.branchComparison || charts.branchComparison.length === 0}
+          // Nothing to compare with a single branch.
+          empty={!charts.branchComparison || charts.branchComparison.length < 2}
           className="xl:col-span-2"
         >
           <div data-testid="branch-comparison">

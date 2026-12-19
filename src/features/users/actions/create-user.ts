@@ -1,6 +1,5 @@
 "use server";
 
-import { markPasswordTemporary } from "@/lib/auth/set-user-password";
 import { APIError } from "better-auth";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -17,6 +16,8 @@ import { AppError } from "@/lib/errors/app-error";
 
 import { createUserSchema } from "../schemas/user-schema";
 import { assertCanManageUsers, assertRoleAssignment } from "../services/membership-rules";
+import { newInviteToken } from "../services/invite-token";
+import { createInviteLink } from "../services/invites";
 import { sendWelcomeEmail } from "../services/welcome-email";
 
 /**
@@ -24,11 +25,11 @@ import { sendWelcomeEmail } from "../services/welcome-email";
  *  - New identity: `auth.api.signUpEmail` (server-side, `autoSignIn: false`) + membership.
  *    If the membership insert fails the fresh user is deleted (compensation).
  *  - Existing identity without memberships elsewhere (e.g. removed and re-added): only the
- *    membership is created; the password is ignored.
+ *    membership is created; they keep their password.
  *  - Identity that belongs to another tenant ⇒ opaque CONFLICT (see identity-ownership.ts).
  *  - Already a member of this tenant ⇒ CONFLICT.
- * After the membership exists a welcome email goes out (no password); if it fails the user is
- * still created and the UI says so.
+ * A new person gets an invitation link to set their own password, by email and back to the UI so
+ * whoever adds them can also send it by WhatsApp. A failed email never undoes the user.
  */
 export async function createUser(input: unknown) {
   return runAction(
@@ -76,23 +77,17 @@ export async function createUser(input: unknown) {
         } else {
           try {
             const res = await auth.api.signUpEmail({
-              body: { name: input.name, email: input.email, password: input.password },
+              // Nobody knows this one: the person sets theirs from the invitation.
+              body: { name: input.name, email: input.email, password: newInviteToken() },
             });
             userId = res.user.id;
             createdIdentity = true;
-            // The manager typed it: the new member replaces it on first sign-in.
-            await markPasswordTemporary(userId, true);
           } catch (error) {
             if (error instanceof APIError) {
               if (error.status === "UNPROCESSABLE_ENTITY") {
                 throw AppError.conflict("Ya existe un usuario con ese correo");
               }
-              const message = error.body?.message ?? "No se pudo crear el usuario";
-              const isPasswordIssue = Boolean(error.body?.code?.includes("PASSWORD"));
-              throw AppError.validation(
-                message,
-                isPasswordIssue ? { password: [message] } : undefined,
-              );
+              throw AppError.validation(error.body?.message ?? "No se pudo crear el usuario");
             }
             throw error;
           }
@@ -141,15 +136,18 @@ export async function createUser(input: unknown) {
           throw error;
         }
 
+        // A returning identity keeps its password: it gets the sign-in page, not an invitation.
+        const inviteUrl = createdIdentity ? await createInviteLink(userId) : null;
         const welcomeEmailSent = await sendWelcomeEmail({
           to: input.email,
           name: displayName,
           tenantName: ctx.tenant.name,
+          inviteUrl,
         });
 
         revalidatePath("/users");
         revalidatePath("/branches");
-        return { id: membershipId, welcomeEmailSent };
+        return { id: membershipId, welcomeEmailSent, inviteUrl };
       },
     },
     input,

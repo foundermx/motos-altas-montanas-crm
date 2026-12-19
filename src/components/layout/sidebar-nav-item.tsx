@@ -36,7 +36,8 @@ export function SidebarNavItem({
         className={cn(
           "text-sidebar-foreground short:h-9 h-10 gap-3 rounded-full px-3 text-[0.9375rem]",
           "hover:text-sidebar-accent-foreground transition-colors",
-          "data-[active=true]:bg-(--sidebar-active) data-[active=true]:font-medium",
+          "data-[active=true]:bg-(image:--sidebar-active) data-[active=true]:font-medium",
+          "data-[active=true]:ring-primary/20 data-[active=true]:ring-1 data-[active=true]:[&>svg]:text-(--primary-text)",
           // Icon rail: a centered 44px circle. The title leaves the flow (sr-only keeps the link's
           // name) so the gap after the icon doesn't push it off-center.
           "short:group-data-[collapsible=icon]:size-10! group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-11! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0",

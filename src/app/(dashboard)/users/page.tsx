@@ -6,19 +6,18 @@ import { PageHeader } from "@/components/shared/page-header";
 import { getBranchOptions } from "@/features/branches/queries/get-branches";
 import { UserCreateButton } from "@/features/users/components/user-create-sheet";
 import { UserFiltersBar } from "@/features/users/components/user-filters";
-import { UserTable, type UserRow } from "@/features/users/components/user-table";
+import { UserTable } from "@/features/users/components/user-table";
 import { getAssignableUsers } from "@/features/users/queries/get-assignable-users";
 import { listUsers } from "@/features/users/queries/list-users";
 import { userFiltersSchema } from "@/features/users/schemas/user-schema";
 import {
   assignableRoles,
-  canManageMembership,
   canManageUsers,
-  canSetMembershipActive,
   visibleRoles,
 } from "@/features/users/services/membership-rules";
+import { toUserRow } from "@/features/users/services/user-row";
 import { can } from "@/lib/permissions/can";
-import { isTenantWideRole, ROLES } from "@/lib/permissions/roles";
+import { ROLES } from "@/lib/permissions/roles";
 import { getDataScope } from "@/lib/permissions/scope";
 import { requireTenantContextOrRedirect } from "@/lib/tenant/get-tenant-context";
 import { getParam } from "@/lib/utils/search-params";
@@ -47,20 +46,7 @@ export default async function UsersPage(props: PageProps<"/users">) {
       : Promise.resolve([]),
   ]);
 
-  // UI capabilities derived with the same pure rules the actions enforce server-side.
-  const rows: UserRow[] = result.items.map((m) => {
-    const target = { userId: m.userId, role: m.role, branchId: m.branchId };
-    const manageable = canManageMembership(ctx, target);
-    // Same rule the action applies: an admin may reset their own password (allowSelf).
-    const canResetPassword = manageable || canManageMembership(ctx, target, { allowSelf: true });
-    return {
-      ...m,
-      isSelf: m.userId === ctx.userId,
-      canEdit: manageable,
-      canToggle: canSetMembershipActive(ctx, target),
-      canResetPassword,
-    };
-  });
+  const rows = result.items.map((m) => toUserRow(ctx, m));
 
   const hasFilters =
     Boolean(filters.q) ||
@@ -106,7 +92,6 @@ export default async function UsersPage(props: PageProps<"/users">) {
             userId: u.id,
             name: u.name,
             branchId: u.branchId,
-            tenantWide: isTenantWideRole(u.role),
           }))}
         />
       </div>

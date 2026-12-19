@@ -94,14 +94,16 @@ async function TeamAlerts({ ctx }: { ctx: TenantContext }) {
     );
   }
   return (
-    <ul className="grid gap-3 md:grid-cols-3" aria-label="Avisos" data-testid="team-alerts">
+    <ul className="grid gap-3 md:auto-cols-fr md:grid-flow-col" aria-label="Avisos" data-testid="team-alerts">
       {alerts.map(({ icon: Icon, ...a }) => (
         <li key={a.text}>
           <Link
             href={a.href}
             className="bg-card hover:bg-accent/40 focus-visible:ring-ring flex h-full items-center gap-3 rounded-2xl border px-5 py-4 transition-colors outline-none focus-visible:ring-2"
           >
-            <Icon className="text-muted-foreground size-5 shrink-0" aria-hidden />
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-(--tint) text-(--primary-text)">
+              <Icon className="size-5" aria-hidden />
+            </span>
             <span className="min-w-0 flex-1">
               <span className="font-bold tabular-nums">{a.count}</span> {a.text}
               <span className="text-muted-foreground block text-sm">{a.action}</span>

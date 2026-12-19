@@ -25,7 +25,12 @@ export const reorderStagesSchema = z.object({
 });
 export type ReorderStagesInput = z.infer<typeof reorderStagesSchema>;
 
-export const setStageActiveSchema = z.object({ id: uuidSchema, isActive: z.boolean() });
+export const setStageActiveSchema = z.object({
+  id: uuidSchema,
+  isActive: z.boolean(),
+  /** Deactivating an open stage with leads: the open stage they go to. */
+  moveToStageId: uuidSchema.nullable().optional(),
+});
 export type SetStageActiveInput = z.infer<typeof setStageActiveSchema>;
 
 export const setDefaultStageSchema = z.object({ id: uuidSchema });
