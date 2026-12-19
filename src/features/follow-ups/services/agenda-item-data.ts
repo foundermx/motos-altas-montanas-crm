@@ -1,3 +1,4 @@
+import { canAccessRecord } from "@/lib/permissions/scope";
 import type { TenantContext } from "@/lib/tenant/types";
 
 import type { FollowUpItemData } from "../components/follow-up-item";
@@ -28,6 +29,13 @@ export function agendaItemData(ctx: TenantContext, r: AgendaItem, now: Date): Fo
     overdueLocked: isOverdueLocked(ctx, r, agendaBounds(now).overdueBefore),
     rescheduleMaxDays: tenantFollowUpRescheduleDays(ctx.tenant.settings),
     overdueReschedulesLeft: overdueReschedulesLeft(r.overdueRescheduleCount),
+    prospectStageId: canAccessRecord(ctx, {
+      tenantId: ctx.tenantId,
+      branchId: r.branchId,
+      assignedUserId: r.prospectAssignedUserId,
+    })
+      ? r.prospectStageId
+      : null,
     prospect: { id: r.prospectId, name: r.prospectName, phone: r.prospectPhone },
   };
 }

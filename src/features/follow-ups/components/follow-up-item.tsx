@@ -38,7 +38,7 @@ import { updateFollowUp } from "../actions/update-follow-up";
 import { MIN_OVERDUE_NOTE_LENGTH } from "../services/follow-up-limits";
 import { CompleteFollowUpButton } from "./complete-follow-up-button";
 import { FollowUpFormDialog, type FollowUpFormContext } from "./follow-up-form-dialog";
-import { FollowUpNoteDialog, MinLengthHint } from "./follow-up-note-dialog";
+import { CancelFollowUpDialog, MinLengthHint } from "./cancel-follow-up-dialog";
 
 export type FollowUpItemData = {
   id: string;
@@ -59,6 +59,8 @@ export type FollowUpItemData = {
   overdueLocked: boolean;
   rescheduleMaxDays: number;
   overdueReschedulesLeft: number;
+  /** Lead's stage, for the outcome's "Mover a…"; `null` when the actor can't see the lead. */
+  prospectStageId: string | null;
   /** Present in agenda views (links to the prospect). */
   prospect?: { id: string; name: string; phone: string | null } | null;
 };
@@ -247,10 +249,9 @@ export function FollowUpItem({ item, formContext, compact = false }: Props) {
       ) : null}
 
       {cancelOpen ? (
-        <FollowUpNoteDialog
+        <CancelFollowUpDialog
           onOpenChange={setCancelOpen}
           pending={pending}
-          cancel
           onConfirm={(reason) =>
             run(
               () => cancelFollowUp({ id: item.id, reason }),

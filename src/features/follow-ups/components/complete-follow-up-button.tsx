@@ -1,17 +1,24 @@
 "use client";
 
 import { Check } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import { toast } from "sonner";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { ContactForm } from "@/features/interactions/components/contact-form";
 
-import { completeFollowUp } from "../actions/complete-follow-up";
-import { FollowUpNoteDialog } from "./follow-up-note-dialog";
 import type { FollowUpItemData } from "./follow-up-item";
 
-/** "Completar" with its dialog, wherever a pending follow-up shows up. */
+/**
+ * "Completar" wherever a pending follow-up shows up: the same form as logging an interaction, with
+ * the follow-up's type filled in. Needs a `ContactCatalogProvider` above it.
+ */
 export function CompleteFollowUpButton({
   item,
   variant = "outline",
@@ -21,9 +28,7 @@ export function CompleteFollowUpButton({
   variant?: "default" | "outline";
   iconOnly?: boolean;
 }) {
-  const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [pending, startTransition] = useTransition();
 
   return (
     <>
@@ -38,26 +43,23 @@ export function CompleteFollowUpButton({
         <Check />
         {iconOnly ? null : "Completar"}
       </Button>
-      {open ? (
-        <FollowUpNoteDialog
-          onOpenChange={setOpen}
-          pending={pending}
-          overdue={item.overdueLocked}
-          needsType={!item.typeId}
-          onConfirm={(notes, typeId) =>
-            startTransition(async () => {
-              const result = await completeFollowUp({ id: item.id, notes, typeId });
-              if (result.status === "error") {
-                toast.error(result.error.message);
-                return;
-              }
-              toast.success("Seguimiento completado");
-              setOpen(false);
-              router.refresh();
-            })
-          }
-        />
-      ) : null}
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Completar seguimiento</DialogTitle>
+            <DialogDescription>
+              {[item.title, item.prospect?.name].filter(Boolean).join(" · ")}
+            </DialogDescription>
+          </DialogHeader>
+          {open ? (
+            <ContactForm
+              followUp={{ id: item.id, title: item.title, typeId: item.typeId }}
+              stageId={item.prospectStageId}
+              onDone={() => setOpen(false)}
+            />
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

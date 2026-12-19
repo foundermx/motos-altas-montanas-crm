@@ -34,6 +34,8 @@ export type AgendaItem = {
   prospectId: string;
   prospectName: string;
   prospectPhone: string | null;
+  prospectStageId: string;
+  prospectAssignedUserId: string | null;
   branchId: string;
 };
 
@@ -122,6 +124,8 @@ export async function listAgenda(
         prospectFirstName: prospects.firstName,
         prospectLastName: prospects.lastName,
         prospectPhone: prospects.phone,
+        prospectStageId: prospects.stageId,
+        prospectAssignedUserId: prospects.assignedUserId,
         branchId: prospects.branchId,
       })
       .from(followUps)

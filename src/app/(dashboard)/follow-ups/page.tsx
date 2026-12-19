@@ -4,9 +4,7 @@ import { forbidden } from "next/navigation";
 import { AppHeader } from "@/components/layout/app-header";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { PageHeader } from "@/components/shared/page-header";
-import { getCatalogOptions } from "@/features/catalogs/queries/get-catalog-options";
 import { AgendaFilters } from "@/features/follow-ups/components/agenda-filters";
-import { InteractionTypesProvider } from "@/features/follow-ups/components/interaction-types-context";
 import {
   AgendaBoard,
   AgendaList,
@@ -21,6 +19,8 @@ import {
   weekStartOf,
 } from "@/features/follow-ups/services/bucket-follow-ups";
 import { resolveAgendaFilters } from "@/features/follow-ups/services/resolve-agenda-filters";
+import { ContactCatalogProvider } from "@/features/interactions/components/contact-catalog-context";
+import { getContactCatalog } from "@/features/interactions/queries/get-contact-catalog";
 import { can } from "@/lib/permissions/can";
 import { getDataScope } from "@/lib/permissions/scope";
 import { requireTenantContextOrRedirect } from "@/lib/tenant/get-tenant-context";
@@ -38,9 +38,9 @@ export default async function FollowUpsPage(props: PageProps<"/follow-ups">) {
   const filters = resolveAgendaFilters(sp, ctx, now);
   const weekStart = weekStartOf(filters.date ? calendarDayInZone(filters.date, tz) : now, tz);
 
-  const [result, interactionTypes] = await Promise.all([
+  const [result, catalog] = await Promise.all([
     listAgenda(ctx, filters, now),
-    getCatalogOptions(ctx, "interaction_type"),
+    getContactCatalog(ctx),
   ]);
   const isSeller = getDataScope(ctx).kind === "own";
 
@@ -70,9 +70,7 @@ export default async function FollowUpsPage(props: PageProps<"/follow-ups">) {
             </AlertDescription>
           </Alert>
         ) : null}
-        <InteractionTypesProvider
-          types={interactionTypes.map((t) => ({ value: t.id, label: t.label }))}
-        >
+        <ContactCatalogProvider catalog={catalog}>
           {filters.view === "week" ? (
             <AgendaWeek days={groupByWeekDay(items, weekStart, tz)} />
           ) : filters.view === "board" ? (
@@ -83,7 +81,7 @@ export default async function FollowUpsPage(props: PageProps<"/follow-ups">) {
               showBuckets={result.effective.status === "pending"}
             />
           )}
-        </InteractionTypesProvider>
+        </ContactCatalogProvider>
       </div>
     </>
   );

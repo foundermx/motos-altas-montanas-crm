@@ -20,7 +20,7 @@ import {
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import { CompleteFollowUpButton } from "@/features/follow-ups/components/complete-follow-up-button";
-import { InteractionTypesProvider } from "@/features/follow-ups/components/interaction-types-context";
+import { ContactCatalogProvider } from "@/features/interactions/components/contact-catalog-context";
 import { formatDateTime, formatRelative } from "@/lib/utils/format";
 
 import { requestProspectException } from "../actions/request-prospect-exception";
@@ -115,7 +115,7 @@ function BlockedDialog({
             Todo lo demás del CRM sigue disponible.
           </DialogDescription>
         </DialogHeader>
-        <InteractionTypesProvider types={blocked.interactionTypes}>
+        <ContactCatalogProvider catalog={blocked.catalog}>
           <ul className="divide-y">
             {blocked.followUps.map((f, i) => (
               <li key={f.id} className="flex items-center gap-3 py-3">
@@ -133,7 +133,7 @@ function BlockedDialog({
               </li>
             ))}
           </ul>
-        </InteractionTypesProvider>
+        </ContactCatalogProvider>
         {blocked.pendingRequestAt ? (
           <Alert>
             <AlertTitle>Solicitud enviada</AlertTitle>
