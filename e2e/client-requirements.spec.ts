@@ -57,8 +57,14 @@ test.describe("requerimientos del cliente (parte 1)", () => {
       await expect(blockedWindow).toBeVisible();
     }
 
-    const requestButton = page.getByRole("button", { name: "Solicitar autorización" });
-    if (await requestButton.isVisible()) {
+    const askManager = page.getByRole("button", { name: /Pedir autorización al gerente/ });
+    if (await askManager.isVisible()) {
+      // Completing is the way out offered first; asking stays folded until needed (U4).
+      await expect(
+        blockedWindow.getByRole("button", { name: "Completar", exact: true }).first(),
+      ).toBeVisible();
+      await askManager.click();
+      const requestButton = page.getByRole("button", { name: "Solicitar autorización" });
       // Empty reason: refused next to the field (48).
       await requestButton.click();
       await expect(page.getByText(/Escribe para qué necesitas el alta/)).toBeVisible();
@@ -72,7 +78,7 @@ test.describe("requerimientos del cliente (parte 1)", () => {
     await login(page, USERS.branchManagerNorte);
     await page.goto("/authorizations");
     await expect(page.getByRole("heading", { name: "Autorizaciones" })).toBeVisible();
-    await expect(page.getByRole("row", { name: /Valeria Ventas/ })).toHaveCount(0);
+    await expect(page.getByText("Valeria Ventas")).toHaveCount(0);
 
     // …the seller's branch manager approves it.
     await page.context().clearCookies();
@@ -80,24 +86,26 @@ test.describe("requerimientos del cliente (parte 1)", () => {
     await page.goto("/authorizations");
     // Why the seller is blocked: the overdue follow-ups, with their leads.
     const blocked = page.getByTestId("blocked-seller").filter({ hasText: "Valeria Ventas" });
-    await expect(blocked.getByText(/seguimientos? vencidos?$/)).toBeVisible();
-    await expect(blocked.getByText(/^Vencido · /).first()).toBeVisible();
-    const row = page.getByRole("row", { name: /Valeria Ventas/ }).filter({
-      has: page.getByRole("button", { name: "Autorizar" }),
-    });
-    if ((await row.count()) > 0) {
+    await blocked.getByRole("button", { name: /^Ver \d+ vencidos?$/ }).click();
+    await expect(blocked.getByText(/^Venció /).first()).toBeVisible();
+    const request = page.getByTestId("pending-exception").filter({ hasText: "Valeria Ventas" });
+    if ((await request.count()) > 0) {
       // The sidebar counter says what it counts (49).
       await expect(page.getByLabel(/^\d+ solicitud(es)? pendientes?$/)).toBeVisible();
-      await row.first().getByRole("button", { name: "Autorizar" }).click();
-      // One click is not enough: a short confirmation names the seller and the deadline (48).
-      const confirm = page.getByRole("alertdialog");
-      await expect(confirm.getByText(/válida hasta las 23:59 de hoy/)).toBeVisible();
-      await confirm.getByRole("button", { name: "Autorizar" }).click();
-      await expect(page.getByText("Alta autorizada")).toBeVisible();
+      await expect(request.getByText("Cliente en piso (E2E)")).toBeVisible();
+      // One click, with a few seconds to take it back (U5).
+      const approve = page.getByRole("button", { name: "Aprobar a Valeria Ventas" });
+      await approve.click();
+      await page.getByRole("button", { name: "Deshacer" }).click();
+      await expect(page.getByText(/Aprobación deshecha/)).toBeVisible();
+      await approve.click();
+      await expect(
+        page.getByText(/^Aprobada por .* vigente hasta las 23:59/).first(),
+      ).toBeVisible();
       // The request's notice in the bell now tells how it ended, and is read (49).
       await page.getByRole("button", { name: /^Notificaciones/ }).click();
       await expect(
-        page.getByRole("menuitem", { name: /Valeria Ventas: solicitud autorizada/ }).first(),
+        page.getByRole("button", { name: /Valeria Ventas: solicitud autorizada/ }).first(),
       ).toBeVisible();
       await page.keyboard.press("Escape");
     }

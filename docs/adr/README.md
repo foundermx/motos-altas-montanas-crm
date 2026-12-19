@@ -19,3 +19,4 @@ Decisiones importantes del proyecto. Formato corto: contexto → decisión → c
 | [013](013-client-review-hardening.md)    | Revisión: bloqueo por vencidos sin atajos, teléfono de 10 dígitos, ventas no se eliminan, topes y motivos      |
 | [014](014-password-reset-email-code.md)  | Recuperar contraseña desde el login con código por correo (Better Auth emailOTP + Resend)                      |
 | [015](015-qa-round-5.md)                 | Quinta ronda de QA: contacto, etapas, fechas, temperatura, bloqueados y bitácora                               |
+| [016](016-ui-ux-review.md)               | Revisión de UI/UX: formulario único de contacto, portadas por rol, colores por categoría, barra móvil          |

@@ -78,7 +78,7 @@ function ActivityItem({ row, onOpen }: { row: ActivityRow; onOpen: () => void })
         <button
           type="button"
           onClick={onOpen}
-          className="hover:text-foreground min-h-9 sm:min-h-0 underline-offset-4 hover:underline"
+          className="hover:text-foreground min-h-9 underline-offset-4 hover:underline sm:min-h-0"
         >
           Ver detalle
         </button>

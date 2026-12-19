@@ -41,7 +41,7 @@ function ToggleGroup({
       data-orientation={orientation}
       style={{ "--gap": spacing } as React.CSSProperties}
       className={cn(
-        "group/toggle-group data-[variant=pill]:bg-foreground/4 data-[variant=pill]:ring-transparent data-[variant=pill]:rounded-rail flex w-fit flex-row items-center gap-[--spacing(var(--gap))] rounded-lg data-vertical:flex-col data-vertical:items-stretch data-[variant=pill]:p-1.5 data-[variant=pill]:ring-1",
+        "group/toggle-group data-[variant=pill]:bg-foreground/4 data-[variant=pill]:rounded-rail flex w-fit flex-row items-center gap-[--spacing(var(--gap))] rounded-lg data-vertical:flex-col data-vertical:items-stretch data-[variant=pill]:p-1.5 data-[variant=pill]:ring-1 data-[variant=pill]:ring-transparent",
         className,
       )}
       {...props}

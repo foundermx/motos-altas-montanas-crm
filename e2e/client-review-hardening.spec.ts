@@ -29,17 +29,11 @@ test.describe("reglas de la revisión del cliente", () => {
       .first()
       .click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog.getByRole("button", { name: "Completar" })).toBeDisabled();
-    // The disabled button explains itself.
     await expect(dialog.getByText("Escribe al menos 10 caracteres (llevas 0).")).toBeVisible();
+    await dialog.getByRole("button", { name: "Completar" }).click();
+    await expect(dialog.getByText("Escribe qué pasó (mínimo 10 caracteres)")).toBeVisible();
     await dialog.getByLabel("Qué pasó").fill("Le llamé y no contestó");
-    // Completing logs an interaction: a follow-up without type asks for one (47).
-    if ((await dialog.getByLabel("Tipo de interacción").count()) > 0) {
-      await expect(dialog.getByRole("button", { name: "Completar" })).toBeDisabled();
-      await dialog.getByLabel("Tipo de interacción").click();
-      await page.getByRole("option", { name: "Llamada" }).click();
-    }
-    await expect(dialog.getByRole("button", { name: "Completar" })).toBeEnabled();
+    await expect(dialog.getByText("Listo.")).toBeVisible();
   });
 
   test("configuración avanzada: plazo para reprogramar vencidos", async ({ page }) => {
