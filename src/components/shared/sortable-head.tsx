@@ -36,7 +36,7 @@ export function SortableHead({ field, sort, children, className }: Props) {
         scroll={false}
         className={cn(
           "hover:text-foreground inline-flex min-h-9 items-center gap-1",
-          active && "text-foreground font-semibold",
+          active && "font-semibold text-(--primary-text)",
         )}
       >
         {children}

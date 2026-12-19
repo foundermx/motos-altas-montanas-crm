@@ -65,7 +65,7 @@ export function PaginationControls({ page, pageSize, total, param = "page", item
               <span
                 key={p}
                 aria-current="page"
-                className="bg-foreground text-background flex size-9 items-center justify-center rounded-full font-medium tabular-nums"
+                className="ring-primary/40 flex size-9 items-center justify-center rounded-full bg-(--tint) font-medium tabular-nums ring-1"
               >
                 <span className="sr-only">Página </span>
                 {p}

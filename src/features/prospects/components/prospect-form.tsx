@@ -794,8 +794,7 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
                         aria-checked={selected}
                         variant="outline"
                         className={cn(
-                          selected &&
-                            "border-foreground bg-foreground text-background hover:bg-foreground/90 hover:text-background",
+                          selected && "border-primary/60 bg-(--tint) hover:bg-(--tint)",
                         )}
                         disabled={approved && t === "cold"}
                         onClick={() => pickTemperature(t)}

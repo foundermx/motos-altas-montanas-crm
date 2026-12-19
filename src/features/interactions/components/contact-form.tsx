@@ -417,7 +417,7 @@ function Choice({
             key={o.value}
             value={o.value}
             className={cn(
-              "data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background h-11 rounded-full px-4",
+              "data-[state=on]:border-primary/60 h-11 rounded-full px-4 data-[state=on]:bg-(--tint)",
               fill && "flex-1 px-2",
             )}
           >

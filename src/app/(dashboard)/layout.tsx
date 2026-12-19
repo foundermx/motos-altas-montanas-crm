@@ -28,7 +28,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
       <SidebarProvider style={{ "--sidebar-width-icon": "4.25rem" } as React.CSSProperties}>
         <AppSidebar ctx={ctx} />
         {/* Room for the bar fixed at the bottom on phones (`MobileNav`, or the page's own). */}
-        <SidebarInset className="min-w-0 bg-(--panel) max-md:pb-[calc(4rem+env(safe-area-inset-bottom))]">
+        <SidebarInset className="min-w-0 max-md:pb-[calc(4rem+env(safe-area-inset-bottom))]">
           {children}
         </SidebarInset>
         <MobileNav isTeam={can(ctx, "users:view")} canCreate={can(ctx, "prospects:create")} />

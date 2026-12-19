@@ -161,7 +161,7 @@ export function AgendaFilters({
                 className={cn(
                   "flex h-11 shrink-0 items-center gap-2 rounded-full border px-4 md:h-10",
                   active
-                    ? "border-foreground bg-foreground text-background font-medium"
+                    ? "border-primary/50 bg-(--tint) font-medium"
                     : "bg-card hover:bg-accent/40",
                 )}
               >

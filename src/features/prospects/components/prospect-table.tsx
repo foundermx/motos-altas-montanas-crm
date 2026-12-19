@@ -99,7 +99,7 @@ export function ProspectTable({
   return (
     <div className="flex flex-col gap-4">
       {assignees && chosen.length > 0 ? (
-        <div className="bg-card sticky top-[4.5rem] z-10 hidden items-center gap-3 rounded-2xl border px-4 py-2 md:flex">
+        <div className="bg-popover/85 sticky top-[4.5rem] z-10 hidden items-center gap-3 rounded-2xl border px-4 py-2 backdrop-blur-xl md:flex">
           <span className="font-medium" aria-live="polite">
             {chosen.length === 1 ? "1 seleccionado" : `${chosen.length} seleccionados`}
           </span>

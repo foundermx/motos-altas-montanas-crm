@@ -45,7 +45,7 @@ export function MobileNav({ isTeam, canCreate }: { isTeam: boolean; canCreate: b
         <span
           className={cn(
             "flex h-7 w-12 items-center justify-center rounded-full",
-            active && "bg-(--sidebar-active)",
+            active && "bg-(image:--sidebar-active) text-(--primary-text)",
           )}
         >
           <Icon className="size-5" aria-hidden />
@@ -58,7 +58,7 @@ export function MobileNav({ isTeam, canCreate }: { isTeam: boolean; canCreate: b
   return (
     <nav
       aria-label="Principal"
-      className="bg-background fixed inset-x-0 bottom-0 z-30 flex h-[calc(4rem+env(safe-area-inset-bottom))] items-stretch border-t px-1 pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="bg-background/80 fixed inset-x-0 bottom-0 z-30 flex h-[calc(4rem+env(safe-area-inset-bottom))] items-stretch border-t px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
     >
       {tabs.slice(0, 2).map(item)}
       {canCreate ? (
