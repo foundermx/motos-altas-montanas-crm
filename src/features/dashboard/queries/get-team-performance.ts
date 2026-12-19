@@ -8,12 +8,13 @@ import { activityLogs } from "@/db/schema/activity-logs";
 import { users } from "@/db/schema/auth";
 import { branches } from "@/db/schema/branches";
 import { followUps } from "@/db/schema/follow-ups";
-import { memberships } from "@/db/schema/memberships";
 import { prospects, type LeadTemperature } from "@/db/schema/prospects";
 import { overdueCutoff } from "@/features/follow-ups/queries/count-overdue-follow-ups";
-import { scopeCondition } from "@/lib/permissions/scope";
+import type { UserOption } from "@/features/users/queries/get-assignable-users";
+import { getDataScope, scopeCondition } from "@/lib/permissions/scope";
 import type { TenantContext } from "@/lib/tenant/types";
 
+import { conversionRate } from "../lib/metrics";
 import type { DashboardFilters } from "../schemas/dashboard-filters-schema";
 import { isOpenLead, prospectScopeWhere } from "./shared";
 
@@ -73,93 +74,88 @@ export async function getTemperatureTransitions(
 export type SellerPerformanceRow = {
   userId: string;
   name: string;
+  /** Only when the actor sees more than one branch. */
   branchName: string | null;
   /** Open leads assigned right now (not limited to the period). */
   open: number;
-  created: number;
-  converted: number;
-  cancelled: number;
-  completedFollowUps: number;
-  overdueFollowUps: number;
+  /** Pending follow-ups past due right now. */
+  overdue: number;
+  /** % of follow-ups done by their due time; overdue ones count against. `null` = none yet. */
+  onTimeRate: number | null;
+  /** Converted in the period. */
+  sales: number;
+  /** Of the leads created in the period, % already sold (same formula as the KPI). */
+  conversionRate: number | null;
 };
 
-/** Monthly (or any period) scorecard per responsible member, within the actor's scope. */
+/**
+ * Scorecard of the team: every seller in `sellers` (already scoped) gets a row, with or without
+ * activity. Numbers come from prospects and follow-ups inside the actor's scope and filters.
+ */
 export async function getSellerPerformance(
   ctx: TenantContext,
   filters: DashboardFilters,
+  sellers: readonly UserOption[],
 ): Promise<SellerPerformanceRow[]> {
   const { range } = filters;
-  const prospectAgg = db
-    .select({
-      userId: prospects.assignedUserId,
-      open: sql<number>`count(*) filter (where ${isOpenLead})::int`.as("open"),
-      created: sql<number>`count(*) filter (where ${inRange(prospects.createdAt, range)})::int`.as(
-        "created",
-      ),
-      converted:
-        sql<number>`count(*) filter (where ${inRange(prospects.convertedAt, range)})::int`.as(
-          "converted",
-        ),
-      cancelled: sql<number>`count(*) filter (where ${inRange(prospects.lostAt, range)})::int`.as(
-        "cancelled",
-      ),
-    })
-    .from(prospects)
-    .where(and(anyProspectWhere(ctx, filters), isNotNull(prospects.assignedUserId)))
-    .groupBy(prospects.assignedUserId)
-    .as("pa");
+  const completed = sql`${followUps.status} = 'completed' and ${inRange(followUps.completedAt, range)}`;
+  const [leads, tasks, branchNames] = await Promise.all([
+    db
+      .select({
+        userId: prospects.assignedUserId,
+        open: sql<number>`count(*) filter (where ${isOpenLead})::int`,
+        created: sql<number>`count(*) filter (where ${inRange(prospects.createdAt, range)})::int`,
+        createdSold: sql<number>`count(*) filter (where ${inRange(prospects.createdAt, range)} and ${prospects.convertedAt} is not null)::int`,
+        sales: sql<number>`count(*) filter (where ${inRange(prospects.convertedAt, range)})::int`,
+      })
+      .from(prospects)
+      .where(and(prospectScopeWhere(ctx, filters), isNotNull(prospects.assignedUserId)))
+      .groupBy(prospects.assignedUserId),
+    db
+      .select({
+        userId: followUps.assignedUserId,
+        done: sql<number>`count(*) filter (where ${completed})::int`,
+        onTime: sql<number>`count(*) filter (where ${completed} and ${followUps.completedAt} <= ${followUps.dueAt})::int`,
+        overdue: sql<number>`count(*) filter (where ${followUps.status} = 'pending' and ${followUps.dueAt} < ${overdueCutoff(ctx).toISOString()}::timestamptz)::int`,
+      })
+      .from(followUps)
+      .innerJoin(
+        prospects,
+        and(eq(prospects.id, followUps.prospectId), eq(prospects.tenantId, followUps.tenantId)),
+      )
+      .where(and(eq(followUps.tenantId, ctx.tenantId), prospectScopeWhere(ctx, filters)))
+      .groupBy(followUps.assignedUserId),
+    getDataScope(ctx).kind === "tenant"
+      ? db
+          .select({ id: branches.id, name: branches.name })
+          .from(branches)
+          .where(eq(branches.tenantId, ctx.tenantId))
+      : Promise.resolve([]),
+  ]);
+  const leadsOf = new Map(leads.map((r) => [r.userId, r]));
+  const tasksOf = new Map(tasks.map((r) => [r.userId, r]));
+  const branchOf = new Map(branchNames.map((b) => [b.id, b.name]));
 
-  const followUpAgg = db
-    .select({
-      userId: followUps.assignedUserId,
-      completed:
-        sql<number>`count(*) filter (where ${followUps.status} = 'completed' and ${inRange(followUps.completedAt, range)})::int`.as(
-          "completed",
-        ),
-      overdue:
-        sql<number>`count(*) filter (where ${followUps.status} = 'pending' and ${followUps.dueAt} < ${overdueCutoff(ctx).toISOString()}::timestamptz)::int`.as(
-          "overdue",
-        ),
-    })
-    .from(followUps)
-    .innerJoin(
-      prospects,
-      and(eq(prospects.id, followUps.prospectId), eq(prospects.tenantId, followUps.tenantId)),
-    )
-    .where(and(eq(followUps.tenantId, ctx.tenantId), prospectScopeWhere(ctx, filters)))
-    .groupBy(followUps.assignedUserId)
-    .as("fa");
-
-  const rows = await db
-    .select({
-      userId: users.id,
-      name: users.name,
-      open: sql<number>`coalesce(${prospectAgg.open}, 0)`,
-      created: sql<number>`coalesce(${prospectAgg.created}, 0)`,
-      converted: sql<number>`coalesce(${prospectAgg.converted}, 0)`,
-      cancelled: sql<number>`coalesce(${prospectAgg.cancelled}, 0)`,
-      completedFollowUps: sql<number>`coalesce(${followUpAgg.completed}, 0)`,
-      overdueFollowUps: sql<number>`coalesce(${followUpAgg.overdue}, 0)`,
-      branchName: branches.name,
-    })
-    .from(prospectAgg)
-    .fullJoin(followUpAgg, eq(followUpAgg.userId, prospectAgg.userId))
-    .innerJoin(users, sql`${users.id} = coalesce(${prospectAgg.userId}, ${followUpAgg.userId})`)
-    .leftJoin(
-      memberships,
-      and(eq(memberships.tenantId, ctx.tenantId), eq(memberships.userId, users.id)),
-    )
-    .leftJoin(branches, eq(branches.id, memberships.branchId));
-
-  return rows
+  return sellers
     .filter(
-      (r) =>
-        r.open + r.created + r.converted + r.cancelled + r.completedFollowUps + r.overdueFollowUps >
-        0,
+      (u) =>
+        (!filters.assignedUserId || u.id === filters.assignedUserId) &&
+        (!filters.branchId || u.branchId === filters.branchId),
     )
-    .sort(
-      (a, b) => b.converted - a.converted || b.created - a.created || a.name.localeCompare(b.name),
-    );
+    .map((u) => {
+      const l = leadsOf.get(u.id);
+      const t = tasksOf.get(u.id);
+      return {
+        userId: u.id,
+        name: u.name,
+        branchName: branchOf.get(u.branchId ?? "") ?? null,
+        open: l?.open ?? 0,
+        overdue: t?.overdue ?? 0,
+        onTimeRate: conversionRate(t?.onTime ?? 0, (t?.done ?? 0) + (t?.overdue ?? 0)),
+        sales: l?.sales ?? 0,
+        conversionRate: conversionRate(l?.createdSold ?? 0, l?.created ?? 0),
+      };
+    });
 }
 
 export type CancellationItem = {

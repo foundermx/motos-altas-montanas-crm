@@ -13,11 +13,17 @@ import type { Bucket } from "../../lib/buckets";
 import type { BucketPoint } from "../../queries/get-charts";
 import { formatBucketLabel, formatBucketTooltip } from "./format-bucket";
 
-const config = {
-  count: { label: "Prospectos nuevos", color: "var(--chart-1)" },
-} satisfies ChartConfig;
-
-export function ProspectsByPeriodChart({ data, bucket }: { data: BucketPoint[]; bucket: Bucket }) {
+/** One bar per day/week/month. Counts are whole things that happened: bars, never a smooth curve. */
+export function PeriodBarChart({
+  data,
+  bucket,
+  label,
+}: {
+  data: BucketPoint[];
+  bucket: Bucket;
+  label: string;
+}) {
+  const config = { count: { label, color: "var(--chart-1)" } } satisfies ChartConfig;
   return (
     <ChartContainer config={config} className="aspect-auto h-56 w-full">
       <BarChart data={data} margin={{ left: -20, right: 4, top: 8 }} barCategoryGap="20%">
