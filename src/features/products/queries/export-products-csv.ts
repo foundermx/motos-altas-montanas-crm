@@ -4,11 +4,20 @@ import { assertCan } from "@/lib/permissions/can";
 import type { TenantContext } from "@/lib/tenant/types";
 import { CSV_EXPORT_LIMIT, toCsv } from "@/lib/utils/csv";
 
-import type { ProductFilters } from "../schemas/product-schema";
+import { PRODUCT_TYPE_LABELS, type ProductFilters } from "../schemas/product-schema";
 
 import { listProducts } from "./list-products";
 
-const HEADERS = ["Nombre", "Marca", "Modelo", "Año", "Precio", "Estado", "Interesados"] as const;
+const HEADERS = [
+  "Nombre",
+  "Tipo",
+  "Marca",
+  "Modelo",
+  "Año",
+  "Precio",
+  "Estado",
+  "Interesados",
+] as const;
 
 /**
  * CSV of the product list for the given filters (same scope as `/products`), capped at
@@ -26,6 +35,7 @@ export async function exportProductsCsv(
     HEADERS,
     ...items.map((p) => [
       p.name,
+      p.type ? PRODUCT_TYPE_LABELS[p.type] : "",
       p.brand ?? "",
       p.model ?? "",
       p.year != null ? String(p.year) : "",

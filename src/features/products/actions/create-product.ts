@@ -8,6 +8,7 @@ import { recordActivity } from "@/lib/audit";
 import { runAction } from "@/lib/actions/run-action";
 
 import { createProductSchema } from "../schemas/product-schema";
+import { saveProductPhoto } from "../services/save-product-photo";
 
 export async function createProduct(input: unknown) {
   return runAction(
@@ -15,12 +16,14 @@ export async function createProduct(input: unknown) {
       schema: createProductSchema,
       permission: "products:manage",
       handler: async ({ input, ctx }) => {
+        const { photo, ...fields } = input;
         const product = await db.transaction(async (tx) => {
           const [row] = await tx
             .insert(products)
-            .values({ tenantId: ctx.tenantId, ...input })
+            .values({ tenantId: ctx.tenantId, ...fields })
             .returning();
           if (!row) throw new Error("insert returned no row");
+          await saveProductPhoto(tx, ctx, row.id, photo);
           await recordActivity(tx, {
             tenantId: ctx.tenantId,
             actorUserId: ctx.userId,

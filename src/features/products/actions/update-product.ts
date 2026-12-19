@@ -10,8 +10,9 @@ import { runAction } from "@/lib/actions/run-action";
 
 import { getProductOrThrow } from "../queries/get-product-or-throw";
 import { updateProductSchema } from "../schemas/product-schema";
+import { saveProductPhoto } from "../services/save-product-photo";
 
-const AUDITED_FIELDS = ["name", "brand", "model", "year", "price", "description"] as const;
+const AUDITED_FIELDS = ["name", "brand", "model", "year", "price", "type", "description"] as const;
 
 export async function updateProduct(input: unknown) {
   return runAction(
@@ -19,7 +20,7 @@ export async function updateProduct(input: unknown) {
       schema: updateProductSchema,
       permission: "products:manage",
       handler: async ({ input, ctx }) => {
-        const { id, ...fields } = input;
+        const { id, photo, ...fields } = input;
         const before = await getProductOrThrow(ctx, id);
 
         await db.transaction(async (tx) => {
@@ -27,6 +28,7 @@ export async function updateProduct(input: unknown) {
             .update(products)
             .set(fields)
             .where(and(eq(products.id, id), eq(products.tenantId, ctx.tenantId)));
+          await saveProductPhoto(tx, ctx, id, photo);
           await recordActivity(tx, {
             tenantId: ctx.tenantId,
             actorUserId: ctx.userId,
@@ -37,7 +39,7 @@ export async function updateProduct(input: unknown) {
             changes: diffChanges(before, fields, AUDITED_FIELDS),
           });
         });
-        revalidatePath("/products");
+        revalidatePath("/products", "layout");
         revalidatePath("/prospects");
         return { id };
       },

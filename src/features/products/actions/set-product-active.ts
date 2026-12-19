@@ -35,7 +35,7 @@ export async function setProductActive(input: unknown) {
             entityLabel: before.name,
           });
         });
-        revalidatePath("/products");
+        revalidatePath("/products", "layout");
         revalidatePath("/prospects");
         return { id: input.id };
       },
