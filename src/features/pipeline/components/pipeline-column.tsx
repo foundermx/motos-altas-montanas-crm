@@ -9,11 +9,7 @@ import Link from "next/link";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { cn } from "@/lib/utils";
 
-import {
-  isTerminalCategory,
-  PIPELINE_COLUMN_LIMIT,
-  type PipelineColumn as ColumnModel,
-} from "../lib/board-state";
+import { PIPELINE_COLUMN_LIMIT, type PipelineColumn as ColumnModel } from "../lib/board-state";
 import { PipelineCard, type StageTarget } from "./pipeline-card";
 
 type Props = {
@@ -43,10 +39,11 @@ export function PipelineColumn({ column, stages, canMove, canReorder, onMove }: 
     transition,
     isDragging,
   } = useSortable({ id: column.id, data: { type: "column" }, disabled: !canReorder });
-  const terminal = isTerminalCategory(column.category);
   const fromHere = active?.data.current?.stageId === column.id;
   const draggingColumn = active?.data.current?.type === "column";
   const showAll = column.total > PIPELINE_COLUMN_LIMIT;
+  // An empty stage folds to a strip (still a drop target) and leaves the room to the others.
+  const folded = column.total === 0;
 
   return (
     <section
@@ -57,16 +54,17 @@ export function PipelineColumn({ column, stages, canMove, canReorder, onMove }: 
       style={{ transform: CSS.Translate.toString(transform), transition }}
       aria-label={`${column.name} (${column.total})`}
       className={cn(
-        "bg-foreground/4 ring-transparent rounded-group flex max-h-full w-[320px] shrink-0 snap-start flex-col ring-1",
-        terminal && "bg-card/25",
-        isOver && !fromHere && !draggingColumn && "ring-primary/50 bg-primary/5 ring-2",
+        "bg-foreground/4 flex min-h-full shrink-0 flex-col rounded-2xl",
+        folded ? "w-12" : "w-[260px]",
+        isOver && !fromHere && !draggingColumn && "ring-foreground/40 ring-2",
         isDragging && "opacity-40",
       )}
     >
       <header
         className={cn(
-          "flex items-center justify-between gap-2 px-4 py-3",
-          terminal && "opacity-70",
+          // Sticks inside the board's only scroll area; opaque so cards pass under it.
+          "sticky top-0 z-10 flex items-center justify-between gap-2 rounded-2xl bg-[color-mix(in_oklch,var(--foreground)_4%,var(--panel))] px-3 py-2.5",
+          folded && "h-full flex-col-reverse justify-end px-0 [writing-mode:vertical-rl]",
         )}
       >
         <div className="flex min-w-0 items-center gap-1">
@@ -84,16 +82,19 @@ export function PipelineColumn({ column, stages, canMove, canReorder, onMove }: 
           ) : null}
           <StatusBadge label={column.name} color={column.color} />
         </div>
-        <span className="text-xl font-bold tabular-nums">{column.total}</span>
+        <span
+          className={cn(
+            "text-base font-bold tabular-nums",
+            folded && "[writing-mode:horizontal-tb]",
+          )}
+        >
+          {column.total}
+        </span>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2">
-        {column.prospects.length === 0 ? (
-          <p className="text-muted-foreground rounded-2xl border border-dashed px-3 py-8 text-center text-sm">
-            {isOver && !fromHere ? "Suelta aquí" : "Sin prospectos"}
-          </p>
-        ) : (
-          column.prospects.map((card) => (
+      {folded ? null : (
+        <div className="flex flex-col gap-2 px-2 pb-2">
+          {column.prospects.map((card) => (
             <PipelineCard
               key={card.id}
               card={card}
@@ -102,18 +103,18 @@ export function PipelineColumn({ column, stages, canMove, canReorder, onMove }: 
               canMove={canMove}
               onMove={onMove}
             />
-          ))
-        )}
-        {showAll ? (
-          <Link
-            href={`/prospects?stageId=${column.id}`}
-            className="hover:bg-card inline-flex items-center justify-center gap-1 rounded-full px-3 py-2 text-sm font-medium"
-          >
-            Ver todos ({column.total})
-            <ArrowRight className="size-4" aria-hidden />
-          </Link>
-        ) : null}
-      </div>
+          ))}
+          {showAll ? (
+            <Link
+              href={`/prospects?stageId=${column.id}`}
+              className="hover:bg-card inline-flex items-center justify-center gap-1 rounded-full px-3 py-2 text-sm font-medium"
+            >
+              Ver todos ({column.total})
+              <ArrowRight className="size-4" aria-hidden />
+            </Link>
+          ) : null}
+        </div>
+      )}
     </section>
   );
 }

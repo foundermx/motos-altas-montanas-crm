@@ -44,7 +44,7 @@ export const PIPELINE_COLUMN_LIMIT = 50;
 
 const TERMINAL_CATEGORIES: readonly PipelineStageCategory[] = ["converted", "not_interested"];
 
-/** Stages where a prospect's journey ends (won/lost): rendered muted in the board. */
+/** Stages where a prospect's journey ends (won/lost): nothing is overdue there. */
 export function isTerminalCategory(category: PipelineStageCategory): boolean {
   return TERMINAL_CATEGORIES.includes(category);
 }

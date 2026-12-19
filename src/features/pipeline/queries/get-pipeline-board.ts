@@ -11,6 +11,7 @@ import { tenantTimeZone } from "@/lib/utils/time-zone";
 import { products } from "@/db/schema/products";
 import { prospects } from "@/db/schema/prospects";
 import { getActiveStages } from "@/features/catalogs/queries/get-catalog-options";
+import { CANCELLED_CATEGORY } from "@/features/prospects/services/cancel-rules";
 import { productSummarySql } from "@/features/prospects/queries/product-summary";
 import { getDataScope, resolveBranchFilter, scopeCondition } from "@/lib/permissions/scope";
 import type { TenantContext } from "@/lib/tenant/types";
@@ -19,6 +20,7 @@ import { fullName } from "@/lib/utils/format";
 import {
   PIPELINE_COLUMN_LIMIT,
   computeDaysInStage,
+  isTerminalCategory,
   type PipelineCard,
   type PipelineColumn,
 } from "../lib/board-state";
@@ -186,11 +188,19 @@ export async function getPipelineBoard(
     cardsByStage.set(r.stageId, list);
   }
 
+  // Lost leads go last, after the sale, wherever the tenant ordered that stage.
+  const ordered = [
+    ...stages.filter((s) => s.category !== CANCELLED_CATEGORY),
+    ...stages.filter((s) => s.category === CANCELLED_CATEGORY),
+  ];
   return {
-    stages: stages.map((s) => ({
+    stages: ordered.map((s) => ({
       ...s,
       total: totals.get(s.id) ?? 0,
-      prospects: cardsByStage.get(s.id) ?? [],
+      // A closed lead has nothing overdue, whatever old follow-up it still carries.
+      prospects: (cardsByStage.get(s.id) ?? []).map((c) =>
+        isTerminalCategory(s.category) ? { ...c, hasOverdueFollowUp: false } : c,
+      ),
     })),
   };
 }

@@ -5,7 +5,6 @@ import { Suspense } from "react";
 
 import { AppHeader } from "@/components/layout/app-header";
 import { EmptyState } from "@/components/shared/empty-state";
-import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { getBranchOptions } from "@/features/branches/queries/get-branches";
 import { getInactiveStageIds } from "@/features/catalogs/queries/get-catalog-options";
@@ -41,7 +40,6 @@ export default async function PipelinePage(props: PageProps<"/pipeline">) {
     <>
       <AppHeader title="Pipeline" />
       <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">
-        <PageHeader description="Arrastra los prospectos entre etapas o usa el menú de cada tarjeta." />
         {board.stages.length === 0 ? (
           <EmptyState
             title="No hay etapas configuradas"
