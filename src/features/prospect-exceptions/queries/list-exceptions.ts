@@ -4,6 +4,7 @@ import { subDays } from "date-fns";
 import { aliasedTable, and, count, desc, eq, gte, or, sql } from "drizzle-orm";
 
 import { db } from "@/db/client";
+import { activityLogs } from "@/db/schema/activity-logs";
 import { users } from "@/db/schema/auth";
 import { branches } from "@/db/schema/branches";
 import {
@@ -25,6 +26,9 @@ export type ExceptionListItem = {
   decidedByName: string | null;
   decidedAt: Date | null;
   expiresAt: Date | null;
+  usedAt: Date | null;
+  /** Why it was rejected (the authorizer's words, from the permanent activity log). */
+  rejectionReason: string | null;
 };
 
 const HISTORY_DAYS = 30;
@@ -40,7 +44,7 @@ function exceptionScope(ctx: TenantContext) {
   });
 }
 
-/** Pending requests (oldest first) + the last 30 days of resolved ones. Authorizers only. */
+/** Pending requests first (the longest wait on top) + the last 30 days of resolved ones. Authorizers only. */
 export async function listProspectExceptions(ctx: TenantContext): Promise<ExceptionListItem[]> {
   assertCan(ctx, "prospects:authorize_exception");
   const seller = aliasedTable(users, "seller");
@@ -58,6 +62,14 @@ export async function listProspectExceptions(ctx: TenantContext): Promise<Except
       decidedByName: decider.name,
       decidedAt: t.decidedAt,
       expiresAt: t.expiresAt,
+      usedAt: t.usedAt,
+      rejectionReason: sql<string | null>`(
+        select ${activityLogs.metadata}->>'reason' from ${activityLogs}
+        where ${activityLogs.tenantId} = ${t.tenantId}
+          and ${activityLogs.entityId} = ${t.id}::text
+          and ${activityLogs.action} = 'prospect_exception.rejected'
+        order by ${activityLogs.createdAt} desc limit 1
+      )`,
     })
     .from(t)
     .innerJoin(seller, eq(seller.id, t.sellerUserId))
@@ -69,7 +81,11 @@ export async function listProspectExceptions(ctx: TenantContext): Promise<Except
         or(eq(t.status, "pending"), gte(t.createdAt, subDays(new Date(), HISTORY_DAYS))),
       ),
     )
-    .orderBy(sql`(${t.status} = 'pending') desc`, desc(t.createdAt))
+    .orderBy(
+      sql`(${t.status} = 'pending') desc`,
+      sql`case when ${t.status} = 'pending' then ${t.createdAt} end asc`,
+      desc(t.createdAt),
+    )
     .limit(200);
 }
 

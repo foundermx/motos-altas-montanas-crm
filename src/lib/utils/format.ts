@@ -1,5 +1,5 @@
 import { TZDate } from "@date-fns/tz";
-import { format, formatDistanceToNowStrict, isToday, isYesterday } from "date-fns";
+import { format, formatDistanceToNowStrict, isThisYear, isToday, isYesterday } from "date-fns";
 import { es } from "date-fns/locale";
 
 const DEFAULT_LOCALE = "es-MX";
@@ -47,6 +47,13 @@ export function formatDate(date: Date | string | null | undefined): string {
 export function formatDateTime(date: Date | string | null | undefined): string {
   if (!date) return "—";
   return format(zoned(date), "d MMM yyyy, HH:mm", { locale: es });
+}
+
+/** "17 dic, 19:27"; the year only when it isn't the current one. For recent events in a line. */
+export function formatDayTime(date: Date | string | null | undefined): string {
+  if (!date) return "—";
+  const d = zoned(date);
+  return format(d, isThisYear(d) ? "d MMM, HH:mm" : "d MMM yyyy, HH:mm", { locale: es });
 }
 
 export function formatTime(date: Date | string | null | undefined): string {

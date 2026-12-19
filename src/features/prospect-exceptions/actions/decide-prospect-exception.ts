@@ -16,7 +16,7 @@ import { memberCoversBranch } from "@/lib/permissions/scope";
 import { inZone, tenantTimeZone } from "@/lib/utils/time-zone";
 
 import { decideProspectExceptionSchema } from "../schemas/exception-schema";
-import { exceptionNoticeKey } from "../services/creation-gate";
+import { exceptionAnswerKey, exceptionNoticeKey } from "../services/exception-notices";
 
 /** Approve (valid for one prospect until the end of today, tenant time zone) or reject. */
 export async function decideProspectException(input: unknown) {
@@ -98,6 +98,7 @@ export async function decideProspectException(input: unknown) {
                 ? `Autorizó ${ctx.user.name}. La autorización vence al final del día.`
                 : `Resolvió ${ctx.user.name}. Motivo: «${rejection}». Completa tus seguimientos vencidos para registrar prospectos.`,
               href: approve ? "/prospects/new" : "/follow-ups",
+              dedupeKey: exceptionAnswerKey(request.id),
             },
           ]);
 
