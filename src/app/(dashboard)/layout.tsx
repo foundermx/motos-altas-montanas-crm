@@ -31,7 +31,11 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
         <SidebarInset className="min-w-0 max-md:pb-[calc(4rem+env(safe-area-inset-bottom))]">
           {children}
         </SidebarInset>
-        <MobileNav isTeam={can(ctx, "users:view")} canCreate={can(ctx, "prospects:create")} />
+        <MobileNav
+          isTeam={can(ctx, "users:view")}
+          isAdmin={can(ctx, "catalogs:manage")}
+          canCreate={can(ctx, "prospects:create")}
+        />
       </SidebarProvider>
     </TemperatureLabelsProvider>
   );
