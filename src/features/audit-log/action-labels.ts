@@ -427,6 +427,7 @@ const METADATA_LABELS: Record<string, string> = {
   completedAt: "Completado el",
   overdueCount: "Seguimientos vencidos",
   assigneeOverdueCount: "Vencidos del vendedor",
+  movedProspects: "Prospectos movidos",
   transferredProspects: "Prospectos transferidos",
   transferredFollowUps: "Seguimientos transferidos",
   movedFollowUps: "Seguimientos movidos",

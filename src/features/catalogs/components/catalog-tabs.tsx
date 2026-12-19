@@ -3,6 +3,7 @@
 import { usePathname, useSearchParams } from "next/navigation";
 
 import { useRouter } from "@/components/layout/navigation-progress";
+import { OptionSelect } from "@/components/shared/option-select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { CatalogType } from "@/db/schema/catalogs";
 
@@ -32,8 +33,21 @@ export function CatalogTabs({
 
   return (
     <Tabs value={active} onValueChange={onChange} className="gap-4">
-      <div className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
-        <TabsList className="md:flex-wrap md:justify-start [&_[data-slot=tabs-trigger]]:flex-none [&_[data-slot=tabs-trigger]]:px-3.5 [&_[data-slot=tabs-trigger]]:text-[0.9375rem]">
+      {/* Eight names don't fit a phone: a select there, wrapped tabs from tablet up. */}
+      <div className="md:hidden">
+        <OptionSelect
+          ariaLabel="Catálogo"
+          value={active}
+          onChange={onChange}
+          options={[
+            { value: "stages", label: "Etapas del pipeline" },
+            { value: "temperatures", label: "Temperaturas" },
+            ...CATALOG_TYPES.map((t) => ({ value: t, label: CATALOG_TYPE_LABELS[t] })),
+          ]}
+        />
+      </div>
+      <div className="max-md:hidden">
+        <TabsList className="flex-wrap justify-start [&_[data-slot=tabs-trigger]]:flex-none [&_[data-slot=tabs-trigger]]:px-3.5 [&_[data-slot=tabs-trigger]]:text-[0.9375rem]">
           <TabsTrigger value="stages">Etapas del pipeline</TabsTrigger>
           <TabsTrigger value="temperatures">Temperaturas</TabsTrigger>
           {CATALOG_TYPES.map((t) => (

@@ -1,4 +1,10 @@
+import type { PipelineStageCategory } from "@/db/schema/catalogs";
 import { AppError } from "@/lib/errors/app-error";
+
+/** Where a lead's way ends: sold or lost. Every other category is an open stage. */
+export function isClosingCategory(category: PipelineStageCategory): boolean {
+  return category === "converted" || category === "not_interested";
+}
 
 /** Minimal shape the rules need; satisfied by `PipelineStage` and `StageOption`. */
 export type StageLike = { id: string; name: string; isDefault: boolean; isActive: boolean };
