@@ -1,4 +1,4 @@
-import { canAccessRecord } from "@/lib/permissions/scope";
+import { canAccessRecord, getDataScope } from "@/lib/permissions/scope";
 import type { TenantContext } from "@/lib/tenant/types";
 
 import type { FollowUpItemData } from "../components/follow-up-item";
@@ -9,6 +9,11 @@ import {
   overdueReschedulesLeft,
   tenantFollowUpRescheduleDays,
 } from "./follow-up-limits";
+
+/** A manager nudges the seller instead of completing a follow-up that isn't theirs. */
+export function remindsOnly(ctx: TenantContext, assignedUserId: string): boolean {
+  return getDataScope(ctx).kind !== "own" && assignedUserId !== ctx.userId;
+}
 
 /** Agenda row → what `FollowUpItem` needs, with the actor's limits resolved on the server. */
 export function agendaItemData(ctx: TenantContext, r: AgendaItem, now: Date): FollowUpItemData {
@@ -26,6 +31,7 @@ export function agendaItemData(ctx: TenantContext, r: AgendaItem, now: Date): Fo
     assignedUserImage: r.assignedUserImage,
     isOverdue: r.status === "pending" && isOverdue(r.dueAt, now),
     canManage: true,
+    remindOnly: remindsOnly(ctx, r.assignedUserId),
     overdueLocked: isOverdueLocked(ctx, r, agendaBounds(now).overdueBefore),
     rescheduleMaxDays: tenantFollowUpRescheduleDays(ctx.tenant.settings),
     overdueReschedulesLeft: overdueReschedulesLeft(r.overdueRescheduleCount),

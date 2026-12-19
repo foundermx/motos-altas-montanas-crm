@@ -14,6 +14,7 @@ import { requireTenantContext } from "@/lib/tenant/get-tenant-context";
 
 import { overdueCutoff } from "../queries/count-overdue-follow-ups";
 import { listProspectFollowUps } from "../queries/list-prospect-follow-ups";
+import { remindsOnly } from "../services/agenda-item-data";
 import { isOverdue } from "../services/bucket-follow-ups";
 import {
   closedLeadFollowUpMessage,
@@ -75,6 +76,7 @@ export async function ProspectFollowUpsSection({
     assignedUserImage: r.assignedUserImage,
     isOverdue: r.status === "pending" && isOverdue(r.dueAt, now),
     canManage: canEdit,
+    remindOnly: remindsOnly(ctx, r.assignedUserId),
     prospectStageId: prospect.stageId,
     overdueLocked: isOverdueLocked(ctx, r, cutoff),
     rescheduleMaxDays,

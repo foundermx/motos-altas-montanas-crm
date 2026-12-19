@@ -1,14 +1,15 @@
+import { addDays, format } from "date-fns";
 import type { Metadata } from "next";
 import { forbidden } from "next/navigation";
 
 import { AppHeader } from "@/components/layout/app-header";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { PageHeader } from "@/components/shared/page-header";
 import { AgendaFilters } from "@/features/follow-ups/components/agenda-filters";
 import {
   AgendaBoard,
+  AgendaByOwner,
+  AgendaFlatList,
   AgendaList,
-  AgendaSummary,
   AgendaWeek,
 } from "@/features/follow-ups/components/agenda-views";
 import { AGENDA_MAX_ITEMS, listAgenda } from "@/features/follow-ups/queries/list-agenda";
@@ -24,6 +25,7 @@ import { getContactCatalog } from "@/features/interactions/queries/get-contact-c
 import { can } from "@/lib/permissions/can";
 import { getDataScope } from "@/lib/permissions/scope";
 import { requireTenantContextOrRedirect } from "@/lib/tenant/get-tenant-context";
+import { formatDayRange } from "@/lib/utils/format";
 import { calendarDayInZone, tenantTimeZone } from "@/lib/utils/time-zone";
 
 export const metadata: Metadata = { title: "Seguimientos" };
@@ -46,20 +48,23 @@ export default async function FollowUpsPage(props: PageProps<"/follow-ups">) {
 
   const items = result.items.map((r) => agendaItemData(ctx, r, now));
 
+  const isClosedView = ["completed", "cancelled", "all"].includes(result.effective.status);
+
   return (
     <>
       <AppHeader title="Seguimientos" />
       <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">
-        <PageHeader
-          description={isSeller ? "¿Qué tengo que hacer hoy?" : "Agenda comercial del equipo."}
-        />
-        <AgendaSummary counts={result.summary} />
         <AgendaFilters
           view={filters.view}
           status={result.effective.status}
           assignedUserId={result.effective.assignedUserId}
           users={result.userOptions.map((u) => ({ value: u.id, label: u.name }))}
-          weekStart={weekStart}
+          counts={result.summary}
+          week={{
+            label: formatDayRange(weekStart, addDays(weekStart, 6)),
+            previous: format(addDays(weekStart, -7), "yyyy-MM-dd"),
+            next: format(addDays(weekStart, 7), "yyyy-MM-dd"),
+          }}
           canExport={can(ctx, "follow_ups:export")}
         />
         {result.truncated ? (
@@ -75,11 +80,12 @@ export default async function FollowUpsPage(props: PageProps<"/follow-ups">) {
             <AgendaWeek days={groupByWeekDay(items, weekStart, tz)} />
           ) : filters.view === "board" ? (
             <AgendaBoard buckets={bucketFollowUps(items, now, tz)} />
+          ) : isClosedView ? (
+            <AgendaFlatList items={items} showAssignee={!isSeller} />
+          ) : isSeller ? (
+            <AgendaList buckets={bucketFollowUps(items, now, tz)} />
           ) : (
-            <AgendaList
-              buckets={bucketFollowUps(items, now, tz)}
-              showBuckets={result.effective.status === "pending"}
-            />
+            <AgendaByOwner items={items} />
           )}
         </ContactCatalogProvider>
       </div>

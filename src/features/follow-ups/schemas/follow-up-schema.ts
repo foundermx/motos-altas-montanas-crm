@@ -97,10 +97,16 @@ export const cancelFollowUpSchema = z.object({
     .max(500, "Máximo 500 caracteres"),
 });
 
-/** `overdue` = pending and past due (`agendaBounds`: before now): what blocks a seller. */
+/**
+ * The agenda tabs. `pending` = all of them; `overdue`, `today`, `upcoming` and `later` are its
+ * buckets (`agendaBounds`; overdue is what blocks a seller).
+ */
 export const followUpStatusFilterSchema = z.enum([
   "pending",
   "overdue",
+  "today",
+  "upcoming",
+  "later",
   "completed",
   "cancelled",
   "all",

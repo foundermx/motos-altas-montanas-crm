@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, gte, isNull, lt, lte, or, type SQL } from "drizzle-orm";
+import { and, asc, eq, gt, gte, isNull, lt, lte, or, type SQL } from "drizzle-orm";
 
 import { db } from "@/db/client";
 import { users } from "@/db/schema/auth";
@@ -14,8 +14,12 @@ import { tenantTimeZone } from "@/lib/utils/time-zone";
 import { fullName } from "@/lib/utils/format";
 
 import type { AgendaFilters } from "../schemas/follow-up-schema";
-import { overdueCutoff } from "./count-overdue-follow-ups";
-import { bucketCounts, bucketFollowUps, type AgendaBucket } from "../services/bucket-follow-ups";
+import {
+  agendaBounds,
+  bucketCounts,
+  bucketFollowUps,
+  type AgendaBucket,
+} from "../services/bucket-follow-ups";
 
 export type AgendaItem = {
   id: string;
@@ -98,9 +102,17 @@ export async function listAgenda(
   if (assignedUserId) base.push(eq(followUps.assignedUserId, assignedUserId));
 
   const conditions = [...base];
-  if (filters.status === "overdue") {
-    conditions.push(eq(followUps.status, "pending"), lt(followUps.dueAt, overdueCutoff(ctx, now)));
-  } else if (filters.status !== "all") conditions.push(eq(followUps.status, filters.status));
+  const { status } = filters;
+  if (status === "overdue" || status === "today" || status === "upcoming" || status === "later") {
+    const { overdueBefore, todayEnd, upcomingEnd } = agendaBounds(now, tenantTimeZone(ctx));
+    const [from, to] = {
+      overdue: [null, lt(followUps.dueAt, overdueBefore)],
+      today: [gte(followUps.dueAt, overdueBefore), lte(followUps.dueAt, todayEnd)],
+      upcoming: [gt(followUps.dueAt, todayEnd), lte(followUps.dueAt, upcomingEnd)],
+      later: [gt(followUps.dueAt, upcomingEnd), null],
+    }[status];
+    conditions.push(eq(followUps.status, "pending"), from ?? undefined, to ?? undefined);
+  } else if (status !== "all") conditions.push(eq(followUps.status, status));
   if (filters.from) conditions.push(gte(followUps.dueAt, filters.from));
   if (filters.to) conditions.push(lte(followUps.dueAt, filters.to));
 

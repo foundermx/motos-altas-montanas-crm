@@ -16,7 +16,8 @@ export type NotificationKind =
   | "exception_requested"
   | "exception_approved"
   | "exception_rejected"
-  | "stale_lead";
+  | "stale_lead"
+  | "follow_up_reminder";
 
 export type NewNotification = {
   userId: string;

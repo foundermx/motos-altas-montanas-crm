@@ -30,13 +30,14 @@ import {
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import type { ActionResult } from "@/lib/actions/action-result";
-import { formatDateTime, formatRelative } from "@/lib/utils/format";
+import { formatDateTime, formatDay, formatRelative, formatTime } from "@/lib/utils/format";
 import { cn } from "@/lib/utils";
 
 import { cancelFollowUp } from "../actions/cancel-follow-up";
 import { updateFollowUp } from "../actions/update-follow-up";
 import { MIN_OVERDUE_NOTE_LENGTH } from "../services/follow-up-limits";
 import { CompleteFollowUpButton } from "./complete-follow-up-button";
+import { RemindFollowUpButton } from "./remind-follow-up-button";
 import { FollowUpFormDialog, type FollowUpFormContext } from "./follow-up-form-dialog";
 import { CancelFollowUpDialog, MinLengthHint } from "./cancel-follow-up-dialog";
 
@@ -55,6 +56,8 @@ export type FollowUpItemData = {
   /** Overdue flag computed on the server (pending && dueAt < now). */
   isOverdue: boolean;
   canManage: boolean;
+  /** Someone else's, seen by a manager: "Recordar" takes the place of "Completar". */
+  remindOnly: boolean;
   /** Seller + overdue, now or before a reschedule: complete with a note, or reschedule with a reason up to `rescheduleMaxDays`. */
   overdueLocked: boolean;
   rescheduleMaxDays: number;
@@ -108,58 +111,54 @@ export function FollowUpItem({ item, formContext, compact = false, showAssignee 
         "bg-card @container rounded-2xl border",
         compact ? "px-2.5 py-2 text-sm" : "px-4 py-3",
         !isPending && "opacity-70",
-        item.isOverdue &&
-          "border-destructive/40 bg-[color-mix(in_oklch,var(--destructive)_6%,var(--card))]",
       )}
     >
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        {!compact ? (
-          <span
-            className={cn(
-              "bg-card hidden size-10 shrink-0 items-center justify-center rounded-full border @sm:flex",
-              item.isOverdue ? "text-destructive" : "text-muted-foreground",
-            )}
-            aria-hidden
-          >
-            <CalendarClock className="size-5" />
-          </span>
-        ) : null}
+      <div
+        className={cn("flex flex-wrap gap-x-4 gap-y-2", compact ? "items-start" : "items-center")}
+      >
+        {/* When, first: the column the eye runs down. Red only means overdue. */}
+        <div
+          className={cn(
+            "shrink-0 leading-tight tabular-nums",
+            compact ? "w-full" : "w-24",
+            item.isOverdue && "text-destructive",
+          )}
+          title={formatDateTime(item.dueAt)}
+        >
+          <span className="font-semibold">{formatTime(item.dueAt)}</span>
+          {compact ? null : (
+            <span className={cn("block text-sm", !item.isOverdue && "text-muted-foreground")}>
+              {item.isOverdue ? <span className="sr-only">Vencido </span> : null}
+              {formatDay(item.dueAt)}
+            </span>
+          )}
+        </div>
         <div className="min-w-0 flex-[1_1_11rem]">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className={cn("font-medium", item.status === "cancelled" && "line-through")}>
               {item.title}
             </span>
-            {item.typeLabel ? <Badge variant="outline">{item.typeLabel}</Badge> : null}
+            {item.typeLabel && !compact ? <Badge variant="outline">{item.typeLabel}</Badge> : null}
             {!isPending ? <Badge variant="secondary">{STATUS_LABEL[item.status]}</Badge> : null}
           </div>
-          {item.prospect ? (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <Link href={`/prospects/${item.prospect.id}`} className="hover:underline">
+          <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1">
+            {item.prospect ? (
+              <Link
+                href={`/prospects/${item.prospect.id}`}
+                className="text-foreground hover:underline"
+              >
                 {item.prospect.name}
               </Link>
-              {item.prospect.phone ? (
-                <PhoneLink
-                  phone={item.prospect.phone}
-                  name={item.prospect.name}
-                  className="text-muted-foreground"
-                />
-              ) : null}
-            </div>
-          ) : null}
-          <div className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-            <span
-              className={cn(
-                "inline-flex items-center gap-1",
-                item.isOverdue && "text-destructive font-medium",
-              )}
-            >
-              <CalendarClock className="size-4" />
-              {item.isOverdue
-                ? `Vencido · ${formatRelative(item.dueAt)}`
-                : formatDateTime(item.dueAt)}
-            </span>
+            ) : null}
+            {item.prospect?.phone && !compact ? (
+              <PhoneLink
+                phone={item.prospect.phone}
+                name={item.prospect.name}
+                className="text-sm"
+              />
+            ) : null}
             {showAssignee ? (
-              <span className="inline-flex items-center gap-1">
+              <span className="inline-flex items-center gap-1 text-sm">
                 <UserAvatar
                   name={item.assignedUserName}
                   image={item.assignedUserImage}
@@ -168,7 +167,9 @@ export function FollowUpItem({ item, formContext, compact = false, showAssignee 
                 {item.assignedUserName}
               </span>
             ) : null}
-            {item.completedAt ? <span>Completado {formatRelative(item.completedAt)}</span> : null}
+            {item.completedAt ? (
+              <span className="text-sm">Completado {formatRelative(item.completedAt)}</span>
+            ) : null}
           </div>
           {item.notes && !compact ? (
             <p className="text-muted-foreground mt-1 text-sm whitespace-pre-wrap">{item.notes}</p>
@@ -177,7 +178,11 @@ export function FollowUpItem({ item, formContext, compact = false, showAssignee 
 
         {item.canManage ? (
           <div className="ms-auto flex shrink-0 items-center gap-1">
-            {isPending ? <CompleteFollowUpButton item={item} iconOnly /> : null}
+            {!isPending ? null : item.remindOnly ? (
+              <RemindFollowUpButton id={item.id} name={item.assignedUserName} />
+            ) : (
+              <CompleteFollowUpButton item={item} iconOnly={compact} />
+            )}
             {item.overdueLocked && item.overdueReschedulesLeft === 0 ? null : (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
