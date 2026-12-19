@@ -126,7 +126,7 @@ export function ProspectDetailActions({
           value={prospect.stageId}
           options={options.stages}
           disabled={pending}
-          className="w-40 sm:w-[180px]"
+          className="w-full sm:w-[180px]"
           onChange={(stageId) => {
             if (!stageId || stageId === prospect.stageId) return;
             // Same rules as `applyStageChange`: a sale needs its down payment, forma de pago and
