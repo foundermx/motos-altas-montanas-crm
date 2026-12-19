@@ -189,7 +189,7 @@ test.describe("captura del prospecto", () => {
     await page.getByRole("button", { name: "Crear prospecto" }).click();
     await page.waitForURL(/\/prospects\/[0-9a-f-]{36}$/);
     // Saved as digits only, whatever was typed.
-    await expect(page.locator(`a[href="tel:+52${phone}"]`).first()).toBeVisible();
+    await expect(page.locator(`a[href="tel:+52${phone}"]:visible`).first()).toBeVisible();
   });
 });
 
