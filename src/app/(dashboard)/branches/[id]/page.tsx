@@ -8,6 +8,7 @@ import { AppHeader } from "@/components/layout/app-header";
 import { DataTableShell } from "@/components/shared/data-table-shell";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
+import { PhoneLink } from "@/components/shared/phone-link";
 import { UserAvatar } from "@/components/shared/user-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -93,7 +94,7 @@ export default async function BranchDetailPage(props: PageProps<"/branches/[id]"
             </div>
             <div>
               <p className="text-muted-foreground text-sm">Teléfono</p>
-              <p>{branch.phone ?? "—"}</p>
+              {branch.phone ? <PhoneLink phone={branch.phone} name={branch.name} /> : "—"}
             </div>
             <div>
               <p className="text-muted-foreground text-sm">Dirección</p>

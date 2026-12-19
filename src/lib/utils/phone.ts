@@ -29,3 +29,20 @@ export function isValidPhone(phone: string | null | undefined): boolean {
 export function countPhoneDigits(phone: string | null | undefined): number {
   return (phone ?? "").replace(/\D/g, "").length;
 }
+
+/** Mexican area codes of two digits; every other one has three. */
+const TWO_DIGIT_AREA_CODES = /^(?:33|55|56|81)/;
+
+/** "55 5555 0103" / "271 123 4567". Anything that is not a Mexican number stays as it was typed. */
+export function formatPhone(phone: string): string {
+  const national = isValidPhone(phone) ? normalizePhone(phone) : null;
+  if (!national) return phone;
+  return TWO_DIGIT_AREA_CODES.test(national)
+    ? national.replace(/(\d{2})(\d{4})(\d{4})/, "$1 $2 $3")
+    : national.replace(/(\d{3})(\d{3})(\d{4})/, "$1 $2 $3");
+}
+
+/** `tel:` link: international form, so it also dials from abroad or with an old 044/045 prefix. */
+export function telHref(phone: string): string {
+  return isValidPhone(phone) ? `tel:+52${normalizePhone(phone)}` : `tel:${phone}`;
+}

@@ -8,6 +8,7 @@ import { toast } from "sonner";
 
 import { dateTimeLocalToIso, toDateTimeLocalValue } from "@/components/shared/datetime-local";
 import { OptionSelect } from "@/components/shared/option-select";
+import { PhoneLink } from "@/components/shared/phone-link";
 import { SubmitButton } from "@/components/shared/submit-button";
 import { UserAvatar } from "@/components/shared/user-avatar";
 import { Badge } from "@/components/ui/badge";
@@ -130,12 +131,18 @@ export function FollowUpItem({ item, formContext, compact = false }: Props) {
             {!isPending ? <Badge variant="secondary">{STATUS_LABEL[item.status]}</Badge> : null}
           </div>
           {item.prospect ? (
-            <Link href={`/prospects/${item.prospect.id}`} className="block hover:underline">
-              {item.prospect.name}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <Link href={`/prospects/${item.prospect.id}`} className="hover:underline">
+                {item.prospect.name}
+              </Link>
               {item.prospect.phone ? (
-                <span className="text-muted-foreground"> · {item.prospect.phone}</span>
+                <PhoneLink
+                  phone={item.prospect.phone}
+                  name={item.prospect.name}
+                  className="text-muted-foreground"
+                />
               ) : null}
-            </Link>
+            </div>
           ) : null}
           <div className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
             <span

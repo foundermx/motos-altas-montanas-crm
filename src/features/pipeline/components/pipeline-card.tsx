@@ -2,9 +2,10 @@
 
 import { useDraggable } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
-import { AlertCircle, CalendarClock, MoreHorizontal, Phone, Bike } from "lucide-react";
+import { AlertCircle, CalendarClock, MoreHorizontal, Bike } from "lucide-react";
 import Link from "next/link";
 
+import { PhoneLink } from "@/components/shared/phone-link";
 import { UserAvatar } from "@/components/shared/user-avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -101,10 +102,11 @@ export function PipelineCardBody({
       </div>
 
       {card.phone ? (
-        <div className="text-muted-foreground flex items-center gap-2 text-sm">
-          <Phone className="size-4 shrink-0" aria-hidden />
-          <span className="truncate">{card.phone}</span>
-        </div>
+        <PhoneLink
+          phone={card.phone}
+          name={card.fullName}
+          className="text-muted-foreground justify-between text-sm"
+        />
       ) : null}
 
       {card.primaryProductName ? (

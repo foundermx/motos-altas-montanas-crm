@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { DataTableShell } from "@/components/shared/data-table-shell";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PaginationControls } from "@/components/shared/pagination-controls";
+import { PhoneLink } from "@/components/shared/phone-link";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { UserAvatar } from "@/components/shared/user-avatar";
 import {
@@ -82,7 +83,15 @@ export function ProspectTable({ result, hasFilters, createAction }: Props) {
                           {name}
                         </Link>
                         <div className="text-muted-foreground text-sm">
-                          {formatFolio(p.folio)} · {p.phone ?? p.email ?? "—"}
+                          {formatFolio(p.folio)}
+                          {p.phone ? (
+                            <>
+                              {" · "}
+                              <PhoneLink phone={p.phone} name={name} />
+                            </>
+                          ) : (
+                            ` · ${p.email ?? "—"}`
+                          )}
                         </div>
                       </div>
                     </div>

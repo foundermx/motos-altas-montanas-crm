@@ -1,12 +1,11 @@
-import { ExternalLink, Mail, MessageCircle, Phone } from "lucide-react";
+import { Mail } from "lucide-react";
 
+import { PhoneLink } from "@/components/shared/phone-link";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { buildWhatsAppLink } from "@/lib/integrations/whatsapp/link";
 import { productLabel } from "@/features/products/product-label";
 import { cn } from "@/lib/utils";
-import { formatDate, formatDateTime, formatRelative } from "@/lib/utils/format";
+import { formatDate, formatDateTime, formatRelative, fullName } from "@/lib/utils/format";
 
 import {
   CREDIT_STATUS_LABELS,
@@ -39,8 +38,6 @@ function Row({
 
 /** Read-only information cards for the prospect detail page. */
 export function ProspectInfoCards({ prospect }: { prospect: ProspectDetail }) {
-  const wa = prospect.phone ? buildWhatsAppLink(prospect.phone) : null;
-
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <Card className="lg:col-start-2 lg:row-start-1">
@@ -51,29 +48,10 @@ export function ProspectInfoCards({ prospect }: { prospect: ProspectDetail }) {
           <dl className={FIELDS}>
             <Row label="Teléfono">
               {prospect.phone ? (
-                <div className="flex flex-wrap items-center gap-2">
-                  <a
-                    href={`tel:${prospect.phone}`}
-                    className="inline-flex items-center gap-1 hover:underline"
-                  >
-                    <Phone className="size-4" />
-                    {prospect.phone}
-                  </a>
-                  {wa ? (
-                    <Button
-                      asChild
-                      variant="outline"
-                      size="xs"
-                      title="Abre WhatsApp en tu dispositivo (acción manual)"
-                    >
-                      <a href={wa} target="_blank" rel="noopener noreferrer">
-                        <MessageCircle />
-                        WhatsApp
-                        <ExternalLink className="size-3" />
-                      </a>
-                    </Button>
-                  ) : null}
-                </div>
+                <PhoneLink
+                  phone={prospect.phone}
+                  name={fullName(prospect.firstName, prospect.lastName)}
+                />
               ) : (
                 "—"
               )}

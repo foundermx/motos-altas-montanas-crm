@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
+import { PhoneLink } from "@/components/shared/phone-link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -111,8 +112,11 @@ export function BranchTable({ branches, canCreate, canUpdate }: Props) {
                         {b.name}
                       </Link>
                       <p className="text-muted-foreground text-sm">
-                        {[b.code, b.city, b.phone].filter(Boolean).join(" · ") || "—"}
+                        {[b.code, b.city].filter(Boolean).join(" · ") || "—"}
                       </p>
+                      {b.phone ? (
+                        <PhoneLink phone={b.phone} name={b.name} className="mt-1" />
+                      ) : null}
                     </div>
                     <Badge variant={b.isActive ? "secondary" : "outline"}>
                       {b.isActive ? "Activa" : "Inactiva"}
