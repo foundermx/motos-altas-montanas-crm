@@ -22,7 +22,12 @@ import { sortPerformance, type PerformanceSort } from "../lib/sort-performance";
 
 const COLUMNS: { key: PerformanceSort["key"]; label: string; title: string; short?: string }[] = [
   { key: "open", label: "Activos", title: "Prospectos abiertos hoy" },
-  { key: "overdue", label: "Vencidos", title: "Seguimientos pendientes atrasados hoy" },
+  {
+    key: "overdue",
+    label: "Vencidos",
+    short: "Venc.",
+    title: "Seguimientos pendientes atrasados hoy",
+  },
   {
     key: "onTimeRate",
     label: "A tiempo",
@@ -64,14 +69,14 @@ export function SellerPerformanceTable({
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="max-sm:px-2">Vendedor</TableHead>
+                <TableHead className="max-sm:px-1">Vendedor</TableHead>
                 {COLUMNS.map((c) => {
                   const active = sort.key === c.key;
                   const Arrow = sort.dir === "desc" ? ArrowDown : ArrowUp;
                   return (
                     <TableHead
                       key={c.key}
-                      className="p-0 text-right max-sm:text-xs"
+                      className="p-0 text-right max-sm:text-[0.6875rem]"
                       aria-sort={
                         active ? (sort.dir === "desc" ? "descending" : "ascending") : undefined
                       }
@@ -86,7 +91,7 @@ export function SellerPerformanceTable({
                           })
                         }
                         className={cn(
-                          "hover:text-foreground inline-flex min-h-11 items-center gap-1 px-1 sm:px-5",
+                          "hover:text-foreground inline-flex min-h-11 items-center gap-1 px-0.5 sm:px-5",
                           active && "text-foreground font-semibold",
                         )}
                       >
@@ -114,7 +119,7 @@ export function SellerPerformanceTable({
                     className="cursor-pointer"
                     onClick={() => router.push(href)}
                   >
-                    <TableCell className="whitespace-normal max-sm:px-2">
+                    <TableCell className="whitespace-normal max-sm:px-1">
                       <Link
                         href={href}
                         onClick={(e) => e.stopPropagation()}
@@ -146,7 +151,7 @@ export function SellerPerformanceTable({
 
 function Num({ className, children }: { className?: string; children: React.ReactNode }) {
   return (
-    <TableCell className={cn("text-right tabular-nums max-sm:px-1", className)}>
+    <TableCell className={cn("text-right tabular-nums max-sm:px-0.5 max-sm:text-sm", className)}>
       {children}
     </TableCell>
   );

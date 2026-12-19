@@ -64,6 +64,8 @@ export const prospectFiltersSchema = z.object({
   ),
   /** `1`: open leads without contact for more than `UNTOUCHED_DAYS` ("sin tocar"). */
   untouched: z.preprocess(emptyToUndefined, z.literal("1").optional().catch(undefined)),
+  /** `1`: only leads still being worked (not sold, not lost): what "Prospectos activos" counts. */
+  open: z.preprocess(emptyToUndefined, z.literal("1").optional().catch(undefined)),
   period: z.preprocess(emptyToUndefined, periodPresetSchema.optional().catch(undefined)),
   from: z.preprocess(emptyToUndefined, dateOnlySchema.optional().catch(undefined)),
   to: z.preprocess(emptyToUndefined, dateOnlySchema.optional().catch(undefined)),
@@ -83,6 +85,7 @@ export const DEFAULT_PROSPECT_FILTERS: ProspectFilters = {
   productId: undefined,
   temperature: undefined,
   untouched: undefined,
+  open: undefined,
   period: undefined,
   from: undefined,
   to: undefined,
@@ -102,6 +105,7 @@ export const PROSPECT_FILTER_KEYS = [
   "productId",
   "temperature",
   "untouched",
+  "open",
   "period",
   "from",
   "to",

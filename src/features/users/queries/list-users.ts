@@ -34,6 +34,8 @@ export type UserListItem = {
   activeProspectCount: number;
   /** Last time they used the CRM; null until they come back after this was added. */
   lastSeenAt: Date | null;
+  /** Inactive members: when they were taken off and who got their leads (from the activity log). */
+  deactivation: { at: string; to: string | null } | null;
   /** Pending follow-ups assigned to this member (shown before deactivating). */
   pendingFollowUpCount: number;
 };
@@ -51,7 +53,12 @@ export type UserListResult = {
  *  - branch scope (branch manager): memberships of their branch only.
  * Filters only narrow the scope; `resolveBranchFilter` prevents widening it.
  */
-export async function listUsers(ctx: TenantContext, filters: UserFilters): Promise<UserListResult> {
+export async function listUsers(
+  ctx: TenantContext,
+  filters: UserFilters,
+  /** Only this membership (its own page). */
+  membershipId?: string,
+): Promise<UserListResult> {
   assertCan(ctx, "users:view");
   const scope = getDataScope(ctx);
 
@@ -59,6 +66,8 @@ export async function listUsers(ctx: TenantContext, filters: UserFilters): Promi
 
   if (scope.kind === "branch") conditions.push(eq(memberships.branchId, scope.branchId));
   else if (scope.kind === "own") conditions.push(eq(memberships.userId, scope.userId));
+
+  if (membershipId) conditions.push(eq(memberships.id, membershipId));
 
   const branchId = resolveBranchFilter(ctx, filters.branchId);
   if (branchId && scope.kind === "tenant") conditions.push(eq(memberships.branchId, branchId));
@@ -112,6 +121,16 @@ export async function listUsers(ctx: TenantContext, filters: UserFilters): Promi
         whatsappPhone: memberships.whatsappPhone,
         createdAt: memberships.createdAt,
         lastSeenAt: memberships.lastSeenAt,
+        deactivation: sql<{
+          at: string;
+          to: string | null;
+        } | null>`case when ${memberships.isActive} then null else (
+          select json_build_object('at', l.created_at, 'to', l.metadata->>'transferredToName')
+          from activity_logs l
+          where l.tenant_id = ${memberships.tenantId} and l.entity_id = ${memberships.userId}
+            and l.action = 'user.deactivated'
+          order by l.created_at desc limit 1
+        ) end`,
         assignedProspectCount: sql<number>`coalesce(${assignedCounts.count}, 0)`,
         activeProspectCount: sql<number>`coalesce(${assignedCounts.open}, 0)`,
         pendingFollowUpCount: sql<number>`coalesce(${pendingCounts.count}, 0)`,

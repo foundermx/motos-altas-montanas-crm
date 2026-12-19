@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   createProductSchema,
+  MAX_PHOTO_BYTES,
   productFiltersSchema,
   productFormSchema,
   productMaxYear,
@@ -15,7 +16,7 @@ describe("productPriceSchema", () => {
     expect(productPriceSchema.parse("45000.5")).toBe("45000.50");
     expect(productPriceSchema.parse("1234,99")).toBe("1234.99");
     expect(productPriceSchema.parse(" $ 99 ")).toBe("99.00");
-    expect(productPriceSchema.parse(0)).toBe("0.00");
+    expect(productPriceSchema.safeParse(0).success).toBe(false);
   });
 
   it("maps empty to null", () => {
@@ -55,10 +56,11 @@ describe("productYearSchema", () => {
 });
 
 describe("createProductSchema", () => {
-  it("requires a name and normalizes optional fields", () => {
+  it("normalizes optional fields", () => {
     const parsed = createProductSchema.parse({
       name: "  Italika FT150  ",
-      brand: "",
+      type: "motorcycle",
+      brand: " Italika ",
       model: " FT150 ",
       year: "2025",
       price: "32500",
@@ -66,7 +68,8 @@ describe("createProductSchema", () => {
     });
     expect(parsed).toEqual({
       name: "Italika FT150",
-      brand: null,
+      type: "motorcycle",
+      brand: "Italika",
       model: "FT150",
       year: 2025,
       price: "32500.00",
@@ -74,9 +77,23 @@ describe("createProductSchema", () => {
     });
   });
 
-  it("fails without a name", () => {
-    const result = createProductSchema.safeParse({ name: " " });
-    expect(result.success).toBe(false);
+  const ok = { name: "FT150", type: "work", brand: "Italika", year: "", price: "100" };
+  it.each(["name", "type", "brand", "price"])("requires %s", (field) => {
+    expect(createProductSchema.safeParse(ok).success).toBe(true);
+    expect(createProductSchema.safeParse({ ...ok, [field]: "" }).success).toBe(false);
+  });
+
+  it("takes only a real, small JPEG as photo", () => {
+    const url = (bytes: number[], type = "jpeg") =>
+      `data:image/${type};base64,${Buffer.from(bytes).toString("base64")}`;
+    const photo = (value: unknown) => createProductSchema.safeParse({ ...ok, photo: value });
+    expect(photo(url([0xff, 0xd8, 0xff, 0xe0])).data?.photo).toBeInstanceOf(Buffer);
+    expect(photo(null).data?.photo).toBeNull();
+    expect(photo(undefined).data?.photo).toBeUndefined();
+    // An SVG or HTML renamed to JPEG would run scripts when opened: refused by its bytes.
+    expect(photo(url([...Buffer.from("<svg onload=alert(1)>")])).success).toBe(false);
+    expect(photo(url([0xff, 0xd8, 0xff], "svg+xml")).success).toBe(false);
+    expect(photo(url([0xff, 0xd8, 0xff, ...Array(MAX_PHOTO_BYTES).fill(0)])).success).toBe(false);
   });
 });
 
@@ -98,11 +115,17 @@ describe("productFiltersSchema", () => {
 });
 
 describe("productFormSchema (client)", () => {
-  it("accepts string-only values and flags bad price/year formats", () => {
-    expect(productFormSchema.safeParse({ name: "X", year: "2024", price: "10.50" }).success).toBe(
-      true,
-    );
-    expect(productFormSchema.safeParse({ name: "X", year: "24" }).success).toBe(false);
-    expect(productFormSchema.safeParse({ name: "X", price: "-5" }).success).toBe(false);
+  it("explains the same rules before sending", () => {
+    const ok = { name: "X", type: "scooter", brand: "Vento", year: "2024", price: "10.50" };
+    expect(productFormSchema.safeParse(ok).success).toBe(true);
+    for (const bad of [
+      { year: "24" },
+      { year: "1980" },
+      { price: "-5" },
+      { price: "0" },
+      { brand: "" },
+    ]) {
+      expect(productFormSchema.safeParse({ ...ok, ...bad }).success).toBe(false);
+    }
   });
 });

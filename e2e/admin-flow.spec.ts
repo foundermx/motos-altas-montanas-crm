@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { USERS, login, loginFirstTime, uniqueSuffix } from "./helpers";
+import { USERS, acceptInvite, inviteSeller, login, uniqueSuffix } from "./helpers";
 
 test.describe("administración", () => {
   test("admin crea un vendedor y éste puede iniciar sesión con su alcance", async ({ page }) => {
@@ -8,22 +8,14 @@ test.describe("administración", () => {
     const email = `e2e-${suffix}@demo.local`;
 
     await login(page, USERS.admin);
-    await page.goto("/users");
-    await page.getByRole("button", { name: "Nuevo usuario" }).click();
-    const sheet = page.getByRole("dialog");
-    await sheet.getByLabel("Nombre").fill(`Vendedor E2E ${suffix}`);
-    await sheet.getByLabel("Correo").fill(email);
-    await sheet.getByLabel("Contraseña inicial").fill("Password123!");
-    await sheet.getByLabel("Rol").click();
-    await page.getByRole("option", { name: "Vendedor", exact: true }).click();
-    await sheet.getByLabel("Sucursal").click();
-    await page.getByRole("option", { name: "Sucursal Norte" }).click();
-    await sheet.getByRole("button", { name: /Crear/ }).click();
-    await expect(sheet).toBeHidden();
+    const link = await inviteSeller(page, {
+      name: `Vendedor E2E ${suffix}`,
+      email,
+      branch: "Sucursal Norte",
+    });
     await expect(page.getByRole("cell", { name: email })).toBeVisible();
 
-    await page.context().clearCookies();
-    await loginFirstTime(page, email, "Propia-e2e-123!");
+    await acceptInvite(page, link, "Propia-e2e-123!");
     await expect(page.getByText("Vendedor · Sucursal Norte")).toBeVisible();
     await page.goto("/prospects");
     await expect(page.getByText("Sin prospectos")).toBeVisible();
@@ -38,6 +30,8 @@ test.describe("administración", () => {
     await retention.click();
     await page.getByRole("option", { name: "6 meses" }).click();
     await page.getByRole("button", { name: "Guardar cambios" }).click();
+    // Shortening or extending what is kept says its effect and asks first.
+    await page.getByRole("alertdialog").getByRole("button", { name: "Guardar" }).click();
     await expect(page.getByText("Configuración guardada")).toBeVisible();
 
     await page.goto("/activity");
@@ -50,6 +44,7 @@ test.describe("administración", () => {
     await retention.click();
     await page.getByRole("option", { name: "2 meses", exact: true }).click();
     await page.getByRole("button", { name: "Guardar cambios" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Guardar" }).click();
     await expect(page.getByText("Configuración guardada")).toBeVisible();
   });
 

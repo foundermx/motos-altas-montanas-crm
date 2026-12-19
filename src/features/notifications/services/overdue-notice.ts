@@ -69,8 +69,8 @@ export function someoneNewIsLate(previousBody: string | null, team: LateMember[]
   return team.some((m) => !previousBody?.includes(`${m.name} (`));
 }
 
-/** Notices that only mean something on the day they were sent ("Autorizado: … hoy"). */
-const SAME_DAY_KINDS = new Set(["exception_approved"]);
+/** Notices that only mean something on the day they were sent ("Autorizado: … hoy", "Hoy tienes 3…"). */
+const SAME_DAY_KINDS = new Set(["exception_approved", "follow_ups_due_today"]);
 
 /**
  * A same-day notice from an earlier day counts as read: an authorization for "hoy" from 3 nov

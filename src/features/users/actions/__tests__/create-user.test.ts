@@ -29,7 +29,7 @@ vi.mock("@/lib/auth/auth", () => ({
     },
   },
 }));
-vi.mock("@/lib/auth/set-user-password", () => ({ markPasswordTemporary: async () => undefined }));
+vi.mock("../../services/invites", () => ({ createInviteLink: async () => "https://x/invite/t" }));
 vi.mock("@/lib/audit", () => ({ recordActivity: async () => undefined }));
 vi.mock("../../services/welcome-email", () => ({ sendWelcomeEmail: async () => true }));
 vi.mock("@/db/client", () => {
@@ -58,7 +58,6 @@ import { createUser } from "../create-user";
 const input = {
   name: "Otra Persona",
   email: "otra@empresa.com",
-  password: "Temporal123!",
   role: "general_manager",
 };
 

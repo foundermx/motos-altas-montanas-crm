@@ -1,6 +1,14 @@
 import { expect, test } from "@playwright/test";
 
-import { PASSWORD, USERS, login, passwordResetCode, uniqueSuffix } from "./helpers";
+import {
+  PASSWORD,
+  USERS,
+  acceptInvite,
+  inviteSeller,
+  login,
+  passwordResetCode,
+  uniqueSuffix,
+} from "./helpers";
 
 test.describe("recuperar contraseña desde el login", () => {
   test("un vendedor pide un código, lo valida y entra con su nueva contraseña", async ({
@@ -12,18 +20,12 @@ test.describe("recuperar contraseña desde el login", () => {
 
     // A dedicated seller so the seed credentials used by other specs stay untouched.
     await login(page, USERS.admin);
-    await page.goto("/users");
-    await page.getByRole("button", { name: "Nuevo usuario" }).click();
-    const sheet = page.getByRole("dialog");
-    await sheet.getByLabel("Nombre").fill(`Reset E2E ${suffix}`);
-    await sheet.getByLabel("Correo").fill(email);
-    await sheet.getByLabel("Contraseña inicial").fill(PASSWORD);
-    await sheet.getByLabel("Rol").click();
-    await page.getByRole("option", { name: "Vendedor", exact: true }).click();
-    await sheet.getByLabel("Sucursal").click();
-    await page.getByRole("option", { name: "Sucursal Centro" }).click();
-    await sheet.getByRole("button", { name: /Crear/ }).click();
-    await expect(sheet).toBeHidden();
+    const link = await inviteSeller(page, {
+      name: `Reset E2E ${suffix}`,
+      email,
+      branch: "Sucursal Centro",
+    });
+    await acceptInvite(page, link, PASSWORD);
     await page.context().clearCookies();
 
     // The email typed in the login form carries over to the dialog.

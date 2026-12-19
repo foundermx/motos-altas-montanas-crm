@@ -11,7 +11,7 @@ import type { TenantContext } from "@/lib/tenant/types";
 import { inZone } from "@/lib/utils/time-zone";
 
 import type { DashboardFilters } from "../schemas/dashboard-filters-schema";
-import { bucketTimeZone, prospectScopeWhere } from "./shared";
+import { bucketTimeZone, isOpenLead, prospectScopeWhere } from "./shared";
 import { bucketKey } from "../lib/buckets";
 
 export type DeletedMonthPoint = { month: string; manual: number; inactivity: number };
@@ -64,7 +64,10 @@ export async function getDeletedByMonth(
   });
 }
 
-/** Current temperature of the live prospects in scope (filters narrow; period does not apply). */
+/**
+ * Current temperature of the OPEN leads in scope: same base as the "Activos" KPI, so the bars add up
+ * to it. Filters narrow; the period does not apply.
+ */
 export async function getTemperatureDistribution(
   ctx: TenantContext,
   filters: DashboardFilters,
@@ -72,7 +75,7 @@ export async function getTemperatureDistribution(
   const rows = await db
     .select({ temperature: prospects.temperature, count: sql<number>`count(*)::int` })
     .from(prospects)
-    .where(prospectScopeWhere(ctx, filters))
+    .where(and(prospectScopeWhere(ctx, filters), isOpenLead))
     .groupBy(prospects.temperature);
   const counts = new Map(rows.map((r) => [r.temperature, r.count]));
   return TEMPERATURES.map((temperature) => ({ temperature, count: counts.get(temperature) ?? 0 }));

@@ -55,7 +55,7 @@ export function LeadActions({ prospect, earliestAt, followUpContext }: Props) {
       <div
         role="toolbar"
         aria-label="Acciones del prospecto"
-        className="bg-background fixed inset-x-0 bottom-0 z-30 flex gap-1 border-t px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] md:hidden"
+        className="bg-background/80 fixed inset-x-0 bottom-0 z-30 flex gap-1 border-t px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] backdrop-blur-xl md:hidden"
       >
         {prospect.phone ? (
           <Button asChild variant="ghost" className={barItem}>

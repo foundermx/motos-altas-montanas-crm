@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronsUpDown } from "lucide-react";
+import { Check, ChevronsUpDown, Plus } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,8 @@ type Props = {
   id?: string;
   invalid?: boolean;
   disabled?: boolean;
+  /** Offers "Agregar …" for a text that isn't in the list yet (its value is the text). */
+  createLabel?: string;
 };
 
 /** Searchable single select (long catalogs such as the motorcycle list). `""` = nothing selected. */
@@ -40,8 +42,15 @@ export function OptionCombobox({
   id,
   invalid,
   disabled,
+  createLabel,
 }: Props) {
   const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const typed = search.trim();
+  const canCreate =
+    createLabel !== undefined &&
+    typed !== "" &&
+    !options.some((o) => o.label.toLowerCase() === typed.toLowerCase());
   const selected = options.find((o) => o.value === value);
 
   return (
@@ -57,18 +66,20 @@ export function OptionCombobox({
           disabled={disabled}
           className={cn(
             "w-full justify-between rounded-lg px-4 font-normal",
-            !selected && "text-muted-foreground",
+            !selected && !(createLabel && value) && "text-muted-foreground",
           )}
         >
-          <span className="truncate">{selected?.label ?? placeholder}</span>
+          <span className="truncate">
+            {selected?.label ?? ((createLabel && value) || placeholder)}
+          </span>
           <ChevronsUpDown className="opacity-50" />
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-(--radix-popover-trigger-width) p-0" align="start">
         <Command>
-          <CommandInput placeholder={searchPlaceholder} />
+          <CommandInput placeholder={searchPlaceholder} value={search} onValueChange={setSearch} />
           <CommandList>
-            <CommandEmpty>{emptyText}</CommandEmpty>
+            {canCreate ? null : <CommandEmpty>{emptyText}</CommandEmpty>}
             <CommandGroup>
               {options.map((o) => (
                 <CommandItem
@@ -83,6 +94,19 @@ export function OptionCombobox({
                   {o.label}
                 </CommandItem>
               ))}
+              {canCreate ? (
+                <CommandItem
+                  value={`${createLabel} ${typed}`}
+                  onSelect={() => {
+                    onChange(typed);
+                    setSearch("");
+                    setOpen(false);
+                  }}
+                >
+                  <Plus />
+                  {createLabel} «{typed}»
+                </CommandItem>
+              ) : null}
             </CommandGroup>
           </CommandList>
         </Command>

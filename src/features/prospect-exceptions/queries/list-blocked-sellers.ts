@@ -30,6 +30,8 @@ export type BlockedSeller = {
   name: string;
   image: string | null;
   branchName: string | null;
+  /** The seller's own WhatsApp; null until someone captures it. */
+  whatsappPhone: string | null;
   /** Same number the block uses (`countOverdueFollowUps`), whoever is looking. */
   overdueCount: number;
   /** The ones the viewer may open, oldest first. */
@@ -64,6 +66,7 @@ export async function listBlockedSellers(
       name: users.name,
       image: users.image,
       branchName: branches.name,
+      whatsappPhone: memberships.whatsappPhone,
       prospectId: prospects.id,
       prospectFirstName: prospects.firstName,
       prospectLastName: prospects.lastName,
@@ -107,6 +110,7 @@ export async function listBlockedSellers(
       name: r.name,
       image: r.image,
       branchName: r.branchName,
+      whatsappPhone: r.whatsappPhone,
       overdueCount: 0,
       followUps: [],
       hiddenCount: 0,

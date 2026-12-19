@@ -64,7 +64,7 @@
 :root {
   --background: oklch(0.995 0.002 70);
   --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
+  --card: oklch(1 0 0 / 72%);
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
@@ -83,19 +83,19 @@
   --border: oklch(0.91 0.008 70);
   --input: oklch(0.91 0.008 70);
   --ring: oklch(0.728 0.186 52.3);
-  /* Semantic palette. Stages: one neutral family that gains accent as the lead advances; green only
-     for a sale, gray for a lost lead. Temperature: blue, amber, red. Brand orange is never a state
-     and red otherwise means overdue or error. */
-  --stage-new: oklch(0.74 0.015 290);
-  --stage-contacted: oklch(0.68 0.06 290);
-  --stage-interested: oklch(0.6 0.12 290);
-  --stage-follow_up: oklch(0.5 0.18 290);
-  --stage-converted: oklch(0.6 0.16 150);
-  --stage-not_interested: oklch(0.6 0 0);
+  /* Semantic palette. Each stage has its own soft hue, cool to warm as the lead advances; green
+     only for a sale, warm gray for a lost lead. Temperature: blue, amber, red. Red otherwise means
+     overdue or error, and brand orange is never a state. */
+  --stage-new: oklch(0.66 0.09 235);
+  --stage-contacted: oklch(0.62 0.11 195);
+  --stage-interested: oklch(0.58 0.17 295);
+  --stage-follow_up: oklch(0.58 0.19 325);
+  --stage-converted: oklch(0.6 0.17 150);
+  --stage-not_interested: oklch(0.6 0.015 60);
   --temp-cold: oklch(0.6 0.18 258);
   --temp-warm: oklch(0.76 0.16 75);
   --temp-hot: oklch(0.6 0.22 27);
-  --chart-1: var(--stage-interested);
+  --chart-1: var(--primary);
   --chart-2: oklch(0.3 0.004 60);
   --chart-3: oklch(0.675 0.164 301.3);
   --chart-4: oklch(0.65 0.1 220);
@@ -110,8 +110,13 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.93 0.008 70);
   --sidebar-ring: oklch(0.728 0.186 52.3);
-  /* Active nav item: flat, soft brand orange. */
-  --sidebar-active: oklch(0.95 0.04 65);
+  /* Active nav item: glass pill, cream to lilac. */
+  --sidebar-active: linear-gradient(
+    95deg,
+    oklch(0.975 0.03 80),
+    oklch(0.955 0.045 62) 48%,
+    oklch(0.925 0.045 308)
+  );
   /* Warm backdrop of the login, access and error screens; inside the app the panel is neutral. */
   --shell: linear-gradient(
     100deg,
@@ -119,8 +124,16 @@
     oklch(0.878 0.091 68.3) 50%,
     oklch(0.822 0.122 61.2)
   );
-  /* Off-white panel the white cards sit on, and its gray text at AA. */
-  --panel: oklch(0.975 0.003 70);
+  /* Soft brand orange for what is selected (chips, pages, icons' backdrop). */
+  --tint: oklch(0.955 0.045 65);
+  /* Light behind the glass: fixed to the window, very low on purpose. */
+  --ambient:
+    radial-gradient(60rem 34rem at 0% 0%, oklch(0.86 0.1 58 / 38%), transparent 70%),
+    radial-gradient(56rem 34rem at 100% 0%, oklch(0.84 0.07 305 / 30%), transparent 70%),
+    radial-gradient(60rem 30rem at 70% 110%, oklch(0.9 0.07 75 / 32%), transparent 70%),
+    linear-gradient(var(--panel), var(--panel));
+  /* Opaque base of the panel (sticky bars, sticky headers) and its gray text at AA. */
+  --panel: oklch(0.975 0.006 68);
   --panel-muted-foreground: oklch(0.45 0.012 60);
   /* Brand orange for text: the logo orange is only 2.6:1 on white, this is the brightest at AA. */
   --primary-text: oklch(0.58 0.17 50);
@@ -130,7 +143,7 @@
 .dark {
   --background: oklch(0.13 0.004 60);
   --foreground: oklch(0.97 0.006 70);
-  --card: oklch(0.175 0.005 60);
+  --card: oklch(0.2 0.006 60 / 62%);
   --card-foreground: oklch(0.97 0.006 70);
   --popover: oklch(0.175 0.005 60);
   --popover-foreground: oklch(0.97 0.006 70);
@@ -146,16 +159,16 @@
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.728 0.186 52.3);
-  --stage-new: oklch(0.55 0.015 290);
-  --stage-contacted: oklch(0.6 0.06 290);
-  --stage-interested: oklch(0.67 0.12 290);
-  --stage-follow_up: oklch(0.74 0.15 290);
-  --stage-converted: oklch(0.74 0.17 150);
-  --stage-not_interested: oklch(0.6 0 0);
+  --stage-new: oklch(0.74 0.09 235);
+  --stage-contacted: oklch(0.75 0.11 190);
+  --stage-interested: oklch(0.72 0.15 295);
+  --stage-follow_up: oklch(0.72 0.17 325);
+  --stage-converted: oklch(0.76 0.18 150);
+  --stage-not_interested: oklch(0.68 0.015 60);
   --temp-cold: oklch(0.68 0.15 258);
   --temp-warm: oklch(0.8 0.15 78);
   --temp-hot: oklch(0.68 0.19 25);
-  --chart-1: var(--stage-interested);
+  --chart-1: var(--primary);
   --chart-2: oklch(0.78 0.006 70);
   --chart-3: oklch(0.7 0.14 301);
   --chart-4: oklch(0.72 0.1 220);
@@ -168,8 +181,13 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 8%);
   --sidebar-ring: oklch(0.728 0.186 52.3);
-  --sidebar-active: oklch(0.27 0.045 55);
+  --sidebar-active: linear-gradient(95deg, oklch(0.27 0.05 55), oklch(0.28 0.07 305));
   --shell: linear-gradient(115deg, oklch(0.24 0.045 62), oklch(0.17 0.03 40));
+  --tint: oklch(0.3 0.06 55);
+  --ambient:
+    radial-gradient(60rem 34rem at 0% 0%, oklch(0.33 0.08 42 / 55%), transparent 70%),
+    radial-gradient(56rem 34rem at 100% 0%, oklch(0.3 0.08 300 / 42%), transparent 70%),
+    linear-gradient(var(--panel), var(--panel));
   --panel: oklch(0.145 0.004 60);
   --panel-muted-foreground: oklch(0.72 0.01 65);
   --primary-text: oklch(0.78 0.15 58);
@@ -226,12 +244,56 @@
 }
 
 @layer components {
-  /* Body of every dashboard page (`<AppHeader />` + its wrapper div): the neutral panel the cards
-     sit on. Targeted here so the page files keep their plain wrapper. Scroll stays on `window`:
-     `IdleGuard` counts it as activity there. */
+  /* Glass: a soft light fixed behind the page, and translucent cards (`--card`) over it. Scroll stays
+     on `window` (`IdleGuard` counts it as activity there), so the light is a fixed layer. */
+  [data-slot="sidebar-inset"] {
+    isolation: isolate;
+    background: none;
+
+    &::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      background: var(--ambient);
+    }
+  }
+  /* Body of every dashboard page (`<AppHeader />` + its wrapper div). Targeted here so the page files
+     keep their plain wrapper. */
   [data-slot="sidebar-inset"] > header + div {
     --muted-foreground: var(--panel-muted-foreground);
-    @apply bg-(--panel) md:p-4!;
+    @apply md:p-4!;
+  }
+
+  /* Light on the edges of every card: a blob on top and a rim on the bottom-right corner. `--tone`
+     is brand orange unless the card says otherwise (`StatCard`). */
+  [data-slot="card"] {
+    --tone: var(--primary);
+    --light: 9%;
+    background-image:
+      radial-gradient(
+        32% 3.25rem at 52% -0.75rem,
+        color-mix(in oklch, var(--tone) var(--light), transparent),
+        transparent
+      ),
+      radial-gradient(
+        30% 2.5rem at 102% 104%,
+        color-mix(in oklch, var(--tone) var(--light), transparent),
+        transparent
+      );
+  }
+  [data-slot="card"].stat-glow {
+    --light: 26%;
+  }
+
+  /* Floating glass: what opens over the page lets it through, blurred enough to read on. */
+  [data-slot="dialog-content"],
+  [data-slot="popover-content"],
+  [data-slot="dropdown-menu-content"],
+  [data-slot="select-content"],
+  [data-slot="sheet-content"]:not([data-mobile="true"]) {
+    background-color: color-mix(in oklch, var(--popover) 88%, transparent);
+    backdrop-filter: blur(24px) saturate(1.3);
   }
 
   /* Tables read as rounded rows on the panel, like the dashboard lists. They stay real tables. */
@@ -248,7 +310,7 @@
     @apply rounded-r-2xl border-r;
   }
   .data-rows tbody tr:hover td {
-    background-color: color-mix(in oklch, var(--primary) 4%, var(--card));
+    background-color: color-mix(in oklch, var(--primary) 7%, var(--card));
   }
 
   /* Translucent rail of filters on the panel; its controls read as white pills, as on the
@@ -298,5 +360,15 @@
     & > [data-pair] {
       @apply xl:col-span-1;
     }
+  }
+}
+
+/* Whoever asks their system for less transparency gets solid surfaces. */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --card: oklch(1 0 0);
+  }
+  .dark {
+    --card: oklch(0.175 0.005 60);
   }
 }

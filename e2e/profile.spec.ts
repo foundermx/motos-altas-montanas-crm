@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { PASSWORD, USERS, login, loginFirstTime, uniqueSuffix } from "./helpers";
+import { PASSWORD, USERS, inviteSeller, login, loginFirstTime, uniqueSuffix } from "./helpers";
 
 test.describe("perfil propio", () => {
   test("un vendedor edita su nombre y cambia su contraseña", async ({ page }) => {
@@ -10,21 +10,19 @@ test.describe("perfil propio", () => {
 
     // A dedicated user so the seed credentials used by other specs stay untouched.
     await login(page, USERS.admin);
-    await page.goto("/users");
-    await page.getByRole("button", { name: "Nuevo usuario" }).click();
-    const sheet = page.getByRole("dialog");
-    await sheet.getByLabel("Nombre").fill(`Perfil E2E ${suffix}`);
-    await sheet.getByLabel("Correo").fill(email);
-    await sheet.getByLabel("Contraseña inicial").fill(PASSWORD);
-    await sheet.getByLabel("Rol").click();
-    await page.getByRole("option", { name: "Vendedor", exact: true }).click();
-    await sheet.getByLabel("Sucursal").click();
-    await page.getByRole("option", { name: "Sucursal Centro" }).click();
-    await sheet.getByRole("button", { name: /Crear/ }).click();
-    await expect(sheet).toBeHidden();
+    await inviteSeller(page, { name: `Perfil E2E ${suffix}`, email, branch: "Sucursal Centro" });
+    // Instead of the link, the admin gives them a temporary password.
+    await page.goto(`/users?q=${encodeURIComponent(email)}`);
+    await page.getByRole("button", { name: `Acciones de Perfil E2E ${suffix}` }).click();
+    await page.getByRole("menuitem", { name: "Restablecer contraseña" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Nueva contraseña", { exact: true }).fill(PASSWORD);
+    await dialog.getByLabel("Confirmar contraseña").fill(PASSWORD);
+    await dialog.getByRole("button", { name: "Restablecer" }).click();
+    await expect(dialog).toBeHidden();
 
     await page.context().clearCookies();
-    // Created with a temporary password: the first sign-in forces a change.
+    // With a temporary password: the first sign-in forces a change.
     const ownPassword = `Propia${suffix}!!`;
     await loginFirstTime(page, email, ownPassword);
 

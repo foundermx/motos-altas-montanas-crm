@@ -1,7 +1,16 @@
 import { expect, test, type Page } from "@playwright/test";
 import postgres from "postgres";
 
-import { PASSWORD, USERS, fillProspectForm, login, uniquePhone, uniqueSuffix } from "./helpers";
+import {
+  PASSWORD,
+  USERS,
+  acceptInvite,
+  fillProspectForm,
+  inviteSeller,
+  login,
+  uniquePhone,
+  uniqueSuffix,
+} from "./helpers";
 
 /** Reads the database of the app under test (`DATABASE_URL`, loaded by playwright.config). */
 async function query<T extends Record<string, unknown>>(
@@ -55,27 +64,19 @@ test.describe("gerente: tercera revisión", () => {
     const email = `e2e-baja-${suffix}@demo.local`;
 
     await login(page, USERS.admin);
-    await page.goto("/users");
-    await page.getByRole("button", { name: "Nuevo usuario" }).click();
-    const sheet = page.getByRole("dialog");
-    await sheet.getByLabel("Nombre").fill(name);
-    await sheet.getByLabel("Correo").fill(email);
-    await sheet.getByLabel("Contraseña inicial").fill(PASSWORD);
-    await sheet.getByLabel("Rol").click();
-    await page.getByRole("option", { name: "Vendedor", exact: true }).click();
-    await sheet.getByLabel("Sucursal").click();
-    await page.getByRole("option", { name: "Sucursal Centro" }).click();
-    await sheet.getByRole("button", { name: /Crear/ }).click();
-    await expect(sheet).toBeHidden();
+    const link = await inviteSeller(page, { name, email, branch: "Sucursal Centro" });
+    await acceptInvite(page, link, PASSWORD);
+    await page.context().clearCookies();
+    await login(page, USERS.admin);
 
     await page.goto(`/users?q=${encodeURIComponent(email)}`);
     await page
       .getByRole("row", { name: new RegExp(name) })
-      .getByLabel("Acciones")
+      .getByRole("button", { name: `Acciones de ${name}` })
       .click();
     await page.getByRole("menuitem", { name: "Desactivar" }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Dar de baja" }).click();
-    await expect(page.getByText("Usuario dado de baja")).toBeVisible();
+    await page.getByRole("dialog").getByRole("button", { name: "Desactivar" }).click();
+    await expect(page.getByText(`${name} quedó de baja`)).toBeVisible();
 
     // No longer offered as a seller (the server refuses it too: get-assignable-users.test.ts).
     await page.goto("/prospects");

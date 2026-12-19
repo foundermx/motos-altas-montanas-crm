@@ -1,11 +1,13 @@
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, MessageCircle } from "lucide-react";
 import Link from "next/link";
 
 import { PhoneLink } from "@/components/shared/phone-link";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { UserAvatar } from "@/components/shared/user-avatar";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { buildWhatsAppLink } from "@/lib/integrations/whatsapp/link";
 import { formatDateTime, formatRelative } from "@/lib/utils/format";
 
 import type { BlockedSeller } from "../queries/list-blocked-sellers";
@@ -41,8 +43,16 @@ export function BlockedSellers({ sellers }: { sellers: BlockedSeller[] }) {
   );
 }
 
+/** Prefilled message; whoever sends it can still change it in WhatsApp. */
+function overdueReminderText(name: string, overdue: number): string {
+  return `Hola ${name.split(" ")[0]}. Tienes ${overdue === 1 ? "1 seguimiento vencido" : `${overdue} seguimientos vencidos`} en el CRM. Complétalos o reprográmalos para poder registrar prospectos nuevos.`;
+}
+
 function SellerRow({ seller: s }: { seller: BlockedSeller }) {
   const shown = s.followUps.slice(0, MAX_SHOWN);
+  const wa = s.whatsappPhone
+    ? buildWhatsAppLink(s.whatsappPhone, overdueReminderText(s.name, s.overdueCount))
+    : null;
   return (
     <li data-testid="blocked-seller" className="py-3 first:pt-0 last:pb-0">
       <Collapsible>
@@ -50,13 +60,30 @@ function SellerRow({ seller: s }: { seller: BlockedSeller }) {
           <UserAvatar name={s.name} image={s.image} className="size-9" />
           <span className="font-medium">{s.name}</span>
           <StatusBadge label={ACCESS[s.access].label} color={ACCESS[s.access].color} size="sm" />
-          <CollapsibleTrigger className="group text-destructive ms-auto inline-flex min-h-11 items-center gap-1 font-medium hover:underline">
-            Ver {s.overdueCount === 1 ? "1 vencido" : `${s.overdueCount} vencidos`}
-            <ChevronDown
-              className="size-4 transition-transform group-data-[state=open]:rotate-180"
-              aria-hidden
-            />
-          </CollapsibleTrigger>
+          <div className="ms-auto flex items-center justify-between gap-3 max-sm:w-full">
+            {wa ? (
+              <Button asChild variant="outline" size="sm" className="max-md:h-11">
+                <a
+                  href={wa}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`Escribirle por WhatsApp a ${s.name}`}
+                >
+                  <MessageCircle />
+                  Escribirle por WhatsApp
+                </a>
+              </Button>
+            ) : (
+              <span className="text-muted-foreground text-sm">Sin WhatsApp registrado</span>
+            )}
+            <CollapsibleTrigger className="group text-destructive inline-flex min-h-11 items-center gap-1 font-medium hover:underline">
+              Ver {s.overdueCount === 1 ? "1 vencido" : `${s.overdueCount} vencidos`}
+              <ChevronDown
+                className="size-4 transition-transform group-data-[state=open]:rotate-180"
+                aria-hidden
+              />
+            </CollapsibleTrigger>
+          </div>
         </div>
         <CollapsibleContent className="flex flex-col gap-2 pt-2 md:ps-12">
           <ul className="divide-y">

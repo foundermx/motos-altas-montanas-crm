@@ -8,7 +8,7 @@ type Props = {
   size?: "sm" | "md";
 };
 
-/** Bordered pill: colored dot + plain text (readable on both themes whatever the color). */
+/** Bordered pill: colored dot, soft tint and text leaning to the color (AA on both themes). */
 export function StatusBadge({ label, color, className, size = "md" }: Props) {
   const c = color ?? "var(--stage-not_interested)";
   return (
@@ -19,8 +19,9 @@ export function StatusBadge({ label, color, className, size = "md" }: Props) {
         className,
       )}
       style={{
-        borderColor: `color-mix(in oklch, ${c} 45%, transparent)`,
-        backgroundColor: `color-mix(in oklch, ${c} 8%, transparent)`,
+        borderColor: `color-mix(in oklch, ${c} 50%, transparent)`,
+        backgroundColor: `color-mix(in oklch, ${c} 18%, transparent)`,
+        color: `color-mix(in oklch, ${c} 45%, var(--foreground))`,
       }}
     >
       <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: c }} aria-hidden />

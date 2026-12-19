@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import type { ProductType } from "@/db/schema/products";
+
 import {
   optionalTrimmed,
   paginationSchema,
@@ -47,15 +49,50 @@ export const productPriceSchema = z
   .transform((v) => (v === "" ? null : v))
   .refine((v) => v === null || PRICE_RE.test(v), { message: "Precio inválido (máx. 2 decimales)" })
   .transform((v) => (v === null ? null : Number(v.replace(",", ".")).toFixed(2)))
-  .refine((v) => v === null || Number(v) >= 0, { message: "El precio no puede ser negativo" });
+  .refine((v) => v === null || Number(v) > 0, { message: "El precio debe ser mayor a 0" });
+
+export const PRODUCT_TYPE_LABELS: Record<ProductType, string> = {
+  motorcycle: "Moto",
+  scooter: "Scooter",
+  work: "Trabajo",
+};
+const productTypeSchema = z.enum(
+  Object.keys(PRODUCT_TYPE_LABELS) as [ProductType, ...ProductType[]],
+  {
+    error: "Elige el tipo",
+  },
+);
+
+/** The browser sends it already shrunk (`shrinkPhoto`); this is the hard limit. */
+export const MAX_PHOTO_BYTES = 400 * 1024;
+
+/** `undefined` = unchanged, `null` = remove, a JPEG data URL = replace. Comes out as bytes. */
+export const productPhotoSchema = z
+  .string()
+  .nullable()
+  .optional()
+  .transform((v, ctx): Buffer | null | undefined => {
+    if (v === null || v === undefined) return v;
+    const base64 = v.match(/^data:image\/jpeg;base64,([A-Za-z0-9+/]+={0,2})$/)?.[1];
+    const bytes = base64 ? Buffer.from(base64, "base64") : null;
+    // The declared type is not enough: these are served back as an image.
+    const isJpeg = bytes !== null && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+    if (!bytes || !isJpeg || bytes.length > MAX_PHOTO_BYTES) {
+      ctx.addIssue({ code: "custom", message: "La foto no es válida o pesa demasiado" });
+      return z.NEVER;
+    }
+    return bytes;
+  });
 
 export const productFieldsSchema = z.object({
   name: requiredTrimmed(160, "Nombre"),
-  brand: optionalTrimmed(80),
+  type: productTypeSchema,
+  brand: requiredTrimmed(80, "Marca"),
   model: optionalTrimmed(80),
   year: productYearSchema,
-  price: productPriceSchema,
+  price: productPriceSchema.refine((v) => v !== null, { message: "Precio es requerido" }),
   description: optionalTrimmed(2000),
+  photo: productPhotoSchema,
 });
 
 export const createProductSchema = productFieldsSchema;
@@ -80,20 +117,25 @@ export type ProductFilters = z.infer<typeof productFiltersSchema>;
 /** Client-side form values (react-hook-form). Strings only; the server schema normalizes. */
 export const productFormSchema = z.object({
   name: z.string().trim().min(1, "Nombre es requerido").max(160),
-  brand: z.string().trim().max(80).optional().default(""),
+  type: z.string().min(1, "Elige el tipo"),
+  brand: z.string().trim().min(1, "Elige la marca").max(80),
   model: z.string().trim().max(80).optional().default(""),
+  // Same rules as the server, so the form explains them before sending.
   year: z
     .string()
     .trim()
-    .regex(/^(\d{4})?$/, "Usa un año de 4 dígitos")
-    .optional()
-    .default(""),
+    .superRefine((v, ctx) => {
+      const r = productYearSchema.safeParse(v);
+      if (!r.success) ctx.addIssue({ code: "custom", message: r.error.issues[0]!.message });
+    }),
   price: z
     .string()
     .trim()
-    .regex(/^(\d{1,10}(?:[.,]\d{1,2})?)?$/, "Precio inválido (máx. 2 decimales)")
-    .optional()
-    .default(""),
+    .min(1, "Precio es requerido")
+    .superRefine((v, ctx) => {
+      const r = productPriceSchema.safeParse(v);
+      if (!r.success) ctx.addIssue({ code: "custom", message: r.error.issues[0]!.message });
+    }),
   description: z.string().trim().max(2000).optional().default(""),
 });
 export type ProductFormValues = z.input<typeof productFormSchema>;

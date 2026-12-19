@@ -122,7 +122,7 @@ export default async function ProspectDetailPage(props: PageProps<"/prospects/[i
                   })),
                   currentProducts: prospect.products
                     .filter((p) => !p.isActive)
-                    .map((p) => ({ value: p.id, label: productLabel(p) })),
+                    .map((p) => ({ value: p.id, label: `${productLabel(p)} (descontinuada)` })),
                   temperature: prospect.temperature,
                   expectedPurchaseDate: prospect.expectedPurchaseDate ?? "",
                   paymentMethod: prospect.paymentMethod ?? "",

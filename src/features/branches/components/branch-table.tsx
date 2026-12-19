@@ -95,7 +95,7 @@ export function BranchTable({ branches, canCreate, canUpdate }: Props) {
           action={canCreate ? <Button onClick={openCreate}>Nueva sucursal</Button> : undefined}
         />
       ) : (
-        <ul className="grid gap-4 xl:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           {branches.map((b) => (
             <li key={b.id} className={b.isActive ? undefined : "opacity-60"}>
               <Card className="h-full">
@@ -114,9 +114,6 @@ export function BranchTable({ branches, canCreate, canUpdate }: Props) {
                       <p className="text-muted-foreground text-sm">
                         {[b.code, b.city].filter(Boolean).join(" · ") || "—"}
                       </p>
-                      {b.phone ? (
-                        <PhoneLink phone={b.phone} name={b.name} className="mt-1" />
-                      ) : null}
                     </div>
                     <Badge variant={b.isActive ? "secondary" : "outline"}>
                       {b.isActive ? "Activa" : "Inactiva"}
@@ -151,6 +148,7 @@ export function BranchTable({ branches, canCreate, canUpdate }: Props) {
                       </DropdownMenu>
                     ) : null}
                   </div>
+                  {b.phone ? <PhoneLink phone={b.phone} name={b.name} /> : null}
                   <dl className="mt-auto grid grid-cols-2 gap-3">
                     <div className="rounded-2xl border px-4 py-3">
                       <dt className="text-muted-foreground text-sm">Usuarios</dt>

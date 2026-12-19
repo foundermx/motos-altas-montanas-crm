@@ -99,7 +99,7 @@ export function ProspectTable({
   return (
     <div className="flex flex-col gap-4">
       {assignees && chosen.length > 0 ? (
-        <div className="bg-card sticky top-[4.5rem] z-10 hidden items-center gap-3 rounded-2xl border px-4 py-2 md:flex">
+        <div className="bg-popover/85 sticky top-[4.5rem] z-10 hidden items-center gap-3 rounded-2xl border px-4 py-2 backdrop-blur-xl md:flex">
           <span className="font-medium" aria-live="polite">
             {chosen.length === 1 ? "1 seleccionado" : `${chosen.length} seleccionados`}
           </span>
@@ -140,7 +140,7 @@ export function ProspectTable({
       </ul>
 
       <DataTableShell className="hidden md:block [&_table]:border-spacing-y-1">
-        <Table className="[&_td]:h-[3.25rem] [&_td]:px-1.5 [&_td]:py-1 [&_td]:text-[0.9375rem] [&_td:first-child]:pl-4 [&_th]:px-1.5 [&_th:first-child]:pl-4">
+        <Table className="[&_td]:h-[3.25rem] [&_td]:px-1 [&_td]:py-1 [&_td]:text-[0.9375rem] [&_td:first-child]:pl-4 [&_th]:px-1 [&_th:first-child]:pl-4">
           <TableHeader>
             <TableRow>
               {assignees ? (
@@ -226,10 +226,12 @@ export function ProspectTable({
                   <StatusBadge label={p.stage.name} color={p.stage.color} size="sm" />
                 </TableCell>
                 {showSeller ? (
-                  <TableCell className="hidden max-w-56 truncate @min-[52rem]:table-cell">
+                  <TableCell className="hidden max-w-44 truncate @min-[52rem]:table-cell">
                     {seller(p)}
                     {showBranch ? (
-                      <span className="text-muted-foreground"> · {p.branchName}</span>
+                      <span className="text-muted-foreground block truncate text-xs">
+                        {p.branchName}
+                      </span>
                     ) : null}
                   </TableCell>
                 ) : null}

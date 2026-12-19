@@ -25,7 +25,8 @@ export function proxy(request: NextRequest) {
 
   const hasSession = Boolean(getSessionCookie(request));
 
-  if (!hasSession && !PUBLIC_PATHS.has(pathname)) {
+  // Invitations open without a session: the link itself is checked by the page and its action.
+  if (!hasSession && !PUBLIC_PATHS.has(pathname) && !pathname.startsWith("/invite/")) {
     const url = new URL("/login", request.url);
     return NextResponse.redirect(url);
   }

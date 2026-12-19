@@ -1,9 +1,9 @@
 import "server-only";
 
-import { and, asc, count, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, isNotNull, or, sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/db/client";
-import { products } from "@/db/schema/products";
+import { products, type ProductType } from "@/db/schema/products";
 import { prospectProducts, prospects } from "@/db/schema/prospects";
 import { assertCan } from "@/lib/permissions/can";
 import { scopeCondition } from "@/lib/permissions/scope";
@@ -20,6 +20,9 @@ export type ProductListItem = {
   /** Numeric string from the DB ("45000.00"); format with `formatCurrency`. */
   price: string | null;
   description: string | null;
+  type: ProductType | null;
+  /** Set while it has a photo (`productPhotoUrl`). */
+  photoUpdatedAt: Date | null;
   isActive: boolean;
   /** Non-deleted prospects (within the actor's scope) interested in this product. */
   interestedCount: number;
@@ -92,6 +95,8 @@ export async function listProducts(
         year: products.year,
         price: products.price,
         description: products.description,
+        type: products.type,
+        photoUpdatedAt: products.photoUpdatedAt,
         isActive: products.isActive,
         interestedCount: sql<number>`coalesce(${interested.count}, 0)`,
       })
@@ -110,4 +115,14 @@ export async function listProducts(
     page: filters.page,
     pageSize: filters.pageSize,
   };
+}
+
+/** Brands already in the catalog: the form offers them instead of retyping ("Italika", "italika"). */
+export async function listProductBrands(ctx: TenantContext): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ brand: products.brand })
+    .from(products)
+    .where(and(eq(products.tenantId, ctx.tenantId), isNotNull(products.brand)))
+    .orderBy(asc(products.brand));
+  return rows.flatMap((r) => r.brand ?? []);
 }
