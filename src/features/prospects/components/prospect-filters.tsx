@@ -74,6 +74,7 @@ export function ProspectFilters({ branches, branchLabel, sellers, stages, produc
     "productId",
     "temperature",
     "untouched",
+    "open",
     "period",
     "from",
     "to",

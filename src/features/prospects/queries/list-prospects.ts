@@ -162,6 +162,7 @@ export async function listProspects(
     );
   }
   if (filters.temperature) conditions.push(eq(prospects.temperature, filters.temperature));
+  if (filters.open) conditions.push(isOpenLead);
   if (filters.untouched) {
     // Never contacted counts from its alta day.
     conditions.push(

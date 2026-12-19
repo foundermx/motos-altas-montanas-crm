@@ -133,7 +133,7 @@ export function UserTable({
                     <TableCell className="text-right tabular-nums">
                       {r.activeProspectCount > 0 ? (
                         <Link
-                          href={`/prospects?assignedUserId=${encodeURIComponent(r.userId)}`}
+                          href={`/prospects?assignedUserId=${encodeURIComponent(r.userId)}&open=1`}
                           className="font-medium hover:underline"
                           aria-label={`${r.activeProspectCount} prospectos activos de ${r.name}`}
                         >
