@@ -9,6 +9,7 @@ import {
   type CatalogType,
   type PipelineStageCategory,
 } from "@/db/schema/catalogs";
+import { stageColorSql } from "@/features/catalogs/stage-color";
 import { AppError } from "@/lib/errors/app-error";
 import type { TenantContext } from "@/lib/tenant/types";
 
@@ -28,7 +29,7 @@ export async function getActiveStages(ctx: TenantContext): Promise<StageOption[]
     .select({
       id: pipelineStages.id,
       name: pipelineStages.name,
-      color: pipelineStages.color,
+      color: stageColorSql(pipelineStages.category),
       category: pipelineStages.category,
       sortOrder: pipelineStages.sortOrder,
       isDefault: pipelineStages.isDefault,
@@ -67,7 +68,7 @@ export async function getStageOrThrow(ctx: TenantContext, stageId: string): Prom
     .select({
       id: pipelineStages.id,
       name: pipelineStages.name,
-      color: pipelineStages.color,
+      color: stageColorSql(pipelineStages.category),
       category: pipelineStages.category,
       sortOrder: pipelineStages.sortOrder,
       isDefault: pipelineStages.isDefault,

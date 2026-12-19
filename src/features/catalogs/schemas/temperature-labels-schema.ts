@@ -1,10 +1,10 @@
 import { z } from "zod";
 
-import { colorSchema, requiredTrimmed } from "@/lib/validation/common";
+import { requiredTrimmed } from "@/lib/validation/common";
 
-const level = z.object({ label: requiredTrimmed(30, "Nombre"), color: colorSchema });
+const level = z.object({ label: requiredTrimmed(30, "Nombre") });
 
-/** Names/colors of the three fixed temperature levels (form values = server input). */
+/** Names of the three fixed temperature levels (form values = server input). */
 export const temperatureLabelsSchema = z
   .object({ cold: level, warm: level, hot: level })
   .superRefine((v, ctx) => {

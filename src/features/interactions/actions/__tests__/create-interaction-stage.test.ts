@@ -20,6 +20,7 @@ const h = vi.hoisted(() => {
     NEW: stage(id(1), "new", 10),
     CONTACTED: stage(id(9), "contacted", 20),
     INTERESTED: stage(id(2), "interested", 30),
+    LOST: stage("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "not_interested", 50),
     FOLLOW_UP: stage(id(3), "follow_up", 40),
   };
   return {
@@ -28,6 +29,7 @@ const h = vi.hoisted(() => {
     TYPE: id(4),
     OUTCOME_INTERESTED: id(5),
     OUTCOME_PLAIN: id(6),
+    OUTCOME_LOST: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     ctx: {
       tenantId: id(7),
       userId: "u-seller",
@@ -47,6 +49,7 @@ const h = vi.hoisted(() => {
       lastName: null,
     },
     applyStageChange: vi.fn(async () => ({ changed: true, convertedAt: null })),
+    inserts: [] as Record<string, unknown>[],
   };
 });
 
@@ -62,7 +65,12 @@ vi.mock("@/features/prospects/services/change-stage", () => ({
 vi.mock("@/features/catalogs/queries/get-catalog-options", () => ({
   assertCatalogItem: async (_ctx: unknown, _type: string, itemId: string) => ({
     id: itemId,
-    stageId: itemId === h.OUTCOME_INTERESTED ? h.S.INTERESTED.id : null,
+    stageId:
+      itemId === h.OUTCOME_INTERESTED
+        ? h.S.INTERESTED.id
+        : itemId === h.OUTCOME_LOST
+          ? h.S.LOST.id
+          : null,
   }),
   getStageOrThrow: async (_ctx: unknown, sid: string) =>
     Object.values(h.S).find((s) => s.id === sid) ?? Promise.reject(new Error("no stage")),
@@ -70,10 +78,18 @@ vi.mock("@/features/catalogs/queries/get-catalog-options", () => ({
 vi.mock("@/features/interactions/queries/get-interaction-or-throw", () => ({
   getCatalogLabels: async () => new Map(),
 }));
+vi.mock("@/features/users/queries/get-assignable-users", () => ({
+  assertAssignable: async (_ctx: unknown, id: string) => ({ id, name: "Vendedor" }),
+}));
 vi.mock("@/lib/audit", () => ({ recordActivity: async () => undefined }));
 vi.mock("@/db/client", () => {
   const tx = {
-    insert: () => ({ values: () => ({ returning: async () => [{ id: "i-1" }] }) }),
+    insert: () => ({
+      values: (v: Record<string, unknown>) => {
+        h.inserts.push(v);
+        return { returning: async () => [{ id: "i-1" }] };
+      },
+    }),
     update: () => ({ set: () => ({ where: async () => undefined }) }),
   };
   return { db: { transaction: async (fn: (t: typeof tx) => unknown) => fn(tx) } };
@@ -89,6 +105,7 @@ const base = () => ({
 
 beforeEach(() => {
   h.applyStageChange.mockClear();
+  h.inserts.length = 0;
   h.prospect.stageId = h.S.NEW.id;
 });
 
@@ -99,7 +116,7 @@ describe("createInteraction() date range (38)", () => {
       status: "error",
       error: {
         code: "VALIDATION",
-        fieldErrors: { occurredAt: [expect.stringMatching(/entre el 17\/12\/2026 .* y ahora/)] },
+        fieldErrors: { occurredAt: [expect.stringMatching(/entre el 17 dic 2026 .* y ahora/)] },
       },
     });
   });
@@ -170,5 +187,51 @@ describe("createInteraction() moving the stage the outcome leads to", () => {
     });
     expect(r).toMatchObject({ status: "error", error: { code: "BUSINESS_RULE" } });
     expect(h.applyStageChange).not.toHaveBeenCalled();
+  });
+});
+
+describe("createInteraction() with the next step (U7)", () => {
+  const tomorrow = () => new Date(Date.now() + 86_400_000).toISOString();
+
+  it("schedules the follow-up in the same save: same type, the lead's seller", async () => {
+    const dueAt = tomorrow();
+    const r = await createInteraction({
+      ...base(),
+      nextFollowUp: { title: "Mandar cotización", dueAt },
+    });
+    expect(r).toMatchObject({ status: "success" });
+    expect(h.inserts).toHaveLength(2);
+    expect(h.inserts[1]).toMatchObject({
+      title: "Mandar cotización",
+      typeId: h.TYPE,
+      dueAt: new Date(dueAt),
+      assignedUserId: "u-seller",
+      prospectId: h.prospect.id,
+    });
+  });
+
+  it("writes nothing when the next step is in the past or has no title", async () => {
+    for (const nextFollowUp of [
+      { title: "Llamar", dueAt: "2020-01-01T16:00:00.000Z" },
+      { title: " ", dueAt: tomorrow() },
+    ]) {
+      expect(await createInteraction({ ...base(), nextFollowUp })).toMatchObject({
+        status: "error",
+        error: { code: "VALIDATION" },
+      });
+    }
+    expect(h.inserts).toHaveLength(0);
+  });
+
+  it("refuses a next step on a lead the same save cancels", async () => {
+    const r = await createInteraction({
+      ...base(),
+      outcomeId: h.OUTCOME_LOST,
+      stageId: h.S.LOST.id,
+      lostReason: "Ya compró en otra agencia",
+      nextFollowUp: { title: "Llamar", dueAt: tomorrow() },
+    });
+    expect(r).toMatchObject({ status: "error", error: { code: "BUSINESS_RULE" } });
+    expect(h.inserts).toHaveLength(0);
   });
 });

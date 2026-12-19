@@ -27,9 +27,11 @@ const pendingFollowUps = async (prospectId: string) =>
 async function logInteraction(page: Page, notes: string, occurredAt?: string) {
   await page.getByRole("button", { name: "Registrar interacción" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Tipo").click();
-  await page.getByRole("option", { name: "Llamada" }).click();
-  if (occurredAt) await dialog.getByLabel("Fecha y hora").fill(occurredAt);
+  await dialog.getByRole("radio", { name: "Llamada" }).click();
+  if (occurredAt) {
+    await dialog.getByRole("button", { name: "Cambiar fecha" }).click();
+    await dialog.getByLabel("Fecha y hora").fill(occurredAt);
+  }
   await dialog.getByLabel("Notas").fill(notes);
   await dialog.getByRole("button", { name: "Registrar", exact: true }).click();
   await expect(dialog).toBeHidden();
@@ -92,18 +94,20 @@ test.describe("gerente: tercera revisión", () => {
     await expect(page).toHaveURL(/\/login$/);
   });
 
-  test("el panel Hoy del gerente muestra los vencidos que cuenta el indicador", async ({
-    page,
-  }) => {
+  test("los vencidos de «Mi equipo hoy» son los mismos de la agenda", async ({ page }) => {
     // The seed always leaves vendedor2 (Centro) with overdue follow-ups.
     await login(page, USERS.branchManagerCentro);
-    const kpi = page.getByText(/^\d+ vencidos$/).first();
-    const panel = page.getByTestId("today-follow-ups");
-    await expect(panel.getByText("Vencido").first()).toBeVisible();
-    const kpiOverdue = Number((await kpi.innerText()).split(" ")[0]);
+    const row = page.getByTestId("team-performance").getByRole("row", { name: /Valeria Ventas/ });
+    const overdue = (await row.getByRole("cell").nth(2).innerText()).trim();
+    expect(Number(overdue)).toBeGreaterThan(0);
+    await page.goto("/follow-ups");
+    const agenda = page.getByRole("region", { name: "Valeria Ventas" });
+    await expect(agenda.getByText(new RegExp(`· ${overdue} vencidos?$`))).toBeVisible();
+    // Someone else's follow-ups: the manager reminds, never completes for them (U15).
     await expect(
-      panel.getByText(new RegExp(`^${kpiOverdue} vencidos? · \\d+ para hoy$`)),
+      agenda.getByRole("button", { name: "Recordar a Valeria Ventas" }).first(),
     ).toBeVisible();
+    await expect(agenda.getByRole("button", { name: "Completar" })).toHaveCount(0);
   });
 
   test("borrar la interacción más reciente recalcula el último contacto y queda en el historial", async ({
@@ -159,7 +163,7 @@ test.describe("gerente: tercera revisión", () => {
     await page.goto("/prospects/new");
     await page.getByRole("button", { name: "Crear prospecto" }).click();
     await expect(page.getByText("Nombre es requerido")).toBeVisible();
-    await expect(page.getByText("Origen del lead es requerido")).toBeVisible();
+    await expect(page.getByText("Elige cómo llegó")).toBeVisible();
     await expect(page.getByText("Elige al vendedor responsable")).toBeVisible();
     await expect(page.getByLabel("Nombre", { exact: true })).toBeFocused();
   });

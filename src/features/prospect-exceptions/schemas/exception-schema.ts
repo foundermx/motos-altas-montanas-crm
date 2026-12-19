@@ -28,4 +28,9 @@ export const decideProspectExceptionSchema = z.discriminatedUnion("decision", [
     reason: reasonSchema("por qué la rechazas"),
   }),
 ]);
+export const undoProspectExceptionSchema = z.object({ id: uuidSchema });
+
+/** The toast offers "Deshacer" for 5 s; the server allows some slack for a slow connection. */
+export const UNDO_APPROVAL_WINDOW_MS = 30_000;
+
 export type DecideProspectExceptionInput = z.infer<typeof decideProspectExceptionSchema>;

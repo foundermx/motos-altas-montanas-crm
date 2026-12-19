@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { pipelineStageCategoryEnum } from "@/db/schema/catalogs";
-import { colorSchema, requiredTrimmed, uuidSchema } from "@/lib/validation/common";
+import { requiredTrimmed, uuidSchema } from "@/lib/validation/common";
 
 export const stageCategorySchema = z.enum(pipelineStageCategoryEnum.enumValues, {
   error: "Categoría inválida",
@@ -9,7 +9,6 @@ export const stageCategorySchema = z.enum(pipelineStageCategoryEnum.enumValues, 
 
 export const stageFieldsSchema = z.object({
   name: requiredTrimmed(80, "Nombre"),
-  color: colorSchema,
   category: stageCategorySchema,
   isDefault: z.boolean().optional().default(false),
 });
@@ -35,7 +34,6 @@ export type SetDefaultStageInput = z.infer<typeof setDefaultStageSchema>;
 /** Client-side form values (react-hook-form). Strings + booleans only. */
 export const stageFormSchema = z.object({
   name: z.string().trim().min(1, "Nombre es requerido").max(80),
-  color: colorSchema,
   category: stageCategorySchema,
   isDefault: z.boolean(),
 });

@@ -3,10 +3,10 @@
 import { Download, X } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 
+import { DateInput } from "@/components/shared/date-input";
 import { useRouter } from "@/components/layout/navigation-progress";
 import { SearchInput } from "@/components/shared/search-input";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -132,9 +132,9 @@ export function ActivityFilters({ actors, canExport, entityTypes }: Props) {
         <Label htmlFor="activity-from" className="shrink-0 font-normal">
           Desde
         </Label>
-        <Input
+        <DateInput
           id="activity-from"
-          type="date"
+
           value={from}
           max={to || undefined}
           onChange={(e) => update({ from: e.target.value })}
@@ -145,9 +145,9 @@ export function ActivityFilters({ actors, canExport, entityTypes }: Props) {
         <Label htmlFor="activity-to" className="shrink-0 font-normal">
           Hasta
         </Label>
-        <Input
+        <DateInput
           id="activity-to"
-          type="date"
+
           value={to}
           min={from || undefined}
           onChange={(e) => update({ to: e.target.value })}

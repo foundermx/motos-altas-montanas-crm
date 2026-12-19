@@ -21,17 +21,20 @@ import {
   temperatureLabelsSchema,
   type TemperatureLabelsInput,
 } from "../schemas/temperature-labels-schema";
-import { ColorField } from "./color-field";
 
 export function TemperatureLabelsForm({ labels }: { labels: TemperatureLabels }) {
-  /** What each fixed level means (the rules never change, only names/colors). */
+  /** What each fixed level means (the rules never change, only names). */
   const meaning = temperatureRequirements(labels);
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [serverError, setServerError] = useState<ActionError | null>(null);
   const form = useForm<TemperatureLabelsInput>({
     resolver: zodResolver(temperatureLabelsSchema),
-    defaultValues: labels,
+    defaultValues: {
+      cold: { label: labels.cold.label },
+      warm: { label: labels.warm.label },
+      hot: { label: labels.hot.label },
+    },
   });
 
   const watched = useWatch({ control: form.control });
@@ -58,12 +61,12 @@ export function TemperatureLabelsForm({ labels }: { labels: TemperatureLabels })
     >
       <p className="text-muted-foreground">
         Siempre hay tres niveles con reglas fijas (las métricas dependen de ellas). Aquí puedes
-        cambiar cómo se llaman y su color en todo el sistema.
+        cambiar cómo se llaman en todo el sistema.
       </p>
       {TEMPERATURES.map((t) => (
         <div
           key={t}
-          className="bg-card ring-foreground/5 grid gap-4 rounded-2xl p-6 shadow-(--card-shadow) ring-1 sm:grid-cols-[1fr_240px]"
+          className="bg-card ring-foreground/5 grid gap-4 rounded-2xl p-6 shadow-(--card-shadow) ring-1 sm:grid-cols-[1fr_auto]"
         >
           <Controller
             control={form.control}
@@ -79,25 +82,9 @@ export function TemperatureLabelsForm({ labels }: { labels: TemperatureLabels })
               </Field>
             )}
           />
-          <Controller
-            control={form.control}
-            name={`${t}.color`}
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor={`temp-${t}-color`}>Color</FieldLabel>
-                <ColorField
-                  id={`temp-${t}-color`}
-                  value={field.value}
-                  onChange={field.onChange}
-                  invalid={fieldState.invalid}
-                />
-                <div>
-                  <StatusBadge label={watched[t]?.label || "—"} color={field.value} size="sm" />
-                </div>
-                {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
-              </Field>
-            )}
-          />
+          <div className="self-center">
+            <StatusBadge label={watched[t]?.label || "—"} color={labels[t].color} size="sm" />
+          </div>
         </div>
       ))}
       <FormError error={serverError} />

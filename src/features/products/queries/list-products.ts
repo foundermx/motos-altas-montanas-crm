@@ -39,10 +39,13 @@ export type ProductListResult = {
 export async function listProducts(
   ctx: TenantContext,
   filters: ProductFilters,
+  /** Only this product (its detail page). */
+  id?: string,
 ): Promise<ProductListResult> {
   assertCan(ctx, "products:view");
 
   const conditions: (SQL | undefined)[] = [eq(products.tenantId, ctx.tenantId)];
+  if (id) conditions.push(eq(products.id, id));
   if (!filters.includeInactive) conditions.push(eq(products.isActive, true));
   if (filters.q) {
     const term = `%${filters.q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;

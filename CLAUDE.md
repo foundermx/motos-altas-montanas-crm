@@ -88,7 +88,7 @@ Archivos y carpetas en **kebab-case**. Variables/funciones camelCase, tipos/comp
 
 `users/sessions/accounts/verifications` (Better Auth, ids text) → `memberships` (`tenant_id`, `user_id`,
 `role`, `branch_id`, `is_active`; unique tenant+user) → `tenants`. Negocio (todas con `tenant_id`):
-`branches`, `products`, `pipeline_stages` (nombre/color/orden editables + `category` semántica fija:
+`branches`, `products`, `pipeline_stages` (nombre/orden editables, color por categoría + `category` semántica fija:
 new|contacted|interested|follow_up|not_interested|converted — las métricas usan la categoría, nunca el nombre),
 `catalog_items` (`type`: contact_method|interaction_type|interaction_outcome|lead_source|financing_company), `prospects`
 (`folio` consecutivo por tenant vía `tenants.last_prospect_folio`; moto principal `product_id` + todas sus motos con
@@ -236,18 +236,19 @@ con`eq/gte/lte(columna, date)` Drizzle sí lo hace.
 Paleta derivada del emblema del primer tenant (naranja `#FE7E01`, negro, blanco) en `src/app/globals.css`
 (tokens `:root` / `.dark`; botones primarios naranja con texto oscuro por contraste AA). El naranja del logo no llega a AA como
 texto sobre blanco: para texto usa `--primary-text`. Tipografía Instrument Sans (`next/font`).
-Estructura visual en capas: marco durazno `--shell` (`.app-frame`, un aro fijo en `(dashboard)/layout.tsx`; también es el fondo
-de login y páginas de error) → ventana blanca con sidebar y `AppHeader` (título de la página + buscador) → panel `--panel`
-(se aplica en `globals.css` a `[data-slot=sidebar-inset] > header + div`, el wrapper de cada página) → tarjetas blancas.
-El scroll se queda en `window`: `IdleGuard` lo escucha ahí, un contenedor con scroll interno dejaría de contar como actividad y
-cerraría sesiones. Por eso el marco es un aro fijo encima de la página y no una ventana con scroll propio.
+Superficies neutras (ADR 016): sidebar y `AppHeader` blancos, panel `--panel` blanco roto (se aplica en `globals.css` a
+`[data-slot=sidebar-inset] > header + div`, el wrapper de cada página) y tarjetas blancas; sin degradados dentro de la app (solo
+login y páginas de error usan `--shell`). El naranja es para la marca y el botón primario (uno por pantalla), nunca un estado; el
+rojo es vencido o error. El scroll se queda en `window`: `IdleGuard` lo escucha ahí (la excepción es el tablero del pipeline).
+Colores de estado por categoría, nunca por tenant: `--stage-*` (`features/catalogs/stage-color.ts`) y `--temp-*`.
+En celular (<768px): `MobileNav` fija abajo; la ficha y el alta tienen su propia barra. Teléfonos siempre con `PhoneLink` /
+`PhoneActions`; fechas en inputs con `DateInput` (se leen "17 dic 2026" en cualquier navegador).
 Escala de la app: controles de 44px (`h-11`) y texto base de 16px; `text-sm` solo para datos secundarios. Piezas compartidas en
-`globals.css`: `.filter-rail` (riel translúcido de filtros con controles en píldora), `.data-rows` (tablas como filas redondeadas,
-vía `DataTableShell`; siguen siendo `<table>` reales) y `.form-cards` (formularios de página con cada sección en tarjeta). Los
-KPIs usan `StatCard` y los catálogos cortos (productos, sucursales) son tarjetas, no tablas.
+`globals.css`: `.filter-rail` (riel de filtros con controles en píldora), `.data-rows` (tablas como filas redondeadas,
+vía `DataTableShell`; siguen siendo `<table>` reales; encabezados ordenables con `SortableHead`) y `.form-cards` (formularios de
+página con cada sección en tarjeta). Los KPIs usan `StatCard` y los catálogos cortos (productos, sucursales) son tarjetas, no tablas.
 Esquinas estilo Apple: curva continua con `corner-shape: superellipse(1.7)` y radios ×1.53 (`--corner`), solo en navegadores que
-la soportan; el resto ve los mismos radios como arcos normales. Radios concéntricos: interior = exterior − separación (ventana 44 →
-panel 36 → tarjeta 20 → item de menú 14; diálogo 36 → control 12; grupo 28 → tarjeta 20). Usa los tokens `rounded-*`, no valores
+la soportan; el resto ve los mismos radios como arcos normales. Radios concéntricos: interior = exterior − separación (tarjeta 20 → item de menú 14; diálogo 36 → control 12; grupo 28 → tarjeta 20). Usa los tokens `rounded-*`, no valores
 sueltos; círculos y cápsulas son `rounded-full`/`rounded-rail` y se quedan redondos. Separación entre tarjetas = margen de página = 16px.
 El logo y el nombre de la app en pantallas pre-auth vienen de `NEXT_PUBLIC_APP_NAME` / `NEXT_PUBLIC_BRAND_LOGO`
 (`src/lib/branding.ts`); dentro de la app el nombre siempre es `ctx.tenant.name`. Favicon: `src/app/icon.png`.
@@ -280,7 +281,8 @@ tarjeta/efectivo; actividad de usuarios 3 meses por defecto. Revisión (ADR 013)
 seguimientos a máximo 12 meses; eliminar pide motivo; datos de otra sucursal ocultos en avisos de duplicado. Ronda 5 (ADR 015): contacto = interacción
 cuyo resultado no lleva a Nuevo (`countContactInteractions`); toda etapa salvo Nuevo/cancelación lo exige; regresar a
 Nuevo con contacto pide motivo; interacciones desde el día del alta; fecha de compra hasta 12 meses; completar un
-seguimiento registra una interacción; tenants nuevos con bitácora de 2 meses. Pendiente de negocio: plantilla/cuenta de WhatsApp Business, importación masiva.
+seguimiento registra una interacción; tenants nuevos con bitácora de 2 meses. Revisión de UI/UX (ADR 016): portadas "Mi día" (vendedor) y "Mi equipo hoy"
+(gerente), formulario único de contacto con próximo paso, autorizaciones con Deshacer, recordatorios del gerente, reasignación múltiple. Pendiente de negocio: plantilla/cuenta de WhatsApp Business, importación masiva.
 
 ## Decisiones registradas (ver docs/adr/)
 

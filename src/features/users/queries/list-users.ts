@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, count, countDistinct, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/db/client";
 import { users } from "@/db/schema/auth";
@@ -8,9 +8,10 @@ import { branches } from "@/db/schema/branches";
 import { memberships } from "@/db/schema/memberships";
 import { followUps } from "@/db/schema/follow-ups";
 import { prospects } from "@/db/schema/prospects";
+import { isOpenLead } from "@/features/dashboard/queries/shared";
 import { assertCan } from "@/lib/permissions/can";
 import type { Role } from "@/lib/permissions/roles";
-import { getDataScope, resolveBranchFilter, scopeCondition } from "@/lib/permissions/scope";
+import { getDataScope, resolveBranchFilter } from "@/lib/permissions/scope";
 import type { TenantContext } from "@/lib/tenant/types";
 
 import type { UserFilters } from "../schemas/user-schema";
@@ -29,6 +30,10 @@ export type UserListItem = {
   whatsappPhone: string | null;
   /** Prospects currently assigned to this member (shown before deactivating). */
   assignedProspectCount: number;
+  /** Of those, the ones still being worked (not sold, not lost). */
+  activeProspectCount: number;
+  /** Last time they used the CRM; null until they come back after this was added. */
+  lastSeenAt: Date | null;
   /** Pending follow-ups assigned to this member (shown before deactivating). */
   pendingFollowUpCount: number;
 };
@@ -73,6 +78,7 @@ export async function listUsers(ctx: TenantContext, filters: UserFilters): Promi
     .select({
       userId: prospects.assignedUserId,
       count: sql<number>`count(*)::int`.as("assigned_count"),
+      open: sql<number>`count(*) filter (where ${isOpenLead})::int`.as("open_count"),
     })
     .from(prospects)
     .where(and(eq(prospects.tenantId, ctx.tenantId), sql`${prospects.deletedAt} is null`))
@@ -105,7 +111,9 @@ export async function listUsers(ctx: TenantContext, filters: UserFilters): Promi
         isActive: memberships.isActive,
         whatsappPhone: memberships.whatsappPhone,
         createdAt: memberships.createdAt,
+        lastSeenAt: memberships.lastSeenAt,
         assignedProspectCount: sql<number>`coalesce(${assignedCounts.count}, 0)`,
+        activeProspectCount: sql<number>`coalesce(${assignedCounts.open}, 0)`,
         pendingFollowUpCount: sql<number>`coalesce(${pendingCounts.count}, 0)`,
       })
       .from(memberships)
@@ -130,26 +138,4 @@ export async function listUsers(ctx: TenantContext, filters: UserFilters): Promi
     page: filters.page,
     pageSize: filters.pageSize,
   };
-}
-
-export type UserStats = { total: number; active: number; roles: number };
-
-/** Summary counters for the page header: same scope as `listUsers`, list filters ignored. */
-export async function getUserStats(ctx: TenantContext): Promise<UserStats> {
-  assertCan(ctx, "users:view");
-  const [row] = await db
-    .select({
-      total: count(),
-      active: sql<number>`(count(*) filter (where ${memberships.isActive}))::int`,
-      roles: countDistinct(memberships.role),
-    })
-    .from(memberships)
-    .where(
-      scopeCondition(ctx, {
-        tenantId: memberships.tenantId,
-        branchId: memberships.branchId,
-        assignedUserId: memberships.userId,
-      }),
-    );
-  return row ?? { total: 0, active: 0, roles: 0 };
 }

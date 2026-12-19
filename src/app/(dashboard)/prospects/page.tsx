@@ -7,16 +7,21 @@ import { PageHeader } from "@/components/shared/page-header";
 import { getBranchOptions } from "@/features/branches/queries/get-branches";
 import { getActiveStages } from "@/features/catalogs/queries/get-catalog-options";
 import { getProductOptions } from "@/features/products/queries/get-product-options";
-import { NewProspectButton } from "@/features/prospect-exceptions/components/new-prospect-button";
-import { getCreationGate } from "@/features/prospect-exceptions/services/creation-gate";
+import {
+  CreationBlockedBanner,
+  NewProspectButton,
+} from "@/features/prospect-exceptions/components/new-prospect-button";
+import { getCreationBlock } from "@/features/prospect-exceptions/queries/get-creation-block";
 import { ProspectFilters } from "@/features/prospects/components/prospect-filters";
 import { ProspectTable } from "@/features/prospects/components/prospect-table";
+import { getAssigneeOptions } from "@/features/prospects/queries/get-assignee-options";
 import { listProspects } from "@/features/prospects/queries/list-prospects";
 import {
   hasActiveProspectFilters,
   parseProspectFilters,
   UNASSIGNED,
 } from "@/features/prospects/schemas/prospect-filters-schema";
+import { UNTOUCHED_DAYS } from "@/features/prospects/services/untouched";
 import { getSellerOptions } from "@/features/users/queries/get-assignable-users";
 import { can } from "@/lib/permissions/can";
 import { getDataScope } from "@/lib/permissions/scope";
@@ -34,29 +39,22 @@ export default async function ProspectsPage(props: PageProps<"/prospects">) {
   const scope = getDataScope(ctx);
   const canCreate = can(ctx, "prospects:create");
 
-  const [result, branches, sellers, stages, products, gate] = await Promise.all([
+  const [result, branches, sellers, stages, products, blocked, assignees] = await Promise.all([
     listProspects(ctx, filters),
     getBranchOptions(ctx),
     scope.kind === "own" ? Promise.resolve([]) : getSellerOptions(ctx),
     getActiveStages(ctx),
     getProductOptions(ctx),
-    canCreate ? getCreationGate(ctx) : null,
+    getCreationBlock(ctx),
+    can(ctx, "prospects:assign") ? getAssigneeOptions(ctx) : null,
   ]);
-
-  const blocked =
-    gate?.kind === "blocked"
-      ? {
-          overdue: gate.overdue,
-          pendingRequestAt: gate.pendingRequest?.createdAt.toISOString() ?? null,
-        }
-      : null;
 
   return (
     <>
       <AppHeader title="Prospectos" />
       <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">
         <PageHeader
-          description={`${result.total} en tu alcance`}
+          description={`${result.total === 1 ? "1 prospecto" : `${result.total} prospectos`}${filters.untouched ? ` sin contacto hace más de ${UNTOUCHED_DAYS} días` : ""}`}
           actions={
             <>
               {can(ctx, "prospects:export") ? (
@@ -71,11 +69,12 @@ export default async function ProspectsPage(props: PageProps<"/prospects">) {
             </>
           }
         />
+        {blocked ? <CreationBlockedBanner blocked={blocked} /> : null}
         <ProspectFilters
           branches={
             scope.kind === "tenant" ? branches.map((b) => ({ value: b.id, label: b.name })) : null
           }
-          branchLabel={scope.kind === "tenant" ? null : (ctx.branchName ?? null)}
+          branchLabel={scope.kind === "branch" ? (ctx.branchName ?? null) : null}
           sellers={
             scope.kind === "own"
               ? null
@@ -89,6 +88,10 @@ export default async function ProspectsPage(props: PageProps<"/prospects">) {
         />
         <ProspectTable
           result={result}
+          sort={filters}
+          showSeller={scope.kind !== "own"}
+          showBranch={scope.kind === "tenant"}
+          assignees={assignees}
           hasFilters={hasActiveProspectFilters(filters)}
           createAction={canCreate ? <NewProspectButton blocked={blocked} /> : undefined}
         />

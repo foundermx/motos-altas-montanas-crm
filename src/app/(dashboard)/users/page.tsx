@@ -6,10 +6,9 @@ import { PageHeader } from "@/components/shared/page-header";
 import { getBranchOptions } from "@/features/branches/queries/get-branches";
 import { UserCreateButton } from "@/features/users/components/user-create-sheet";
 import { UserFiltersBar } from "@/features/users/components/user-filters";
-import { UserCardGrid, UserStatCards } from "@/features/users/components/user-overview";
 import { UserTable, type UserRow } from "@/features/users/components/user-table";
 import { getAssignableUsers } from "@/features/users/queries/get-assignable-users";
-import { getUserStats, listUsers } from "@/features/users/queries/list-users";
+import { listUsers } from "@/features/users/queries/list-users";
 import { userFiltersSchema } from "@/features/users/schemas/user-schema";
 import {
   assignableRoles,
@@ -20,6 +19,7 @@ import {
 } from "@/features/users/services/membership-rules";
 import { can } from "@/lib/permissions/can";
 import { isTenantWideRole, ROLES } from "@/lib/permissions/roles";
+import { getDataScope } from "@/lib/permissions/scope";
 import { requireTenantContextOrRedirect } from "@/lib/tenant/get-tenant-context";
 import { getParam } from "@/lib/utils/search-params";
 
@@ -39,9 +39,8 @@ export default async function UsersPage(props: PageProps<"/users">) {
   });
   const filters = parsed.success ? parsed.data : userFiltersSchema.parse({});
 
-  const [result, stats, branches, assignable] = await Promise.all([
+  const [result, branches, assignable] = await Promise.all([
     listUsers(ctx, filters),
-    getUserStats(ctx),
     getBranchOptions(ctx),
     can(ctx, "users:set_active")
       ? getAssignableUsers(ctx, undefined, { sellersOnly: true })
@@ -87,40 +86,29 @@ export default async function UsersPage(props: PageProps<"/users">) {
             canCreate ? <UserCreateButton assignableRoles={roles} branches={branches} /> : undefined
           }
         />
-        <UserStatCards stats={stats} branchCount={branches.length} />
-        <UserCardGrid
+        <UserFiltersBar
+          filters={filters}
+          branches={branches}
+          canExport={can(ctx, "users:export")}
+          roles={visibleRoles(ctx, ROLES)}
+        />
+        <UserTable
           rows={rows}
+          total={result.total}
+          page={result.page}
+          pageSize={result.pageSize}
+          hasFilters={hasFilters}
           canCreate={canCreate}
+          showBranch={getDataScope(ctx).kind === "tenant"}
           assignableRoles={roles}
           branches={branches}
+          transferCandidates={assignable.map((u) => ({
+            userId: u.id,
+            name: u.name,
+            branchId: u.branchId,
+            tenantWide: isTenantWideRole(u.role),
+          }))}
         />
-        <section className="flex flex-col gap-4">
-          <p className="px-5 text-xl font-medium">Lista de usuarios</p>
-          <UserFiltersBar
-            filters={filters}
-            branches={branches}
-            canExport={can(ctx, "users:export")}
-            roles={visibleRoles(ctx, ROLES)}
-          />
-          <div className="flex flex-col gap-4">
-            <UserTable
-              rows={rows}
-              total={result.total}
-              page={result.page}
-              pageSize={result.pageSize}
-              hasFilters={hasFilters}
-              canCreate={canCreate}
-              assignableRoles={roles}
-              branches={branches}
-              transferCandidates={assignable.map((u) => ({
-                userId: u.id,
-                name: u.name,
-                branchId: u.branchId,
-                tenantWide: isTenantWideRole(u.role),
-              }))}
-            />
-          </div>
-        </section>
       </div>
     </>
   );

@@ -12,7 +12,7 @@ import {
   varchar,
 } from "drizzle-orm/pg-core";
 
-import { timestamps } from "./_helpers";
+import { timestamps, tz } from "./_helpers";
 import { users } from "./auth";
 import { branches } from "./branches";
 import { tenants } from "./tenants";
@@ -51,6 +51,11 @@ export const memberships = pgTable(
      * tenant by its last 10 digits, active membership or not (`WHATSAPP_PHONE_UNIQUE`).
      */
     whatsappPhone: varchar({ length: 30 }),
+    /**
+     * Last time this member used the CRM ("Último acceso"). Kept here because sessions are deleted on
+     * sign-out and on inactivity. Written when the session is touched, not on every request.
+     */
+    lastSeenAt: tz(),
     ...timestamps,
   },
   (t) => [

@@ -11,7 +11,8 @@ import { AppError } from "@/lib/errors/app-error";
 import { memberCoversBranch } from "@/lib/permissions/scope";
 
 import { requestProspectExceptionSchema } from "../schemas/exception-schema";
-import { exceptionNoticeKey, getCreationGate } from "../services/creation-gate";
+import { getCreationGate } from "../services/creation-gate";
+import { exceptionNoticeKey, exceptionRequestNotice } from "../services/exception-notices";
 
 /**
  * A seller blocked by overdue follow-ups asks to register one prospect. Whoever can authorize it
@@ -43,8 +44,12 @@ export async function requestProspectException(input: unknown) {
           (m) => m.userId !== ctx.userId && memberCoversBranch(m, ctx.branchId),
         );
 
-        const pendingLabel =
-          gate.overdue === 1 ? "1 seguimiento vencido" : `${gate.overdue} seguimientos vencidos`;
+        const notice = exceptionRequestNotice({
+          sellerName: ctx.user.name,
+          branchName: ctx.branchName,
+          overdue: gate.overdue,
+          reason: input.reason,
+        });
 
         const row = await db.transaction(async (tx) => {
           const [created] = await tx
@@ -76,8 +81,7 @@ export async function requestProspectException(input: unknown) {
             authorizers.map((m) => ({
               userId: m.userId,
               kind: "exception_requested" as const,
-              title: `${ctx.user.name} solicita registrar un prospecto`,
-              body: `Tiene ${pendingLabel}${ctx.branchName ? ` (${ctx.branchName})` : ""}. Motivo: ${input.reason}`,
+              ...notice,
               href: "/authorizations",
               dedupeKey: exceptionNoticeKey(created.id),
             })),

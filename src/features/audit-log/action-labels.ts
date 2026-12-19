@@ -11,7 +11,7 @@ import {
 } from "@/features/prospects/prospect-labels";
 import type { ActivityAction, ActivityEntityType, AuditedField } from "@/lib/audit/record-activity";
 import { ROLE_LABELS } from "@/lib/permissions/roles";
-import { formatDateTime } from "@/lib/utils/format";
+import { formatDate, formatDateTime } from "@/lib/utils/format";
 
 /**
  * Runtime list of every `ActivityAction`. Kept in sync with the union by the type checks
@@ -56,6 +56,7 @@ export const ACTIVITY_ACTIONS = [
   "prospect_exception.requested",
   "prospect_exception.approved",
   "prospect_exception.rejected",
+  "prospect_exception.approval_undone",
   "interaction.created",
   "interaction.deleted",
   "follow_up.created",
@@ -127,6 +128,7 @@ export const ACTION_LABELS: Record<ActivityAction, string> = {
   "prospect_exception.requested": "Solicitó autorización para registrar un prospecto",
   "prospect_exception.approved": "Autorizó registrar un prospecto",
   "prospect_exception.rejected": "Rechazó la autorización para registrar un prospecto",
+  "prospect_exception.approval_undone": "Deshizo la autorización para registrar un prospecto",
   "interaction.created": "Registró una interacción",
   "interaction.deleted": "Eliminó una interacción",
   "follow_up.created": "Programó un seguimiento",
@@ -352,6 +354,8 @@ export function labelChangeTemperature(
   return { ...changes, temperature: { from: label(diff.from), to: label(diff.to) } };
 }
 
+/** Date-only columns ("fecha estimada de compra"): noon keeps the day whatever the zone. */
+const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 
 /**
@@ -379,6 +383,7 @@ export function formatChangeValue(value: unknown): string {
   if (typeof value === "boolean") return value ? "Sí" : "No";
   if (typeof value === "number") return String(value);
   if (typeof value === "string") {
+    if (DATE_ONLY_RE.test(value)) return formatDate(`${value}T12:00:00`);
     if (ISO_DATE_RE.test(value) && !Number.isNaN(Date.parse(value))) return formatDateTime(value);
     return value;
   }

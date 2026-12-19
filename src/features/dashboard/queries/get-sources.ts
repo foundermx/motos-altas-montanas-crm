@@ -1,19 +1,17 @@
 import "server-only";
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 
 import { db } from "@/db/client";
 import { catalogItems } from "@/db/schema/catalogs";
 import { prospects } from "@/db/schema/prospects";
 import type { TenantContext } from "@/lib/tenant/types";
 
-import { chooseBucket, enumerateBuckets } from "../lib/buckets";
-import { groupSourceSeries, UNKNOWN_LABEL, type SourceSeries } from "../lib/group-sources";
+import { groupSources, UNKNOWN_LABEL, type SourceSlice } from "../lib/group-sources";
 import type { DashboardFilters } from "../schemas/dashboard-filters-schema";
-import { bucketExpr } from "./get-charts";
-import { bucketTimeZone, prospectScopeWhere } from "./shared";
+import { prospectScopeWhere } from "./shared";
 
-export type { SourceSeries };
+export type { SourceSlice };
 
 /**
  * Prospects created in the period by lead source (catalog `lead_source`), counted per day/week/
@@ -23,15 +21,12 @@ export type { SourceSeries };
 export async function getProspectsBySource(
   ctx: TenantContext,
   filters: DashboardFilters,
-): Promise<SourceSeries[]> {
+): Promise<SourceSlice[]> {
   const { range } = filters;
-  const tz = bucketTimeZone(ctx);
-  const bucket = chooseBucket(range);
   const rows = await db
     .select({
       sourceId: prospects.sourceId,
       label: catalogItems.label,
-      bucket: bucketExpr(prospects.createdAt, bucket, tz),
       count: sql<number>`count(*)::int`,
     })
     .from(prospects)
@@ -50,10 +45,8 @@ export async function getProspectsBySource(
         sql`${prospects.createdAt} >= ${range.from.toISOString()}::timestamptz and ${prospects.createdAt} <= ${range.to.toISOString()}::timestamptz`,
       ),
     )
-    .groupBy(prospects.sourceId, catalogItems.label, sql`3`);
+    .groupBy(prospects.sourceId, catalogItems.label)
+    .orderBy(desc(sql`count(*)`));
 
-  return groupSourceSeries(
-    rows.map((r) => ({ ...r, label: r.label ?? UNKNOWN_LABEL })),
-    enumerateBuckets(range, bucket, tz),
-  );
+  return groupSources(rows.map((r) => ({ ...r, label: r.label ?? UNKNOWN_LABEL })));
 }

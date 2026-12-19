@@ -71,7 +71,7 @@ test.describe("crédito aprobado", () => {
     await page.getByLabel("Estatus del crédito").click();
     await page.getByRole("option", { name: "Aprobado" }).click();
 
-    await expect(page.getByText(/el lead cambió automáticamente a Tibio/)).toBeVisible();
+    await expect(page.getByText(/el prospecto cambió automáticamente a Tibio/)).toBeVisible();
     await expect(page.getByRole("radio", { name: "Tibio" })).toHaveAttribute(
       "aria-checked",
       "true",

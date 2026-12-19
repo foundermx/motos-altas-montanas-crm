@@ -63,8 +63,8 @@ describe("parseProspectFilters()", () => {
     expect(f.to).toBeUndefined();
     expect(f.page).toBe(1);
     expect(f.pageSize).toBe(25);
-    expect(f.sort).toBe("createdAt");
-    expect(f.dir).toBe("desc");
+    expect(f.sort).toBe("nextFollowUpAt");
+    expect(f.dir).toBe("asc");
   });
 
   it("treats empty strings as absent", () => {
@@ -72,7 +72,7 @@ describe("parseProspectFilters()", () => {
     expect(f.q).toBeUndefined();
     expect(f.branchId).toBeUndefined();
     expect(f.period).toBeUndefined();
-    expect(f.sort).toBe("createdAt");
+    expect(f.sort).toBe("nextFollowUpAt");
   });
 
   it("takes the first value when a key is repeated", () => {

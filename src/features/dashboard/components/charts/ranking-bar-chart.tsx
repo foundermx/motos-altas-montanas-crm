@@ -10,18 +10,17 @@ import {
 } from "@/components/ui/chart";
 import { formatNumber } from "@/lib/utils/format";
 
-import type { SellerPoint } from "../../queries/get-charts";
 import { AxisLabelTick } from "./axis-label-tick";
 
 type Props = {
-  data: SellerPoint[];
+  data: { name: string; count: number }[];
   /** Series label shown in the tooltip ("Prospectos" / "Ventas"). */
   label: string;
   color?: string;
 };
 
-/** Horizontal ranking per seller. Height grows with the number of sellers so labels never collide. */
-export function SellerBarChart({ data, label, color = "var(--chart-1)" }: Props) {
+/** Horizontal ranking (sellers, sources). Height grows with the rows so labels never collide. */
+export function RankingBarChart({ data, label, color = "var(--chart-1)" }: Props) {
   const config = { count: { label, color } } satisfies ChartConfig;
   const height = Math.max(120, Math.min(360, data.length * 30 + 16));
 

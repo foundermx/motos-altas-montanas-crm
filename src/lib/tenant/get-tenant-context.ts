@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 
@@ -49,6 +49,7 @@ export const resolveTenantContext = cache(
       .select({
         mustChangePassword: users.mustChangePassword,
         membershipId: memberships.id,
+        lastSeenAt: memberships.lastSeenAt,
         role: memberships.role,
         branchId: memberships.branchId,
         branchName: branches.name,
@@ -92,11 +93,16 @@ export const resolveTenantContext = cache(
         await db.delete(sessions).where(eq(sessions.id, session.session.id));
         return { status: "unauthenticated" };
       }
-      if (verdict === "touch") {
-        await db
-          .update(sessions)
-          .set({ lastActiveAt: now })
-          .where(eq(sessions.id, session.session.id));
+      // Right after signing in the session is still fresh: the first visit counts too.
+      if (verdict === "touch" || !active.lastSeenAt) {
+        await Promise.all([
+          db.update(sessions).set({ lastActiveAt: now }).where(eq(sessions.id, session.session.id)),
+          db
+            .update(memberships)
+            // The member's data did not change: `updatedAt` stays.
+            .set({ lastSeenAt: now, updatedAt: sql`${memberships.updatedAt}` })
+            .where(eq(memberships.id, active.membershipId)),
+        ]);
       }
     }
 

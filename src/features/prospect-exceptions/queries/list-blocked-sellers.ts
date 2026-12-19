@@ -22,6 +22,7 @@ export type BlockingFollowUp = {
   dueAt: Date;
   prospectId: string;
   prospectName: string;
+  prospectPhone: string | null;
 };
 
 export type BlockedSeller = {
@@ -66,6 +67,7 @@ export async function listBlockedSellers(
       prospectId: prospects.id,
       prospectFirstName: prospects.firstName,
       prospectLastName: prospects.lastName,
+      prospectPhone: prospects.phone,
       prospectBranchId: prospects.branchId,
       prospectAssignedUserId: prospects.assignedUserId,
     })
@@ -124,6 +126,7 @@ export async function listBlockedSellers(
         dueAt: r.dueAt,
         prospectId: r.prospectId,
         prospectName: fullName(r.prospectFirstName, r.prospectLastName),
+        prospectPhone: r.prospectPhone,
       });
     } else seller.hiddenCount += 1;
   }

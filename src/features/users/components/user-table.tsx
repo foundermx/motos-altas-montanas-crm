@@ -31,7 +31,7 @@ import {
 import type { BranchOption } from "@/features/branches/queries/get-branches";
 import { ROLE_LABELS, type Role } from "@/lib/permissions/roles";
 import { cn } from "@/lib/utils";
-import { formatDate } from "@/lib/utils/format";
+import { formatDateTime, formatRelative } from "@/lib/utils/format";
 
 import { setMembershipActive } from "../actions/set-membership-active";
 import type { UserListItem } from "../queries/list-users";
@@ -54,6 +54,8 @@ type Props = {
   page: number;
   pageSize: number;
   hasFilters: boolean;
+  /** Only when the actor sees more than one branch. */
+  showBranch: boolean;
   canCreate: boolean;
   assignableRoles: Role[];
   branches: BranchOption[];
@@ -67,6 +69,7 @@ export function UserTable({
   page,
   pageSize,
   hasFilters,
+  showBranch,
   canCreate,
   assignableRoles,
   branches,
@@ -155,11 +158,17 @@ export function UserTable({
               <TableHeader>
                 <TableRow>
                   <TableHead>Usuario</TableHead>
-                  <TableHead className="hidden md:table-cell">Correo</TableHead>
-                  <TableHead>Rol</TableHead>
-                  <TableHead>Sucursal</TableHead>
-                  <TableHead>Estado</TableHead>
-                  <TableHead className="hidden min-[1400px]:table-cell">Alta</TableHead>
+                  <TableHead className="hidden @min-[64rem]:table-cell">Correo</TableHead>
+                  <TableHead className="hidden @min-[36rem]:table-cell">Rol</TableHead>
+                  {showBranch ? (
+                    <TableHead className="hidden @min-[48rem]:table-cell">Sucursal</TableHead>
+                  ) : null}
+                  <TableHead className="text-right">
+                    <span className="@max-[36rem]:sr-only">Prospectos </span>
+                    <span className="@max-[36rem]:capitalize">activos</span>
+                  </TableHead>
+                  <TableHead className="hidden @min-[36rem]:table-cell">Último acceso</TableHead>
+                  <TableHead className="hidden @min-[36rem]:table-cell">Estado</TableHead>
                   {showActions ? <TableHead className="text-right">Acciones</TableHead> : null}
                 </TableRow>
               </TableHeader>
@@ -182,18 +191,49 @@ export function UserTable({
                               <span className="text-muted-foreground ml-1 text-sm">(tú)</span>
                             ) : null}
                           </div>
-                          <div className="text-muted-foreground truncate text-sm md:hidden">
-                            {r.email}
+                          <div className="text-muted-foreground truncate text-sm @min-[64rem]:hidden">
+                            <span className="@max-[36rem]:hidden">{r.email}</span>
+                            <span className="@min-[36rem]:hidden">
+                              {ROLE_LABELS[r.role]}
+                              {r.isActive ? "" : " · Inactiva"}
+                              <br />
+                              Acceso: {r.lastSeenAt ? formatRelative(r.lastSeenAt) : "sin registro"}
+                            </span>
                           </div>
                         </div>
                       </div>
                     </TableCell>
-                    <TableCell className="text-muted-foreground hidden md:table-cell">
+                    <TableCell className="text-muted-foreground hidden @min-[64rem]:table-cell">
                       {r.email}
                     </TableCell>
-                    <TableCell className="whitespace-nowrap">{ROLE_LABELS[r.role]}</TableCell>
-                    <TableCell>{r.branchName ?? "—"}</TableCell>
-                    <TableCell>
+                    <TableCell className="hidden @min-[36rem]:table-cell">
+                      {ROLE_LABELS[r.role]}
+                    </TableCell>
+                    {showBranch ? (
+                      <TableCell className="hidden @min-[48rem]:table-cell">
+                        {r.branchName ?? "—"}
+                      </TableCell>
+                    ) : null}
+                    <TableCell className="text-right tabular-nums">
+                      {r.activeProspectCount > 0 ? (
+                        <Link
+                          href={`/prospects?assignedUserId=${encodeURIComponent(r.userId)}`}
+                          className="font-medium hover:underline"
+                          aria-label={`${r.activeProspectCount} prospectos activos de ${r.name}`}
+                        >
+                          {r.activeProspectCount}
+                        </Link>
+                      ) : (
+                        0
+                      )}
+                    </TableCell>
+                    <TableCell
+                      className="text-muted-foreground hidden @min-[36rem]:table-cell"
+                      title={r.lastSeenAt ? formatDateTime(r.lastSeenAt) : undefined}
+                    >
+                      {r.lastSeenAt ? formatRelative(r.lastSeenAt) : "Sin registro"}
+                    </TableCell>
+                    <TableCell className="hidden @min-[36rem]:table-cell">
                       <Badge variant="outline" className="gap-1.5">
                         <span
                           className={cn(
@@ -204,9 +244,6 @@ export function UserTable({
                         />
                         {r.isActive ? "Activa" : "Inactiva"}
                       </Badge>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground hidden whitespace-nowrap min-[1400px]:table-cell">
-                      {formatDate(r.createdAt)}
                     </TableCell>
                     {showActions ? (
                       <TableCell className="text-right">

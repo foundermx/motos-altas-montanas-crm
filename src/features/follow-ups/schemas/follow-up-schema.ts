@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { contactFields } from "@/features/interactions/schemas/interaction-schema";
 import {
   dateSchema,
   optionalTrimmed,
@@ -76,8 +77,9 @@ export const completeFollowUpSchema = z.object({
     .trim()
     .min(MIN_COMPLETION_NOTE_LENGTH, COMPLETION_NOTE_SHORT)
     .max(2000, "Máximo 2000 caracteres"),
-  /** Type of the interaction it logs, when the follow-up has none (47). */
+  /** Type of the interaction it logs; defaults to the follow-up's own (47). */
   typeId: uuidSchema.optional(),
+  ...contactFields,
 });
 export type CompleteFollowUpInput = z.infer<typeof completeFollowUpSchema>;
 
@@ -95,10 +97,16 @@ export const cancelFollowUpSchema = z.object({
     .max(500, "Máximo 500 caracteres"),
 });
 
-/** `overdue` = pending and past due (`agendaBounds`: before now): what blocks a seller. */
+/**
+ * The agenda tabs. `pending` = all of them; `overdue`, `today`, `upcoming` and `later` are its
+ * buckets (`agendaBounds`; overdue is what blocks a seller).
+ */
 export const followUpStatusFilterSchema = z.enum([
   "pending",
   "overdue",
+  "today",
+  "upcoming",
+  "later",
   "completed",
   "cancelled",
   "all",

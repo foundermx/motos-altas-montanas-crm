@@ -23,7 +23,9 @@ import { pipelineStages, type PipelineStageCategory } from "@/db/schema/catalogs
 import { followUps } from "@/db/schema/follow-ups";
 import { products } from "@/db/schema/products";
 import { prospectProducts, prospects, type LeadTemperature } from "@/db/schema/prospects";
+import { stageColorSql } from "@/features/catalogs/stage-color";
 import { getSellerOptions } from "@/features/users/queries/get-assignable-users";
+import { isOpenLead } from "@/features/dashboard/queries/shared";
 import { resolveBranchFilter, scopeCondition } from "@/lib/permissions/scope";
 import type { TenantContext } from "@/lib/tenant/types";
 import { resolvePeriod, type DateRange } from "@/lib/utils/date-range";
@@ -34,6 +36,7 @@ import {
   type ProspectFilters,
   type ProspectSortField,
 } from "../schemas/prospect-filters-schema";
+import { UNTOUCHED_DAYS } from "../services/untouched";
 import { productSummarySql } from "./product-summary";
 
 export type ProspectListItem = {
@@ -72,12 +75,6 @@ export type ProspectListResult = {
 function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, (c) => `\\${c}`);
 }
-
-const SORT_COLUMNS = {
-  createdAt: prospects.createdAt,
-  lastContactAt: prospects.lastContactAt,
-  stageChangedAt: prospects.stageChangedAt,
-} as const satisfies Record<ProspectSortField, unknown>;
 
 /** Resolves the createdAt range implied by the filters (preset wins; bare from/to = custom). */
 export function resolveProspectDateRange(
@@ -165,6 +162,13 @@ export async function listProspects(
     );
   }
   if (filters.temperature) conditions.push(eq(prospects.temperature, filters.temperature));
+  if (filters.untouched) {
+    // Never contacted counts from its alta day.
+    conditions.push(
+      isOpenLead,
+      sql`coalesce(${prospects.lastContactAt}, ${prospects.createdAt}) < now() - make_interval(days => ${UNTOUCHED_DAYS}::int)`,
+    );
+  }
 
   const range = resolveProspectDateRange(filters, new Date(), tenantTimeZone(ctx));
   if (range) {
@@ -173,12 +177,6 @@ export async function listProspects(
 
   const where = and(...conditions);
 
-  const sortColumn = SORT_COLUMNS[filters.sort];
-  const orderBy =
-    filters.dir === "asc"
-      ? [sql`${sortColumn} asc nulls last`, asc(prospects.id)]
-      : [sql`${sortColumn} desc nulls last`, desc(prospects.id)];
-
   // Scalar subqueries keep the list a single round-trip (no N+1).
   const pendingFollowUpCount = sql<number>`(
     select count(*)::int from ${followUps}
@@ -186,11 +184,14 @@ export async function listProspects(
       and ${followUps.tenantId} = ${prospects.tenantId}
       and ${followUps.status} = 'pending'
   )`;
+  // A closed lead (sale or lost) has nothing due, whatever old follow-up it still carries.
+  const isClosed = sql`${pipelineStages.category} in ('converted', 'not_interested')`;
   const nextFollowUpAt = sql<Date | null>`(
     select min(${followUps.dueAt}) from ${followUps}
     where ${followUps.prospectId} = ${prospects.id}
       and ${followUps.tenantId} = ${prospects.tenantId}
       and ${followUps.status} = 'pending'
+      and not ${isClosed}
   )`;
 
   const hasOverdueFollowUp = sql<boolean>`exists (
@@ -199,7 +200,25 @@ export async function listProspects(
       and ${followUps.tenantId} = ${prospects.tenantId}
       and ${followUps.status} = 'pending'
       and ${followUps.dueAt} < now()
+      and not ${isClosed}
   )`;
+
+  const sortExpressions: Record<ProspectSortField, SQL> = {
+    nextFollowUpAt: sql`${nextFollowUpAt}`,
+    lastContactAt: sql`${prospects.lastContactAt}`,
+    createdAt: sql`${prospects.createdAt}`,
+    stageChangedAt: sql`${prospects.stageChangedAt}`,
+    name: sql`lower(concat_ws(' ', ${prospects.firstName}, ${prospects.lastName}))`,
+    temperature: sql`${prospects.temperature}`,
+    stage: sql`${pipelineStages.sortOrder}`,
+  };
+  // "Never contacted" is the longest without contact: first when the oldest contact goes first.
+  const nulls = filters.sort === "lastContactAt" && filters.dir === "asc" ? "first" : "last";
+  const orderBy = [
+    sql`${sortExpressions[filters.sort]} ${sql.raw(filters.dir)} nulls ${sql.raw(nulls)}`,
+    desc(prospects.createdAt),
+    asc(prospects.id),
+  ];
 
   const offset = (filters.page - 1) * filters.pageSize;
 
@@ -219,7 +238,7 @@ export async function listProspects(
         assignedUserName: users.name,
         stageId: pipelineStages.id,
         stageName: pipelineStages.name,
-        stageColor: pipelineStages.color,
+        stageColor: stageColorSql(pipelineStages.category),
         stageCategory: pipelineStages.category,
         primaryProductName: productSummarySql(products.name, prospects.id),
         lastContactAt: prospects.lastContactAt,
