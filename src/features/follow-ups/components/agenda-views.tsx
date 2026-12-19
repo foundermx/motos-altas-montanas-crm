@@ -75,7 +75,12 @@ export function AgendaFlatList({
 /** A manager's list: one block per seller, whoever has more overdue first. */
 export function AgendaByOwner({ items }: { items: FollowUpItemData[] }) {
   if (items.length === 0) return <NothingToDo />;
-  const owners = Map.groupBy(items, (i) => i.assignedUserId);
+  const owners = new Map<string, FollowUpItemData[]>();
+  for (const item of items) {
+    const list = owners.get(item.assignedUserId);
+    if (list) list.push(item);
+    else owners.set(item.assignedUserId, [item]);
+  }
   const overdueOf = (list: FollowUpItemData[]) => list.filter((i) => i.isOverdue).length;
   const groups = [...owners.values()].sort(
     (a, b) =>
