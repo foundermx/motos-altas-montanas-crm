@@ -298,4 +298,6 @@ los prospectos abiertos, alta de usuarios por enlace de invitación (`/invite/[t
   Server Actions de `features/auth/actions/*password-reset*` (endpoints HTTP del plugin bloqueados en
   `lib/auth/blocked-paths.ts`). Correo con Resend (`RESEND_API_KEY` + `EMAIL_FROM`, `lib/integrations/email`); sin
   ellas, en dev el código sale en la terminal y en producción el login vuelve a "pide a un administrador".
+- Correos con React Email (`react-email`): todo correo nuevo usa `EmailLayout` + `renderEmail` de
+  `lib/integrations/email/layout.tsx` (logo, colores y pie) y lleva también su versión en texto (`text`).
 - Bitácora: una sola tabla; retención por clase de acción (operativa vs permanente) configurable por tenant, purga con Vercel Cron.

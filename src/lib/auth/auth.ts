@@ -8,6 +8,7 @@ import { db } from "@/db/client";
 import { accounts, sessions, users, verifications } from "@/db/schema/auth";
 import { env } from "@/lib/env";
 
+import { appBaseURL } from "./base-url";
 import { HTTP_BLOCKED_AUTH_PATHS } from "./blocked-paths";
 import { refuseInactiveMember } from "./membership-gate";
 import {
@@ -36,27 +37,9 @@ import { sendPasswordResetEmail } from "./password-reset-email";
  * (see `blocked-paths.ts`).
  */
 
-/**
- * Every Vercel preview deployment gets a unique URL, so Better Auth's `baseURL` (and the origins
- * it accepts) must match the deployment being viewed or sign-in fails the origin check. On preview
- * we derive it from `VERCEL_URL`; production and local use the fixed `BETTER_AUTH_URL`.
- */
-export function resolveAuthBaseURL(cfg: {
-  vercelEnv?: string;
-  vercelUrl?: string;
-  betterAuthUrl: string;
-}): string {
-  if (cfg.vercelEnv === "preview" && cfg.vercelUrl) return `https://${cfg.vercelUrl}`;
-  return cfg.betterAuthUrl;
-}
-
 export const auth = betterAuth({
   appName: "CRM",
-  baseURL: resolveAuthBaseURL({
-    vercelEnv: env.VERCEL_ENV,
-    vercelUrl: env.VERCEL_URL,
-    betterAuthUrl: env.BETTER_AUTH_URL,
-  }),
+  baseURL: appBaseURL,
   // Preview deployments are reachable through several *.vercel.app aliases; trust them so sign-in
   // works from any of a PR's preview URLs. Production keeps the default (only its own origin).
   trustedOrigins: env.VERCEL_ENV === "preview" ? ["https://*.vercel.app"] : undefined,

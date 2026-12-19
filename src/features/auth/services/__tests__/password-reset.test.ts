@@ -56,8 +56,8 @@ describe("passwordResetErrorFromCode", () => {
 });
 
 describe("password reset email", () => {
-  it("contains the code and escapes the app name in HTML", () => {
-    const email = buildPasswordResetEmail("a@b.mx", "042137", "Motos <Demo> & Co");
+  it("contains the code and escapes the app name in HTML", async () => {
+    const email = await buildPasswordResetEmail("a@b.mx", "042137", "Motos <Demo> & Co");
     expect(email.to).toBe("a@b.mx");
     expect(email.subject).toContain("042137");
     expect(email.text).toContain("Tu código es: 042137");

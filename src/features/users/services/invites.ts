@@ -9,8 +9,7 @@ import { db, type DbExecutor } from "@/db/client";
 import { users, verifications } from "@/db/schema/auth";
 import { memberships } from "@/db/schema/memberships";
 import { tenants } from "@/db/schema/tenants";
-import { resolveAuthBaseURL } from "@/lib/auth/auth";
-import { env } from "@/lib/env";
+import { appBaseURL } from "@/lib/auth/base-url";
 
 import {
   INVITE_IDENTIFIER_LIKE,
@@ -19,15 +18,6 @@ import {
   isInviteToken,
   newInviteToken,
 } from "./invite-token";
-
-export function appUrl(path: string): string {
-  const base = resolveAuthBaseURL({
-    vercelEnv: env.VERCEL_ENV,
-    vercelUrl: env.VERCEL_URL,
-    betterAuthUrl: env.BETTER_AUTH_URL,
-  });
-  return `${base}${path}`;
-}
 
 const invitesOf = (userId: string) =>
   and(eq(verifications.value, userId), like(verifications.identifier, INVITE_IDENTIFIER_LIKE));
@@ -44,7 +34,7 @@ export async function createInviteLink(userId: string): Promise<string> {
       expiresAt: addHours(new Date(), INVITE_TTL_HOURS),
     });
   });
-  return appUrl(`/invite/${token}`);
+  return `${appBaseURL}/invite/${token}`;
 }
 
 export type Invite = { userId: string; name: string; email: string; tenantName: string };

@@ -1,9 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-// auth.ts pulls in the (server-only) password reset email sender.
-vi.mock("server-only", () => ({}));
-
-import { resolveAuthBaseURL } from "../auth";
+import { resolveAuthBaseURL } from "../base-url";
 
 const PROD = "https://motos-altas-montanas-crm.vercel.app";
 
