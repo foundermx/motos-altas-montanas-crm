@@ -21,6 +21,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { BranchOption } from "@/features/branches/queries/get-branches";
 import type { Role } from "@/lib/permissions/roles";
 
@@ -62,7 +63,9 @@ export function MemberActions({
   const [invite, setInvite] = useState<InviteShare | null>(null);
   const close = () => setOpen(null);
 
-  if (!user.canEdit && !user.canToggle && !user.canResetPassword) return null;
+  if (!user.canEdit && !user.canToggle && !user.canResetPassword) {
+    return as === "page" || user.isSelf ? null : <NoAccess />;
+  }
   // Someone who never came in has no password of their own yet.
   const canInvite = user.canEdit && user.isActive && !user.lastSeenAt;
   const canTransfer = user.canToggle && user.activeProspectCount + user.pendingFollowUpCount > 0;
@@ -92,69 +95,102 @@ export function MemberActions({
 
   const member = { membershipId: user.membershipId, userId: user.userId, name: user.name };
 
+  // A supervisor only hands over and deactivates: said on the row, not behind a "…".
+  const direct = !user.canEdit && !user.canResetPassword;
+  const size = as === "menu" ? "sm" : "default";
+
   return (
     <>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          {as === "menu" ? (
+      {direct ? (
+        <div className="inline-flex items-center justify-end gap-1">
+          {canTransfer ? (
             <Button
               variant="ghost"
-              size="icon-sm"
-              aria-label={`Acciones de ${user.name}`}
-              disabled={pending}
+              size={size}
+              aria-label={`Pasar cartera de ${user.name}`}
+              title="Pasar cartera"
+              className="max-md:size-11 max-md:p-0"
+              onClick={() => setOpen("transfer")}
             >
-              <MoreHorizontal />
-            </Button>
-          ) : (
-            <Button variant="outline" disabled={pending}>
-              Acciones
-              <MoreHorizontal />
-            </Button>
-          )}
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          {user.canEdit ? (
-            <DropdownMenuItem onSelect={() => setOpen("edit")}>
-              <Pencil />
-              Editar
-            </DropdownMenuItem>
-          ) : null}
-          {canInvite ? (
-            <DropdownMenuItem onSelect={newInvite}>
-              <Link2 />
-              Enlace de invitación
-            </DropdownMenuItem>
-          ) : null}
-          {user.canResetPassword ? (
-            <DropdownMenuItem onSelect={() => setOpen("reset")}>
-              <KeyRound />
-              Restablecer contraseña
-            </DropdownMenuItem>
-          ) : null}
-          {canTransfer ? (
-            <DropdownMenuItem onSelect={() => setOpen("transfer")}>
               <ArrowRightLeft />
-              Pasar cartera
-            </DropdownMenuItem>
+              <span className={as === "menu" ? "@max-[60rem]:sr-only" : "max-md:sr-only"}>
+                Pasar cartera
+              </span>
+            </Button>
           ) : null}
-          {user.canToggle ? (
-            <>
-              <DropdownMenuSeparator />
-              {user.isActive ? (
-                <DropdownMenuItem variant="destructive" onSelect={() => setOpen("baja")}>
-                  <UserX />
-                  Dar de baja
-                </DropdownMenuItem>
-              ) : (
-                <DropdownMenuItem onSelect={reactivate}>
-                  <RotateCcw />
-                  Reactivar
-                </DropdownMenuItem>
-              )}
-            </>
-          ) : null}
-        </DropdownMenuContent>
-      </DropdownMenu>
+          <Button
+            variant="outline"
+            size={size}
+            disabled={pending}
+            aria-label={`${user.isActive ? "Desactivar" : "Reactivar"} a ${user.name}`}
+            onClick={() => (user.isActive ? setOpen("baja") : reactivate())}
+          >
+            {user.isActive ? "Desactivar" : "Reactivar"}
+          </Button>
+        </div>
+      ) : (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            {as === "menu" ? (
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`Acciones de ${user.name}`}
+                disabled={pending}
+              >
+                <MoreHorizontal />
+              </Button>
+            ) : (
+              <Button variant="outline" disabled={pending}>
+                Acciones
+                <MoreHorizontal />
+              </Button>
+            )}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {user.canEdit ? (
+              <DropdownMenuItem onSelect={() => setOpen("edit")}>
+                <Pencil />
+                Editar
+              </DropdownMenuItem>
+            ) : null}
+            {canInvite ? (
+              <DropdownMenuItem onSelect={newInvite}>
+                <Link2 />
+                Enlace de invitación
+              </DropdownMenuItem>
+            ) : null}
+            {user.canResetPassword ? (
+              <DropdownMenuItem onSelect={() => setOpen("reset")}>
+                <KeyRound />
+                Restablecer contraseña
+              </DropdownMenuItem>
+            ) : null}
+            {canTransfer ? (
+              <DropdownMenuItem onSelect={() => setOpen("transfer")}>
+                <ArrowRightLeft />
+                Pasar cartera
+              </DropdownMenuItem>
+            ) : null}
+            {user.canToggle ? (
+              <>
+                <DropdownMenuSeparator />
+                {user.isActive ? (
+                  <DropdownMenuItem variant="destructive" onSelect={() => setOpen("baja")}>
+                    <UserX />
+                    Desactivar
+                  </DropdownMenuItem>
+                ) : (
+                  <DropdownMenuItem onSelect={reactivate}>
+                    <RotateCcw />
+                    Reactivar
+                  </DropdownMenuItem>
+                )}
+              </>
+            ) : null}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
 
       <MembershipEditSheet
         open={open === "edit"}
@@ -192,5 +228,24 @@ export function MemberActions({
       ) : null}
       <InviteLinkDialog invite={invite} onClose={() => setInvite(null)} />
     </>
+  );
+}
+
+/** A row the actor can't change: a dash that says why, on hover or focus. */
+function NoAccess() {
+  const why = "Solo un administrador puede cambiar esta cuenta";
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          aria-label={why}
+          className="text-muted-foreground inline-flex size-9 cursor-help items-center justify-center rounded-lg"
+        >
+          —
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>{why}</TooltipContent>
+    </Tooltip>
   );
 }
