@@ -27,7 +27,7 @@ export function BranchComparisonChart({ data }: { data: BranchPoint[] }) {
       <ChartContainer
         config={config}
         className="aspect-auto h-64"
-        style={{ minWidth: Math.max(320, data.length * 120) }}
+        style={{ minWidth: Math.max(240, data.length * 120) }}
       >
         <BarChart data={data} margin={{ left: -20, right: 4, top: 8 }} barGap={2}>
           <CartesianGrid vertical={false} />

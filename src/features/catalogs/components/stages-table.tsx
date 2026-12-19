@@ -85,7 +85,11 @@ export function StagesTable({ stages }: { stages: StageWithUsage[] }) {
   const [draft, setDraft] = useState<string[] | null>(null);
 
   const open = stages.filter((s) => !isClosingCategory(s.category));
-  const closing = stages.filter((s) => isClosingCategory(s.category));
+  // Sold first, lost last: as the board shows them.
+  const closing = [
+    ...stages.filter((s) => s.category === "converted"),
+    ...stages.filter((s) => s.category === "not_interested"),
+  ];
   // A stage added or removed meanwhile makes the draft stale: back to the saved order.
   const usable =
     draft?.length === open.length && draft.every((id) => open.some((s) => s.id === id));

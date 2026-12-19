@@ -106,16 +106,15 @@ export function MemberActions({
           {canTransfer ? (
             <Button
               variant="ghost"
-              size={size}
+              size={as === "menu" ? "icon-sm" : "default"}
               aria-label={`Pasar cartera de ${user.name}`}
               title="Pasar cartera"
-              className="max-md:size-11 max-md:p-0"
+              // On a phone it is on the member's page: the row has room for one button.
+              className={as === "menu" ? "@max-[36rem]:hidden" : undefined}
               onClick={() => setOpen("transfer")}
             >
               <ArrowRightLeft />
-              <span className={as === "menu" ? "@max-[60rem]:sr-only" : "max-md:sr-only"}>
-                Pasar cartera
-              </span>
+              {as === "page" ? "Pasar cartera" : null}
             </Button>
           ) : null}
           <Button

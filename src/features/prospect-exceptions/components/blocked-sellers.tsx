@@ -60,28 +60,30 @@ function SellerRow({ seller: s }: { seller: BlockedSeller }) {
           <UserAvatar name={s.name} image={s.image} className="size-9" />
           <span className="font-medium">{s.name}</span>
           <StatusBadge label={ACCESS[s.access].label} color={ACCESS[s.access].color} size="sm" />
-          {wa ? (
-            <Button asChild variant="outline" size="sm" className="ms-auto max-md:h-11">
-              <a
-                href={wa}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={`Escribirle por WhatsApp a ${s.name}`}
-              >
-                <MessageCircle />
-                Escribirle por WhatsApp
-              </a>
-            </Button>
-          ) : (
-            <span className="text-muted-foreground ms-auto text-sm">Sin WhatsApp registrado</span>
-          )}
-          <CollapsibleTrigger className="group text-destructive inline-flex min-h-11 items-center gap-1 font-medium hover:underline">
-            Ver {s.overdueCount === 1 ? "1 vencido" : `${s.overdueCount} vencidos`}
-            <ChevronDown
-              className="size-4 transition-transform group-data-[state=open]:rotate-180"
-              aria-hidden
-            />
-          </CollapsibleTrigger>
+          <div className="ms-auto flex items-center justify-between gap-3 max-sm:w-full">
+            {wa ? (
+              <Button asChild variant="outline" size="sm" className="max-md:h-11">
+                <a
+                  href={wa}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`Escribirle por WhatsApp a ${s.name}`}
+                >
+                  <MessageCircle />
+                  Escribirle por WhatsApp
+                </a>
+              </Button>
+            ) : (
+              <span className="text-muted-foreground text-sm">Sin WhatsApp registrado</span>
+            )}
+            <CollapsibleTrigger className="group text-destructive inline-flex min-h-11 items-center gap-1 font-medium hover:underline">
+              Ver {s.overdueCount === 1 ? "1 vencido" : `${s.overdueCount} vencidos`}
+              <ChevronDown
+                className="size-4 transition-transform group-data-[state=open]:rotate-180"
+                aria-hidden
+              />
+            </CollapsibleTrigger>
+          </div>
         </div>
         <CollapsibleContent className="flex flex-col gap-2 pt-2 md:ps-12">
           <ul className="divide-y">

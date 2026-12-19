@@ -230,6 +230,7 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
         { keepDefaultValues: true },
       );
       toast.info("Recuperamos lo que estabas capturando", {
+        id: "prospect-draft",
         action: {
           label: "Empezar de cero",
           onClick: () => {
