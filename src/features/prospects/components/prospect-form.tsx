@@ -25,6 +25,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { ActionError } from "@/lib/actions/action-result";
 import { applyFieldErrors } from "@/lib/forms/apply-field-errors";
+import { cn } from "@/lib/utils";
 
 import type {
   CreditStatus,
@@ -849,12 +850,21 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
 
       <FormError error={serverError} />
 
-      <div className="flex justify-end gap-2">
-        {onCancel ? (
-          <Button type="button" variant="outline" onClick={onCancel} disabled={pending}>
-            Cancelar
-          </Button>
-        ) : null}
+      {/* Always in reach: the form is several screens long on a phone. */}
+      <div
+        className={cn(
+          "sticky bottom-0 z-10 flex justify-end gap-2 border-t py-3",
+          mode === "create" ? "-mx-4 -mb-4 bg-(--panel) px-4" : "bg-popover -mx-6 -mb-6 px-6",
+        )}
+      >
+        <Button
+          type="button"
+          variant="outline"
+          onClick={onCancel ?? (() => router.push("/prospects"))}
+          disabled={pending}
+        >
+          Cancelar
+        </Button>
         <SubmitButton pending={pending} disabled={nameMatches.length > 0 && !nameConfirmed}>
           {mode === "edit" ? "Guardar cambios" : "Crear prospecto"}
         </SubmitButton>

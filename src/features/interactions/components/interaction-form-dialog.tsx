@@ -83,7 +83,7 @@ export function InteractionFormDialog({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button size="sm" onClick={() => setOpen(true)}>
+      <Button onClick={() => setOpen(true)}>
         <Plus data-icon="inline-start" />
         Registrar interacción
       </Button>

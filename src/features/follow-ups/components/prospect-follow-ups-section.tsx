@@ -2,7 +2,7 @@ import { CalendarCheck } from "lucide-react";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { getCatalogOptions } from "@/features/catalogs/queries/get-catalog-options";
 import { getStageRowOrThrow } from "@/features/catalogs/queries/get-stage-or-throw";
@@ -20,7 +20,7 @@ import {
   overdueReschedulesLeft,
   tenantFollowUpRescheduleDays,
 } from "../services/follow-up-limits";
-import { NewFollowUpButton, type FollowUpFormContext } from "./follow-up-form-dialog";
+import type { FollowUpFormContext } from "./follow-up-form-dialog";
 import { InteractionTypesProvider } from "./interaction-types-context";
 import { FollowUpItem, type FollowUpItemData } from "./follow-up-item";
 
@@ -91,11 +91,6 @@ export async function ProspectFollowUpsSection({
             {pendingItems.length}
           </Badge>
         </CardTitle>
-        {formContext && !closed ? (
-          <CardAction>
-            <NewFollowUpButton context={formContext} />
-          </CardAction>
-        ) : null}
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         {pendingItems.length === 0 ? (

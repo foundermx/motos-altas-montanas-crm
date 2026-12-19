@@ -16,6 +16,7 @@ import { ProspectFollowUpsSection } from "@/features/follow-ups/components/prosp
 import { ProspectInteractionsSection } from "@/features/interactions/components/prospect-interactions-section";
 import { ProspectDetailActions } from "@/features/prospects/components/prospect-detail-actions";
 import { ProspectInfoCards } from "@/features/prospects/components/prospect-info-cards";
+import { ProspectQuickActions } from "@/features/prospects/components/prospect-quick-actions";
 import { getProspectDetail } from "@/features/prospects/queries/get-prospect-detail";
 import { productLabel } from "@/features/products/product-label";
 import { formatFolio } from "@/features/prospects/prospect-labels";
@@ -139,16 +140,18 @@ export default async function ProspectDetailPage(props: PageProps<"/prospects/[i
             )
           }
         />
+        {canEdit ? (
+          <div className="flex flex-wrap items-center gap-2 px-5">
+            <Suspense fallback={<Skeleton className="h-11 w-full max-w-md rounded-full" />}>
+              <ProspectQuickActions prospect={prospect} />
+            </Suspense>
+          </div>
+        ) : null}
         <ProspectInfoCards prospect={prospect} />
 
         <div className="grid gap-4 xl:grid-cols-2">
           <Suspense fallback={<SectionSkeleton title="Interacciones" />}>
-            <ProspectInteractionsSection
-              prospectId={prospect.id}
-              createdAt={prospect.createdAt}
-              stageId={prospect.stageId}
-              canEdit={canEdit}
-            />
+            <ProspectInteractionsSection prospectId={prospect.id} canEdit={canEdit} />
           </Suspense>
           <Suspense fallback={<SectionSkeleton title="Seguimientos" />}>
             <ProspectFollowUpsSection prospectId={prospect.id} canEdit={canEdit} />
