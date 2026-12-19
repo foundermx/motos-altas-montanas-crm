@@ -4,8 +4,8 @@ import { CalendarDays } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useTransition } from "react";
 
+import { DateInput } from "@/components/shared/date-input";
 import { useRouter } from "@/components/layout/navigation-progress";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -20,7 +20,8 @@ const PERIODS: { value: PeriodPreset; label: string }[] = [
 ];
 
 /** Translucent rail holding a filter's label and control, matching the period pills. */
-const RAIL = "bg-foreground/4 ring-transparent rounded-rail flex items-center gap-2 p-1.5 pl-5 ring-1";
+const RAIL =
+  "bg-foreground/4 ring-transparent rounded-rail flex items-center gap-2 p-1.5 pl-5 ring-1";
 /** Select or date field as the rail's white pill. */
 const PILL_CONTROL =
   "[&_select]:h-10 [&_select]:rounded-full [&_select]:[corner-shape:round] [&_select]:border-transparent [&_select]:pl-4 [&_select]:text-base";
@@ -94,26 +95,26 @@ export function DashboardFilterBar(props: Props) {
             <Label htmlFor="dash-from" className="shrink-0 text-base font-normal">
               Desde
             </Label>
-            <Input
+            <DateInput
               id="dash-from"
-              type="date"
+
               value={props.from}
               max={props.to || undefined}
               onChange={(e) => update({ from: e.target.value || null })}
-              className="h-10 w-full rounded-full border-transparent text-base sm:w-44"
+              className="sm:w-44 [&>input]:h-10 [&>input]:rounded-full [&>input]:border-transparent"
             />
           </div>
           <div className={RAIL}>
             <Label htmlFor="dash-to" className="shrink-0 text-base font-normal">
               Hasta
             </Label>
-            <Input
+            <DateInput
               id="dash-to"
-              type="date"
+
               value={props.to}
               min={props.from || undefined}
               onChange={(e) => update({ to: e.target.value || null })}
-              className="h-10 w-full rounded-full border-transparent text-base sm:w-44"
+              className="sm:w-44 [&>input]:h-10 [&>input]:rounded-full [&>input]:border-transparent"
             />
           </div>
         </>

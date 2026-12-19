@@ -34,7 +34,7 @@ export function SellerPerformanceTable({
       <CardHeader>
         <CardTitle>Desempeño por vendedor</CardTitle>
         <CardDescription>
-          {periodLabel} · activos = leads abiertos hoy · vencidos = seguimientos pendientes
+          {periodLabel} · activos = prospectos abiertos hoy · vencidos = seguimientos pendientes
           atrasados hoy
         </CardDescription>
       </CardHeader>

@@ -159,7 +159,7 @@ test.describe("gerente: tercera revisión", () => {
     await page.goto("/prospects/new");
     await page.getByRole("button", { name: "Crear prospecto" }).click();
     await expect(page.getByText("Nombre es requerido")).toBeVisible();
-    await expect(page.getByText("Origen del lead es requerido")).toBeVisible();
+    await expect(page.getByText("Elige cómo llegó")).toBeVisible();
     await expect(page.getByText("Elige al vendedor responsable")).toBeVisible();
     await expect(page.getByLabel("Nombre", { exact: true })).toBeFocused();
   });

@@ -71,7 +71,7 @@ export function ProspectInfoCards({ prospect }: { prospect: ProspectDetail }) {
               )}
             </Row>
             <Row label="Método">{prospect.contactMethod?.label ?? "—"}</Row>
-            <Row label="Origen">{prospect.source?.label ?? "—"}</Row>
+            <Row label="¿Cómo llegó?">{prospect.source?.label ?? "—"}</Row>
           </dl>
         </CardContent>
       </Card>

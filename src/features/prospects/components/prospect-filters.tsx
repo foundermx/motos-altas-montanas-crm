@@ -3,6 +3,7 @@
 import { X } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 
+import { DateInput } from "@/components/shared/date-input";
 import { useRouter } from "@/components/layout/navigation-progress";
 import { OptionSelect, type SelectOption } from "@/components/shared/option-select";
 
@@ -10,7 +11,6 @@ import { TEMPERATURES } from "../prospect-labels";
 import { useTemperatureLabels } from "./temperature-labels-provider";
 import { SearchInput } from "@/components/shared/search-input";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 
 const PERIOD_OPTIONS: SelectOption[] = [
   { value: "today", label: "Hoy" },
@@ -139,15 +139,13 @@ export function ProspectFilters({ branches, branchLabel, sellers, stages, produc
       />
       {showCustom ? (
         <div className="col-span-2 flex items-center gap-1.5 sm:col-span-3 lg:col-span-2">
-          <Input
-            type="date"
+          <DateInput
             aria-label="Desde"
             value={get("from")}
             onChange={(e) => setParams({ period: "custom", from: e.target.value })}
           />
           <span className="text-muted-foreground">a</span>
-          <Input
-            type="date"
+          <DateInput
             aria-label="Hasta"
             value={get("to")}
             onChange={(e) => setParams({ period: "custom", to: e.target.value })}

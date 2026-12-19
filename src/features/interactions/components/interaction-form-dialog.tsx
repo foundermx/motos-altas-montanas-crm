@@ -12,6 +12,7 @@ import {
   parseDateTimeLocalValue,
   toDateTimeLocalValue,
 } from "@/components/shared/datetime-local";
+import { DateInput } from "@/components/shared/date-input";
 import { FormError } from "@/components/shared/form-error";
 import { SubmitButton } from "@/components/shared/submit-button";
 import { Button } from "@/components/ui/button";
@@ -26,7 +27,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -292,7 +292,7 @@ function InteractionForm({
               <FieldLabel htmlFor="interaction-occurred-at" data-required>
                 Fecha y hora
               </FieldLabel>
-              <Input
+              <DateInput
                 id="interaction-occurred-at"
                 type="datetime-local"
                 step={60}

@@ -62,7 +62,7 @@ export async function fillProspectForm(
   await page.getByLabel("Apellido").fill(data.lastName ?? "Prueba");
   await page.getByLabel("Teléfono").fill(data.phone);
   await page.getByLabel("Correo").fill(`${data.phone.replace(/\D/g, "")}@e2e.local`);
-  await page.getByLabel("Origen del lead").click();
+  await page.getByLabel("¿Cómo llegó?").click();
   await page.getByRole("option", { name: "Facebook" }).click();
   await page.getByLabel("Moto de interés").click();
   await page.getByRole("option", { name: /Urbana 150/ }).click();

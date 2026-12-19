@@ -99,7 +99,7 @@ describe("createInteraction() date range (38)", () => {
       status: "error",
       error: {
         code: "VALIDATION",
-        fieldErrors: { occurredAt: [expect.stringMatching(/entre el 17\/12\/2026 .* y ahora/)] },
+        fieldErrors: { occurredAt: [expect.stringMatching(/entre el 17 dic 2026 .* y ahora/)] },
       },
     });
   });

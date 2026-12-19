@@ -121,7 +121,7 @@ export const prospectFieldsSchema = z.object({
   phone: requiredPhoneSchema.transform((v) => normalizePhone(v) ?? v),
   email: prospectEmailSchema,
   contactMethodId: optionalUuid,
-  sourceId: requiredUuid("Origen del lead es requerido"),
+  sourceId: requiredUuid("Elige cómo llegó"),
   /** One moto by default; several models / units only for cash (`product-lines.ts`). */
   products: productLinesSchema,
   temperature: z.enum(leadTemperatureEnum.enumValues).default("cold"),
@@ -247,7 +247,7 @@ const prospectFormObject = z.object({
     .optional()
     .default(""),
   contactMethodId: z.string().optional().default(""),
-  sourceId: z.string().min(1, "Origen del lead es requerido"),
+  sourceId: z.string().min(1, "Elige cómo llegó"),
   branchId: z.string().optional().default(""),
   assignedUserId: z.string().optional().default(""),
   stageId: z.string().optional().default(""),

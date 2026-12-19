@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 
+import { DateInput } from "@/components/shared/date-input";
 import { useRouter } from "@/components/layout/navigation-progress";
 import { FormError } from "@/components/shared/form-error";
 import { OptionSelect, type SelectOption } from "@/components/shared/option-select";
@@ -245,7 +246,7 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
     if (!next) return;
     pickTemperature(next);
     toast.info(
-      `${creditApproved(current) ? "Crédito aprobado" : "El crédito ya no está aprobado"}: el lead cambió automáticamente a ${temperatureLabels[next].label}`,
+      `${creditApproved(current) ? "Crédito aprobado" : "El crédito ya no está aprobado"}: el prospecto cambió automáticamente a ${temperatureLabels[next].label}`,
     );
   }
   const inactiveCurrent = (initial?.currentProducts ?? []).filter(
@@ -427,7 +428,7 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
                   <FieldLabel htmlFor="p-source" data-required>
-                    Origen del lead
+                    ¿Cómo llegó?
                   </FieldLabel>
                   <OptionSelect
                     id="p-source"
@@ -630,9 +631,9 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
                   >
                     Fecha estimada de compra
                   </FieldLabel>
-                  <Input
+                  <DateInput
                     id="p-purchase"
-                    type="date"
+
                     {...field}
                     value={field.value ?? ""}
                     aria-invalid={fieldState.invalid}
@@ -824,7 +825,7 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
                 ) : null}
                 {approved ? (
                   <FieldDescription className="text-foreground font-medium">
-                    Con el crédito aprobado el lead es al menos {temperatureLabels.warm.label};{" "}
+                    Con el crédito aprobado el prospecto es al menos {temperatureLabels.warm.label};{" "}
                     {temperatureLabels.hot.label} pide además el enganche o apartado.
                   </FieldDescription>
                 ) : null}

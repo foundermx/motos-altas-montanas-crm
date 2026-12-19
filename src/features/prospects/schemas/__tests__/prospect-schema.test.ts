@@ -35,7 +35,7 @@ describe("createProspectSchema — required fields", () => {
       products: [{ productId: "", quantity: 1 }],
     });
     expect(r.error?.issues.map((i) => i.message)).toEqual([
-      "Origen del lead es requerido",
+      "Elige cómo llegó",
       "Moto de interés es requerida",
     ]);
   });

@@ -1,4 +1,5 @@
 import { format, startOfDay } from "date-fns";
+import { es } from "date-fns/locale";
 import { z } from "zod";
 
 import { parseDateTimeLocalValue } from "@/components/shared/datetime-local";
@@ -22,9 +23,9 @@ export function earliestInteractionAt(prospectCreatedAt: Date, timeZone: string)
   return new Date(startOfDay(inZone(prospectCreatedAt, timeZone)).getTime());
 }
 
-/** "La fecha debe estar entre el 17/12/2026 y ahora" (day in the business time zone). */
+/** "La fecha debe estar entre el 17 dic 2026 y ahora" (day in the business time zone). */
 export function interactionRangeMessage(earliest: Date, timeZone: string): string {
-  return `La fecha debe estar entre el ${format(inZone(earliest, timeZone), "dd/MM/yyyy")} (alta del prospecto) y ahora`;
+  return `La fecha debe estar entre el ${format(inZone(earliest, timeZone), "d MMM yyyy", { locale: es })} (alta del prospecto) y ahora`;
 }
 
 /** Optional uuid coming from a form ("" → null). */

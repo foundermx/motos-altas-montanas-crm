@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
+import { DateInput } from "@/components/shared/date-input";
 import { dateTimeLocalToIso, toDateTimeLocalValue } from "@/components/shared/datetime-local";
 import { PhoneLink } from "@/components/shared/phone-link";
 import { SubmitButton } from "@/components/shared/submit-button";
@@ -27,7 +28,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Field, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { ActionResult } from "@/lib/actions/action-result";
 import { formatDateTime, formatRelative } from "@/lib/utils/format";
@@ -302,7 +302,7 @@ function RescheduleDialog({
         </DialogHeader>
         <Field>
           <FieldLabel htmlFor="reschedule-due">Fecha y hora</FieldLabel>
-          <Input
+          <DateInput
             id="reschedule-due"
             type="datetime-local"
             min={minDueAt}

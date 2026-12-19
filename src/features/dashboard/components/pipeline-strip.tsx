@@ -18,7 +18,7 @@ export function PipelineStrip({ stages }: { stages: StageSlice[] }) {
     <Card className="min-w-0" data-testid="pipeline-strip">
       <CardHeader>
         <CardTitle>Pipeline</CardTitle>
-        <CardDescription>Etapa actual de los prospectos en tu alcance</CardDescription>
+        <CardDescription>Etapa actual de los prospectos</CardDescription>
       </CardHeader>
       <CardContent>
         {stages.length === 0 ? (

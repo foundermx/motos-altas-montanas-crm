@@ -38,7 +38,7 @@ export function MetricCards({
     {
       key: "totalProspects",
       label: "Prospectos",
-      hint: "Total en tu alcance",
+      hint: "Total",
       icon: Users,
       value: formatNumber(metrics.totalProspects),
     },

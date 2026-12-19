@@ -7,6 +7,7 @@ import { useState, useTransition } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 
+import { DateInput } from "@/components/shared/date-input";
 import { dateTimeLocalToIso, toDateTimeLocalValue } from "@/components/shared/datetime-local";
 import { FormError } from "@/components/shared/form-error";
 import { OptionSelect, type SelectOption } from "@/components/shared/option-select";
@@ -194,7 +195,7 @@ function FollowUpForm({
                 <FieldLabel htmlFor="fu-due" data-required>
                   Fecha y hora
                 </FieldLabel>
-                <Input
+                <DateInput
                   id="fu-due"
                   type="datetime-local"
                   min={minDueAt}

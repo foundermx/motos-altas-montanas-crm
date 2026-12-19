@@ -5,7 +5,7 @@ export const CATALOG_TYPE_LABELS: Record<CatalogType, string> = {
   contact_method: "Métodos de contacto",
   interaction_type: "Tipos de interacción",
   interaction_outcome: "Resultados de interacción",
-  lead_source: "Origen del lead",
+  lead_source: "¿Cómo llegó?",
   financing_company: "Financieras",
 };
 

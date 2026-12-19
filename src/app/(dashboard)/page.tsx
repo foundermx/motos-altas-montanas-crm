@@ -93,9 +93,8 @@ export default async function DashboardPage(props: PageProps<"/">) {
             <AlertDescription className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
               <span>
                 {unassigned === 1
-                  ? "1 prospecto no tiene vendedor"
-                  : `${unassigned} prospectos no tienen vendedor`}
-                : no aparecen en la agenda de nadie.
+                  ? "1 prospecto no tiene vendedor: no aparece en la agenda de nadie."
+                  : `${unassigned} prospectos no tienen vendedor: no aparecen en la agenda de nadie.`}
               </span>
               <Link
                 href={`/prospects?assignedUserId=${UNASSIGNED}`}
