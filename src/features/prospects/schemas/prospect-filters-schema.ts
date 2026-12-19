@@ -31,7 +31,15 @@ const optionalUuid = uuidSchema.optional().catch(undefined);
 
 const emptyToUndefined = (v: unknown) => (typeof v === "string" && v.trim() === "" ? undefined : v);
 
-export const prospectSortFieldSchema = z.enum(["createdAt", "lastContactAt", "stageChangedAt"]);
+export const prospectSortFieldSchema = z.enum([
+  "nextFollowUpAt",
+  "lastContactAt",
+  "createdAt",
+  "stageChangedAt",
+  "name",
+  "temperature",
+  "stage",
+]);
 export type ProspectSortField = z.infer<typeof prospectSortFieldSchema>;
 
 export const sortDirectionSchema = z.enum(["asc", "desc"]);
@@ -61,8 +69,8 @@ export const prospectFiltersSchema = z.object({
   to: z.preprocess(emptyToUndefined, dateOnlySchema.optional().catch(undefined)),
   page: paginationSchema.shape.page.catch(1),
   pageSize: paginationSchema.shape.pageSize.catch(25),
-  sort: z.preprocess(emptyToUndefined, prospectSortFieldSchema.catch("createdAt")),
-  dir: z.preprocess(emptyToUndefined, sortDirectionSchema.catch("desc")),
+  sort: z.preprocess(emptyToUndefined, prospectSortFieldSchema.catch("nextFollowUpAt")),
+  dir: z.preprocess(emptyToUndefined, sortDirectionSchema.catch("asc")),
 });
 
 export type ProspectFilters = z.infer<typeof prospectFiltersSchema>;
@@ -80,8 +88,9 @@ export const DEFAULT_PROSPECT_FILTERS: ProspectFilters = {
   to: undefined,
   page: 1,
   pageSize: 25,
-  sort: "createdAt",
-  dir: "desc",
+  // What is due first goes first; leads without a follow-up close the list.
+  sort: "nextFollowUpAt",
+  dir: "asc",
 };
 
 /** Query-string keys understood by the list (kept in one place for the filters bar + links). */

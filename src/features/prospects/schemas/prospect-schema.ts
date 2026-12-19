@@ -208,12 +208,12 @@ export const checkProspectDuplicatesSchema = z.object({
 });
 export type CheckProspectDuplicatesInput = z.infer<typeof checkProspectDuplicatesSchema>;
 
-export const assignProspectSchema = z.object({
-  id: uuidSchema,
+/** Several at once from the list: at most one page of it. */
+export const assignProspectsSchema = z.object({
+  ids: z.array(uuidSchema).min(1, "Elige al menos un prospecto").max(100, "Máximo 100 a la vez"),
   /** Always someone: a prospect is never left without a responsible seller. */
   assignedUserId: userIdSchema,
 });
-export type AssignProspectInput = z.infer<typeof assignProspectSchema>;
 
 export const transferProspectBranchSchema = z.object({
   id: uuidSchema,
