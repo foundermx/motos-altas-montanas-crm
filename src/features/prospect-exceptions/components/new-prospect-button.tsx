@@ -109,7 +109,7 @@ function BlockedDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Tienes {overdueLabel(blocked.overdue)}</DialogTitle>
+          <DialogTitle className="pr-8">Tienes {overdueLabel(blocked.overdue)}</DialogTitle>
           <DialogDescription>
             {blocked.overdue === 1 ? "Complétalo" : "Complétalos"} para registrar nuevos prospectos.
             Todo lo demás del CRM sigue disponible.
@@ -120,10 +120,10 @@ function BlockedDialog({
             {blocked.followUps.map((f, i) => (
               <li key={f.id} className="flex items-center gap-3 py-3">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">{f.title}</p>
-                  <p className="text-muted-foreground truncate text-sm">
-                    {f.prospect?.name} ·{" "}
-                    <span className="text-destructive" title={formatDateTime(f.dueAt)}>
+                  <p className="font-medium">{f.title}</p>
+                  <p className="text-muted-foreground text-sm">
+                    {f.prospect?.name}
+                    <span className="text-destructive block" title={formatDateTime(f.dueAt)}>
                       venció {formatRelative(f.dueAt)}
                     </span>
                   </p>
