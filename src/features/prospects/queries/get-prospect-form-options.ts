@@ -8,15 +8,13 @@ import {
 } from "@/features/catalogs/queries/get-catalog-options";
 import { productLabel } from "@/features/products/product-label";
 import { getProductOptions } from "@/features/products/queries/get-product-options";
-import { getAssignableUsers } from "@/features/users/queries/get-assignable-users";
 import { getDataScope } from "@/lib/permissions/scope";
-import { isTenantWideRole } from "@/lib/permissions/roles";
 import type { TenantContext } from "@/lib/tenant/types";
 
 import type { ProspectFormOptions } from "../components/prospect-form";
 import { CANCELLED_CATEGORY } from "../services/cancel-rules";
 import { CONVERTED_CATEGORY } from "../services/convert-rules";
-import { countOverdueByUser } from "@/features/follow-ups/queries/count-overdue-follow-ups";
+import { getAssigneeOptions } from "./get-assignee-options";
 import { NEW_CATEGORY } from "../services/stage-history-rules";
 
 /** Everything the prospect form needs, already narrowed to the actor's scope. */
@@ -33,7 +31,6 @@ export async function getProspectFormOptions(ctx: TenantContext): Promise<Prospe
     defaultStage,
     interactionTypes,
     interactionOutcomes,
-    overdue,
   ] = await Promise.all([
     getCatalogOptions(ctx, "contact_method"),
     getCatalogOptions(ctx, "lead_source"),
@@ -41,12 +38,10 @@ export async function getProspectFormOptions(ctx: TenantContext): Promise<Prospe
     getActiveStages(ctx),
     getProductOptions(ctx),
     getBranchOptions(ctx),
-    getAssignableUsers(ctx, undefined, { sellersOnly: true }),
+    getAssigneeOptions(ctx),
     getDefaultStage(ctx),
     getCatalogOptions(ctx, "interaction_type"),
     getCatalogOptions(ctx, "interaction_outcome"),
-    // Whoever picks the seller sees who is blocked by overdue follow-ups (43); sellers pick nobody.
-    scope.kind === "own" ? Promise.resolve(new Map<string, number>()) : countOverdueByUser(ctx),
   ]);
 
   const newStageIds = stages.filter((s) => s.category === NEW_CATEGORY).map((s) => s.id);
@@ -65,13 +60,7 @@ export async function getProspectFormOptions(ctx: TenantContext): Promise<Prospe
     branches:
       scope.kind === "tenant" ? branches.map((b) => ({ value: b.id, label: b.name })) : null,
     pinnedBranch,
-    assignees: assignees.map((u) => ({
-      id: u.id,
-      name: u.name,
-      branchId: u.branchId,
-      tenantWide: isTenantWideRole(u.role),
-      overdue: overdue.get(u.id) ?? 0,
-    })),
+    assignees,
     assigneeLocked: scope.kind === "own",
     defaultStageId: defaultStage.id,
     interactionTypes: interactionTypes.map((c) => ({ value: c.id, label: c.label })),

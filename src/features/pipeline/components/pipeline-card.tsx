@@ -2,10 +2,10 @@
 
 import { useDraggable } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
-import { AlertCircle, CalendarClock, MoreHorizontal, Phone, Bike } from "lucide-react";
+import { ArrowRightLeft, MessageCircle, MoreHorizontal, Phone } from "lucide-react";
 import Link from "next/link";
 
-import { UserAvatar } from "@/components/shared/user-avatar";
+import { PhoneActions } from "@/components/shared/phone-link";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -17,8 +17,10 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { TemperatureBadge } from "@/features/prospects/components/temperature-badge";
 import { formatFolio } from "@/features/prospects/prospect-labels";
-import { formatDate } from "@/lib/utils/format";
+import { buildWhatsAppLink } from "@/lib/integrations/whatsapp/link";
 import { cn } from "@/lib/utils";
+import { formatDateTime, formatRelative } from "@/lib/utils/format";
+import { formatPhone, telHref } from "@/lib/utils/phone";
 
 import { formatDaysInStage, type PipelineCard as CardModel } from "../lib/board-state";
 
@@ -33,7 +35,7 @@ type Props = {
   onMove: (prospectId: string, toStageId: string) => void;
 };
 
-/** Presentational body shared by the draggable card and the drag overlay. */
+/** Presentational body shared by the draggable card, the drag overlay and the phone list. */
 export function PipelineCardBody({
   card,
   stageId,
@@ -42,108 +44,117 @@ export function PipelineCardBody({
   onMove,
   dragging = false,
   overlay = false,
-}: Props & { dragging?: boolean; overlay?: boolean }) {
+  touch = false,
+}: Props & {
+  dragging?: boolean;
+  overlay?: boolean;
+  /** Phone list: no drag, so moving and contacting get their own 44px buttons. */
+  touch?: boolean;
+}) {
+  const overdue = card.hasOverdueFollowUp && card.nextFollowUpAt !== null;
+  const menu =
+    canMove && !overlay ? (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          {touch ? (
+            <Button variant="outline" className="flex-1" aria-label={`Mover a ${card.fullName}`}>
+              <ArrowRightLeft />
+              Mover a
+            </Button>
+          ) : (
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              className="-mt-1.5 -mr-2 shrink-0"
+              aria-label={`Mover a ${card.fullName}`}
+            >
+              <MoreHorizontal />
+            </Button>
+          )}
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {card.phone && !touch ? (
+            <>
+              <DropdownMenuItem asChild>
+                <a href={telHref(card.phone)}>
+                  <Phone />
+                  Llamar al {formatPhone(card.phone)}
+                </a>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <a
+                  href={buildWhatsAppLink(card.phone) ?? undefined}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <MessageCircle />
+                  WhatsApp
+                </a>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </>
+          ) : null}
+          <DropdownMenuLabel>Mover a…</DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          {stages.map((s) => (
+            <DropdownMenuItem
+              key={s.id}
+              disabled={s.id === stageId}
+              onSelect={() => onMove(card.id, s.id)}
+            >
+              <span
+                className="size-2 shrink-0 rounded-full"
+                style={{ backgroundColor: s.color }}
+                aria-hidden
+              />
+              {s.name}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    ) : null;
+
   return (
     <div
+      data-testid="pipeline-card"
       className={cn(
-        "bg-card text-card-foreground flex flex-col gap-2 rounded-2xl p-4 text-base shadow-(--card-shadow)",
-        card.hasOverdueFollowUp && "ring-destructive/40 ring-1",
+        "bg-card text-card-foreground flex flex-col gap-1 rounded-xl border px-3 py-2.5 text-sm",
         dragging && "opacity-40",
-        overlay && "ring-primary/40 shadow-lg ring-2",
+        overlay && "ring-foreground/20 shadow-lg ring-2",
       )}
     >
       <div className="flex items-start justify-between gap-1">
         <Link
           href={`/prospects/${card.id}`}
-          className="min-w-0 truncate font-medium hover:underline"
-          title={card.fullName}
+          className="min-w-0 truncate text-base font-medium hover:underline"
+          title={`${formatFolio(card.folio)} · ${card.fullName}${card.assignedUserName ? ` · ${card.assignedUserName}` : " · Sin asignar"}`}
           draggable={false}
         >
           {card.fullName}
         </Link>
-        {canMove && !overlay ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                className="-mt-1 -mr-1.5 shrink-0"
-                aria-label={`Mover a ${card.fullName}`}
-              >
-                <MoreHorizontal />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuLabel>Mover a…</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              {stages.map((s) => (
-                <DropdownMenuItem
-                  key={s.id}
-                  disabled={s.id === stageId}
-                  onSelect={() => onMove(card.id, s.id)}
-                >
-                  <span
-                    className="size-2 shrink-0 rounded-full"
-                    style={{ backgroundColor: s.color }}
-                    aria-hidden
-                  />
-                  {s.name}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ) : null}
+        {touch ? null : menu}
       </div>
-
-      <div className="flex items-center gap-1.5">
-        <span className="text-muted-foreground text-sm">{formatFolio(card.folio)}</span>
+      <div className="text-muted-foreground flex items-baseline gap-2">
+        <span className="min-w-0 truncate">{card.primaryProductName ?? "Sin moto"}</span>
+        <span className="ms-auto shrink-0 tabular-nums" title={formatDaysInStage(card.daysInStage)}>
+          {card.daysInStage === 0 ? "hoy" : `${card.daysInStage} d`}
+          <span className="sr-only"> en etapa</span>
+        </span>
+      </div>
+      <div className="flex min-h-6 items-center gap-2">
         <TemperatureBadge temperature={card.temperature} size="sm" />
-      </div>
-
-      {card.phone ? (
-        <div className="text-muted-foreground flex items-center gap-2 text-sm">
-          <Phone className="size-4 shrink-0" aria-hidden />
-          <span className="truncate">{card.phone}</span>
-        </div>
-      ) : null}
-
-      {card.primaryProductName ? (
-        <div className="text-muted-foreground flex items-center gap-2 text-sm">
-          <Bike className="size-4 shrink-0" aria-hidden />
-          <span className="truncate">{card.primaryProductName}</span>
-        </div>
-      ) : null}
-
-      <div className="flex items-center gap-2 text-sm">
-        {card.assignedUserName ? (
-          <>
-            <UserAvatar name={card.assignedUserName} className="size-6" />
-            <span className="truncate">{card.assignedUserName}</span>
-          </>
-        ) : (
-          <span className="text-muted-foreground italic">Sin asignar</span>
-        )}
-      </div>
-
-      <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-sm">
-        <span>{formatDaysInStage(card.daysInStage)}</span>
-        {card.nextFollowUpAt ? (
-          <span
-            className={cn(
-              "inline-flex items-center gap-1",
-              card.hasOverdueFollowUp && "text-destructive font-medium",
-            )}
-            title={card.hasOverdueFollowUp ? "Seguimiento vencido" : "Próximo seguimiento"}
-          >
-            {card.hasOverdueFollowUp ? (
-              <AlertCircle className="size-4" aria-label="Seguimiento vencido" />
-            ) : (
-              <CalendarClock className="size-4" aria-hidden />
-            )}
-            {formatDate(card.nextFollowUpAt)}
+        {overdue ? (
+          <span className="text-destructive truncate" title={formatDateTime(card.nextFollowUpAt)}>
+            vencido {formatRelative(card.nextFollowUpAt)}
           </span>
         ) : null}
       </div>
+      {touch ? (
+        <div className="mt-1 flex items-center gap-2">
+          {menu}
+          {card.phone ? <PhoneActions phone={card.phone} name={card.fullName} /> : null}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -167,7 +178,7 @@ export function PipelineCard(props: Props) {
       style={{ transform: CSS.Translate.toString(transform), touchAction: "manipulation" }}
       className={cn(
         "outline-none",
-        canMove && "focus-visible:ring-ring/50 cursor-grab rounded-2xl focus-visible:ring-3",
+        canMove && "focus-visible:ring-ring/50 cursor-grab rounded-xl focus-visible:ring-3",
         isDragging && "cursor-grabbing",
       )}
       {...(canMove ? attributes : {})}

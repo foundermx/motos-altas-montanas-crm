@@ -47,6 +47,7 @@ import {
 import { moveCard, moveColumn, type PipelineColumn as ColumnModel } from "../lib/board-state";
 import { PipelineCardBody, type StageTarget } from "./pipeline-card";
 import { PipelineColumn } from "./pipeline-column";
+import { PipelineStageList } from "./pipeline-stage-list";
 
 /**
  * Mouse/pen only: touch is handled by `TouchSensor` (long press) so a finger can still scroll
@@ -254,6 +255,8 @@ export function PipelineBoard({
 
   return (
     <DndContext
+      // Fixed id: dnd-kit's own counter differs between server and browser.
+      id="pipeline"
       sensors={sensors}
       collisionDetection={collisionDetection}
       onDragStart={onDragStart}
@@ -278,8 +281,10 @@ export function PipelineBoard({
         },
       }}
     >
+      <PipelineStageList columns={columns} stages={targets} canMove={canMove} onMove={move} />
+      {/* The only scroll area, both ways: columns grow with their cards. */}
       <div
-        className="flex h-[calc(100svh-17.25rem)] min-h-[24rem] snap-x snap-mandatory gap-3 overflow-x-auto pb-2 md:h-[calc(100svh-15.25rem)] md:snap-none"
+        className="relative hidden h-[calc(100svh-12.5rem)] min-h-[24rem] gap-2 overflow-auto pb-2 md:flex"
         role="list"
         aria-label="Etapas del pipeline"
       >
@@ -298,7 +303,7 @@ export function PipelineBoard({
       </div>
       <DragOverlay dropAnimation={null}>
         {activeCard && activeColumn ? (
-          <div className="w-[264px]">
+          <div className="w-[244px]">
             <PipelineCardBody
               card={activeCard}
               stageId={activeColumn.id}

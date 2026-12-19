@@ -1,14 +1,13 @@
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "@/lib/utils";
 
 import { METRICS_GRID } from "./metric-cards";
 
 export function MetricCardsSkeleton() {
   return (
     <div className={METRICS_GRID} aria-hidden>
-      {Array.from({ length: 7 }).map((_, i) => (
-        <Card key={i} size="sm" className={cn("gap-1", i === 6 && "col-span-2")}>
+      {Array.from({ length: 4 }).map((_, i) => (
+        <Card key={i} size="sm" className="gap-1">
           <CardContent className="flex flex-col gap-2">
             <Skeleton className="h-12 w-20" />
             <Skeleton className="h-5 w-28" />

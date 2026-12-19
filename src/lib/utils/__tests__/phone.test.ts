@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { countPhoneDigits, isValidPhone, normalizePhone } from "../phone";
+import { buildWhatsAppLink } from "@/lib/integrations/whatsapp/link";
+
+import { countPhoneDigits, formatPhone, isValidPhone, normalizePhone, telHref } from "../phone";
 
 describe("normalizePhone()", () => {
   it("keeps digits only and the last 10 (national number)", () => {
@@ -41,5 +43,23 @@ describe("normalizePhone()", () => {
 
   it("counts digits", () => {
     expect(countPhoneDigits("+52 (272) 123")).toBe(8);
+  });
+});
+
+describe("formatPhone() and links", () => {
+  it("groups by area code, whatever prefix was typed", () => {
+    expect(formatPhone("5555550103")).toBe("55 5555 0103");
+    expect(formatPhone("+52 1 55-5555-0103")).toBe("55 5555 0103");
+    expect(formatPhone("2721234567")).toBe("272 123 4567");
+  });
+
+  it("leaves a number it doesn't understand untouched", () => {
+    expect(formatPhone("12345")).toBe("12345");
+  });
+
+  it("dials and opens WhatsApp with the country code", () => {
+    expect(telHref("0445555550103")).toBe("tel:+525555550103");
+    expect(buildWhatsAppLink("0445555550103")).toBe("https://wa.me/525555550103");
+    expect(buildWhatsAppLink("+52 1 5555550103")).toBe("https://wa.me/525555550103");
   });
 });

@@ -5,8 +5,9 @@ import { alias } from "drizzle-orm/pg-core";
 
 import { db } from "@/db/client";
 import { users } from "@/db/schema/auth";
-import { catalogItems } from "@/db/schema/catalogs";
+import { catalogItems, pipelineStages } from "@/db/schema/catalogs";
 import { interactions } from "@/db/schema/interactions";
+import { stageColorSql } from "@/features/catalogs/stage-color";
 import { getProspectOrThrow } from "@/features/prospects/queries/get-prospect-or-throw";
 import type { TenantContext } from "@/lib/tenant/types";
 
@@ -46,7 +47,7 @@ export async function listProspectInteractions(
       typeLabel: typeCatalog.label,
       outcomeId: interactions.outcomeId,
       outcomeLabel: outcomeCatalog.label,
-      outcomeColor: outcomeCatalog.color,
+      outcomeColor: stageColorSql(pipelineStages.category),
       userId: interactions.userId,
       userName: users.name,
       userImage: users.image,
@@ -56,6 +57,7 @@ export async function listProspectInteractions(
     .from(interactions)
     .innerJoin(typeCatalog, eq(typeCatalog.id, interactions.typeId))
     .leftJoin(outcomeCatalog, eq(outcomeCatalog.id, interactions.outcomeId))
+    .leftJoin(pipelineStages, eq(pipelineStages.id, outcomeCatalog.stageId))
     .innerJoin(users, eq(users.id, interactions.userId))
     .where(
       and(

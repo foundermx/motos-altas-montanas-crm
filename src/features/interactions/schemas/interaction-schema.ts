@@ -1,9 +1,9 @@
 import { format, startOfDay } from "date-fns";
+import { es } from "date-fns/locale";
 import { z } from "zod";
 
-import { parseDateTimeLocalValue } from "@/components/shared/datetime-local";
 import { inZone } from "@/lib/utils/time-zone";
-import { dateSchema, optionalTrimmed, uuidSchema } from "@/lib/validation/common";
+import { dateSchema, optionalTrimmed, requiredTrimmed, uuidSchema } from "@/lib/validation/common";
 
 /** An interaction may be logged "right now" with some clock drift, never in the future. */
 export const MAX_FUTURE_MS = 5 * 60 * 1000;
@@ -22,9 +22,9 @@ export function earliestInteractionAt(prospectCreatedAt: Date, timeZone: string)
   return new Date(startOfDay(inZone(prospectCreatedAt, timeZone)).getTime());
 }
 
-/** "La fecha debe estar entre el 17/12/2026 y ahora" (day in the business time zone). */
+/** "La fecha debe estar entre el 17 dic 2026 y ahora" (day in the business time zone). */
 export function interactionRangeMessage(earliest: Date, timeZone: string): string {
-  return `La fecha debe estar entre el ${format(inZone(earliest, timeZone), "dd/MM/yyyy")} (alta del prospecto) y ahora`;
+  return `La fecha debe estar entre el ${format(inZone(earliest, timeZone), "d MMM yyyy", { locale: es })} (alta del prospecto) y ahora`;
 }
 
 /** Optional uuid coming from a form ("" → null). */
@@ -36,34 +36,31 @@ const optionalUuid = z
   .nullable()
   .optional();
 
-export const createInteractionSchema = z.object({
-  prospectId: uuidSchema,
-  typeId: uuidSchema,
+/** How a contact went and what follows: same fields when logging it or completing a follow-up. */
+export const contactFields = {
   outcomeId: optionalUuid,
-  occurredAt: dateSchema.refine((d) => isNotFarFuture(d), FUTURE_MESSAGE),
-  notes: optionalTrimmed(2000),
   /** "Mover a <etapa>": the stage the outcome leads to, when the user keeps the box checked. */
   stageId: optionalUuid,
   /** Required when that stage cancels the lead (same rule as cancelling, `cancel-rules.ts`). */
   lostReason: optionalTrimmed(1000),
+  /** "Próximo paso": the follow-up created in the same save. */
+  nextFollowUp: z
+    .object({ title: requiredTrimmed(160, "Qué hay que hacer"), dueAt: dateSchema })
+    .nullable()
+    .optional(),
+};
+export type ContactInput = {
+  [K in keyof typeof contactFields]?: z.infer<(typeof contactFields)[K]>;
+};
+
+export const createInteractionSchema = z.object({
+  prospectId: uuidSchema,
+  typeId: uuidSchema,
+  occurredAt: dateSchema.refine((d) => isNotFarFuture(d), FUTURE_MESSAGE),
+  notes: optionalTrimmed(2000),
+  ...contactFields,
 });
 export type CreateInteractionInput = z.infer<typeof createInteractionSchema>;
 
 export const deleteInteractionSchema = z.object({ id: uuidSchema });
 export type DeleteInteractionInput = z.infer<typeof deleteInteractionSchema>;
-
-/** Client-side form values (react-hook-form). Strings only; the server schema normalizes. */
-export const interactionFormSchema = z.object({
-  typeId: z.string().min(1, "Selecciona el tipo de interacción"),
-  outcomeId: z.string().optional().default(""),
-  occurredAt: z
-    .string()
-    .min(1, "La fecha es requerida")
-    .refine((v) => parseDateTimeLocalValue(v) !== null, "Fecha inválida")
-    .refine((v) => {
-      const d = parseDateTimeLocalValue(v);
-      return d === null || isNotFarFuture(d);
-    }, FUTURE_MESSAGE),
-  notes: z.string().trim().max(2000, "Máximo 2000 caracteres").optional().default(""),
-});
-export type InteractionFormValues = z.input<typeof interactionFormSchema>;

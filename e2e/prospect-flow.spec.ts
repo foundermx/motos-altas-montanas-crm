@@ -32,8 +32,7 @@ test.describe("flujo comercial del vendedor", () => {
     await page.getByRole("button", { name: "Registrar interacción" }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
-    await dialog.getByLabel("Tipo").click();
-    await page.getByRole("option", { name: "Llamada" }).click();
+    await dialog.getByRole("radio", { name: "Llamada" }).click();
     await dialog.getByLabel("Notas").fill("Llamada de prueba E2E");
     await dialog.getByRole("button", { name: "Registrar", exact: true }).click();
     await expect(dialog).toBeHidden();
@@ -60,16 +59,17 @@ test.describe("flujo comercial del vendedor", () => {
     await page.getByRole("button", { name: "Completar" }).first().click();
     const completeDialog = page.getByRole("dialog");
     // How it went is required (10+ characters), not optional.
-    await expect(completeDialog.getByRole("button", { name: "Completar" })).toBeDisabled();
-    await completeDialog.getByLabel("Notas").fill("a");
+    await completeDialog.getByLabel("Qué pasó").fill("a");
     await expect(
       completeDialog.getByText("Escribe al menos 10 caracteres (llevas 1)."),
     ).toBeVisible();
-    await completeDialog.getByLabel("Notas").fill("Contestó y pidió cotización (E2E)");
+    await completeDialog.getByRole("button", { name: "Completar" }).click();
+    await expect(completeDialog.getByText("Escribe qué pasó (mínimo 10 caracteres)")).toBeVisible();
+    await completeDialog.getByLabel("Qué pasó").fill("Contestó y pidió cotización (E2E)");
     // Completing logs an interaction: a follow-up without type asks for one (47).
-    await expect(completeDialog.getByRole("button", { name: "Completar" })).toBeDisabled();
-    await completeDialog.getByLabel("Tipo de interacción").click();
-    await page.getByRole("option", { name: "Llamada" }).click();
+    await completeDialog.getByRole("button", { name: "Completar" }).click();
+    await expect(completeDialog.getByText("Elige el tipo de interacción")).toBeVisible();
+    await completeDialog.getByRole("radio", { name: "Llamada" }).click();
     await completeDialog.getByRole("button", { name: "Completar" }).click();
     await expect(page.getByRole("dialog")).toBeHidden();
     await expect(page.getByText("Sin seguimientos pendientes")).toBeVisible();
@@ -109,7 +109,7 @@ test.describe("zona horaria del negocio", () => {
   }) => {
     await login(page, USERS.sellerCentro1);
     await page.goto("/prospects");
-    await page.locator('a[href^="/prospects/"][href*="-"]').first().click();
+    await page.getByRole("table").locator('a[href^="/prospects/"][href*="-"]').first().click();
     await page.waitForURL(/\/prospects\/[0-9a-f-]{36}$/);
 
     await page.clock.setFixedTime(new Date("2026-12-17T02:00:00.000Z")); // 20:00, 16 Dec in CDMX
@@ -148,14 +148,12 @@ test.describe("dashboard y último contacto", () => {
 
   test("el embudo muestra un valor por categoría, también los ceros", async ({ page }) => {
     await login(page, USERS.sellerCentro1);
-    await page.goto("/?period=custom&from=2026-01-01&to=2026-12-31");
+    await page.goto("/?tab=numeros&period=custom&from=2026-01-01&to=2026-12-31");
     const funnel = page
       .locator("[data-slot=card]")
       .filter({ hasText: "Perdidos (no interesados)" });
     await expect(funnel.locator(".recharts-label-list text")).toHaveCount(5);
-    await expect(
-      page.getByText(/\d+ de \d+ prospectos? del periodo ya (es|son) venta/),
-    ).toBeVisible();
+    await expect(page.getByTestId("metric-cards").getByText(/^\d+ de \d+ nuevos$/)).toBeVisible();
   });
 });
 
@@ -191,6 +189,32 @@ test.describe("captura del prospecto", () => {
     await page.getByRole("button", { name: "Crear prospecto" }).click();
     await page.waitForURL(/\/prospects\/[0-9a-f-]{36}$/);
     // Saved as digits only, whatever was typed.
-    await expect(page.locator(`a[href="tel:${phone}"]`).first()).toBeVisible();
+    await expect(page.locator(`a[href="tel:+52${phone}"]:visible`).first()).toBeVisible();
+  });
+});
+
+test.describe("próximo paso en el mismo guardado (U7)", () => {
+  test("registrar una llamada mueve la etapa sugerida y programa el seguimiento", async ({
+    page,
+  }) => {
+    await login(page, USERS.sellerCentro1);
+    await page.goto("/prospects/new");
+    await fillProspectForm(page, { firstName: `E2E${uniqueSuffix()}`, phone: uniquePhone() });
+    await page.getByRole("button", { name: "Crear prospecto" }).click();
+    await page.waitForURL(/\/prospects\/[0-9a-f-]{36}$/);
+
+    await page.getByRole("button", { name: "Registrar interacción" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("radio", { name: "Llamada" }).click();
+    await dialog.getByRole("radio", { name: "Sí", exact: true }).click();
+    await dialog.getByRole("radio", { name: "Interesado", exact: true }).click();
+    await expect(dialog.getByLabel("Mover a Interesado")).toBeChecked();
+    await dialog.getByRole("radio", { name: "Mañana 10:00" }).click();
+    await dialog.getByLabel("Qué hay que hacer").fill("Mandar cotización E2E");
+    await dialog.getByRole("button", { name: "Registrar", exact: true }).click();
+    await expect(dialog).toBeHidden();
+
+    await expect(page.getByText("Mandar cotización E2E")).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "Etapa" })).toContainText("Interesado");
   });
 });

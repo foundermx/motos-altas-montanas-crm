@@ -1,5 +1,12 @@
 import { TZDate } from "@date-fns/tz";
-import { format, formatDistanceToNowStrict, isToday, isYesterday } from "date-fns";
+import {
+  format,
+  formatDistanceToNowStrict,
+  isThisYear,
+  isToday,
+  isTomorrow,
+  isYesterday,
+} from "date-fns";
 import { es } from "date-fns/locale";
 
 const DEFAULT_LOCALE = "es-MX";
@@ -44,9 +51,37 @@ export function formatDate(date: Date | string | null | undefined): string {
   return format(zoned(date), "d MMM yyyy", { locale: es });
 }
 
+/** "sábado 19 de diciembre" */
+export function formatWeekday(date: Date): string {
+  return format(zoned(date), "EEEE d 'de' MMMM", { locale: es });
+}
+
 export function formatDateTime(date: Date | string | null | undefined): string {
   if (!date) return "—";
   return format(zoned(date), "d MMM yyyy, HH:mm", { locale: es });
+}
+
+/** "hoy" / "mañana" / "ayer" / "17 dic": the day next to an hour. */
+export function formatDay(date: Date | string): string {
+  const d = zoned(date);
+  if (isToday(d)) return "hoy";
+  if (isTomorrow(d)) return "mañana";
+  if (isYesterday(d)) return "ayer";
+  return format(d, isThisYear(d) ? "d MMM" : "d MMM yyyy", { locale: es });
+}
+
+/** "14 – 20 dic", "28 dic – 3 ene": both ends included. */
+export function formatDayRange(from: Date, to: Date): string {
+  const [a, b] = [zoned(from), zoned(to)];
+  const start = format(a, a.getMonth() === b.getMonth() ? "d" : "d MMM", { locale: es });
+  return `${start} – ${format(b, "d MMM", { locale: es })}`;
+}
+
+/** "17 dic, 19:27"; the year only when it isn't the current one. For recent events in a line. */
+export function formatDayTime(date: Date | string | null | undefined): string {
+  if (!date) return "—";
+  const d = zoned(date);
+  return format(d, isThisYear(d) ? "d MMM, HH:mm" : "d MMM yyyy, HH:mm", { locale: es });
 }
 
 export function formatTime(date: Date | string | null | undefined): string {

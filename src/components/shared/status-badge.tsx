@@ -2,15 +2,15 @@ import { cn } from "@/lib/utils";
 
 type Props = {
   label: string;
-  /** Any CSS color from a catalog (hex). Falls back to a neutral dot. */
+  /** CSS color of the dot (a `--stage-*`/`--temp-*` token). Falls back to a neutral one. */
   color?: string | null;
   className?: string;
   size?: "sm" | "md";
 };
 
-/** Colored dot + label. Used for pipeline stages and catalog items with colors. */
+/** Bordered pill: colored dot + plain text (readable on both themes whatever the color). */
 export function StatusBadge({ label, color, className, size = "md" }: Props) {
-  const c = color ?? "#94a3b8";
+  const c = color ?? "var(--stage-not_interested)";
   return (
     <span
       className={cn(
@@ -18,9 +18,12 @@ export function StatusBadge({ label, color, className, size = "md" }: Props) {
         size === "sm" ? "px-2.5 py-0.5 text-[0.8125rem]" : "px-3 py-1 text-sm",
         className,
       )}
-      style={{ borderColor: `${c}55`, backgroundColor: `${c}14`, color: c }}
+      style={{
+        borderColor: `color-mix(in oklch, ${c} 45%, transparent)`,
+        backgroundColor: `color-mix(in oklch, ${c} 8%, transparent)`,
+      }}
     >
-      <span className="size-2 rounded-full" style={{ backgroundColor: c }} aria-hidden />
+      <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: c }} aria-hidden />
       {label}
     </span>
   );

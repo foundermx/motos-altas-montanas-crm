@@ -9,6 +9,7 @@ import { branches } from "@/db/schema/branches";
 import { pipelineStages, type PipelineStageCategory } from "@/db/schema/catalogs";
 import { followUps } from "@/db/schema/follow-ups";
 import { prospects } from "@/db/schema/prospects";
+import { stageColorSql } from "@/features/catalogs/stage-color";
 import { can } from "@/lib/permissions/can";
 import type { TenantContext } from "@/lib/tenant/types";
 
@@ -92,7 +93,7 @@ async function stageDistribution(where: SQL): Promise<StageSlice[]> {
     .select({
       stageId: pipelineStages.id,
       name: pipelineStages.name,
-      color: pipelineStages.color,
+      color: stageColorSql(pipelineStages.category),
       category: pipelineStages.category,
       count: countInt,
     })
@@ -108,7 +109,6 @@ async function stageDistribution(where: SQL): Promise<StageSlice[]> {
     .groupBy(
       pipelineStages.id,
       pipelineStages.name,
-      pipelineStages.color,
       pipelineStages.category,
       pipelineStages.sortOrder,
     )

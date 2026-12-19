@@ -79,14 +79,6 @@ export async function consumeException(
   return rows.length === 1;
 }
 
-/**
- * One "X solicita registrar un prospecto" notice per authorizer and request, under this key, so
- * deciding the request (by anyone) rewrites every copy with the outcome and marks it read (49).
- */
-export function exceptionNoticeKey(exceptionId: string): string {
-  return `exception:${exceptionId}`;
-}
-
 export function overdueMessage(overdue: number): string {
   return overdue === 1
     ? "Tienes 1 seguimiento vencido. Complétalo o solicita autorización para registrar un prospecto."

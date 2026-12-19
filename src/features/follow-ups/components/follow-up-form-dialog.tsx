@@ -1,12 +1,12 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 
+import { DateInput } from "@/components/shared/date-input";
 import { dateTimeLocalToIso, toDateTimeLocalValue } from "@/components/shared/datetime-local";
 import { FormError } from "@/components/shared/form-error";
 import { OptionSelect, type SelectOption } from "@/components/shared/option-select";
@@ -57,26 +57,6 @@ type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 };
-
-/** "Programar seguimiento" button that owns its dialog state (used by the prospect section). */
-export function NewFollowUpButton({
-  context,
-  size = "sm",
-}: {
-  context: FollowUpFormContext;
-  size?: "sm" | "default";
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <Button size={size} onClick={() => setOpen(true)}>
-        <Plus data-icon="inline-start" />
-        Programar seguimiento
-      </Button>
-      <FollowUpFormDialog context={context} open={open} onOpenChange={setOpen} />
-    </>
-  );
-}
 
 export function FollowUpFormDialog({ context, followUp, open, onOpenChange }: Props) {
   const isEdit = Boolean(followUp);
@@ -200,7 +180,7 @@ function FollowUpForm({
                 <FieldLabel htmlFor="fu-due" data-required>
                   Fecha y hora
                 </FieldLabel>
-                <Input
+                <DateInput
                   id="fu-due"
                   type="datetime-local"
                   min={minDueAt}

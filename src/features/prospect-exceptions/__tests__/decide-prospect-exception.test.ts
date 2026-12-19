@@ -13,6 +13,7 @@ const h = vi.hoisted(() => {
     request: null as Record<string, unknown> | null,
     /** Rows the conditional `update … where status = 'pending'` matches (0 = someone else won). */
     updatedRows: 1,
+    deletes: 0,
     sets: [] as Record<string, unknown>[],
     notices: [] as { userId: string; kind: string; body?: string | null }[],
     activity: [] as { action: string; metadata?: Record<string, unknown> }[],
@@ -36,7 +37,7 @@ vi.mock("@/features/notifications/services/notify", () => ({
 vi.mock("@/db/client", () => {
   const chain = (result: () => unknown) => {
     const q: Record<string, unknown> = {};
-    for (const m of ["from", "innerJoin", "where"]) q[m] = () => q;
+    for (const m of ["from", "innerJoin", "leftJoin", "where"]) q[m] = () => q;
     q.limit = async () => result();
     return q;
   };
@@ -52,6 +53,7 @@ vi.mock("@/db/client", () => {
       },
     }),
   };
+  Object.assign(tx, { delete: () => ({ where: async () => void h.deletes++ }) });
   return {
     db: {
       select: () => chain(() => (h.request ? [h.request] : [])),
@@ -61,6 +63,9 @@ vi.mock("@/db/client", () => {
 });
 
 import { decideProspectException } from "../actions/decide-prospect-exception";
+import { undoProspectExceptionApproval } from "../actions/undo-prospect-exception-approval";
+import { exceptionOutcome } from "../components/exception-lists";
+import type { ExceptionListItem } from "../queries/list-exceptions";
 
 const CENTRO = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const NORTE = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -99,6 +104,7 @@ beforeEach(() => {
     sellerName: "Valeria Ventas",
   };
   h.updatedRows = 1;
+  h.deletes = 0;
   h.sets.length = 0;
   h.notices.length = 0;
   h.activity.length = 0;
@@ -193,5 +199,66 @@ describe("a request the seller no longer needs (51)", () => {
     expect(notice?.title).toBe("Valeria Ventas: solicitud rechazada");
     expect(notice?.body).toContain("Primero completa tus vencidos");
     expect(notice?.readAt).toBeDefined();
+  });
+});
+
+describe("undoing an approval (U5)", () => {
+  const undo = { id: REQUEST_ID };
+  beforeEach(() => {
+    h.request = { ...h.request, branchName: "Centro", overdue: 2, reason: "Cliente en piso" };
+  });
+
+  it("goes back to pending, takes back the seller's notice and reopens the authorizers'", async () => {
+    expect(await undoProspectExceptionApproval(undo)).toMatchObject({ status: "success" });
+    expect(h.sets[0]).toMatchObject({ status: "pending", decidedByUserId: null, expiresAt: null });
+    expect(h.deletes).toBe(1);
+    expect(h.sets[1]).toMatchObject({
+      title: "Valeria Ventas solicita registrar un prospecto",
+      body: "Tiene 2 seguimientos vencidos (Centro). Motivo: Cliente en piso",
+      readAt: null,
+    });
+    expect(h.activity[0]?.action).toBe("prospect_exception.approval_undone");
+  });
+
+  it("is refused once used, expired or approved by someone else (no row matches)", async () => {
+    h.updatedRows = 0;
+    expect(await undoProspectExceptionApproval(undo)).toMatchObject({
+      error: { code: "BUSINESS_RULE" },
+    });
+    expect(h.deletes).toBe(0);
+    expect(h.activity).toHaveLength(0);
+  });
+
+  it("is NOT_FOUND for another branch and FORBIDDEN for a seller", async () => {
+    h.ctx = member("branch_manager", NORTE);
+    expect(await undoProspectExceptionApproval(undo)).toMatchObject({
+      error: { code: "NOT_FOUND" },
+    });
+    h.ctx = member("seller", CENTRO);
+    expect(await undoProspectExceptionApproval(undo)).toMatchObject({
+      error: { code: "FORBIDDEN" },
+    });
+  });
+});
+
+describe("exceptionOutcome()", () => {
+  const row = {
+    sellerName: "Arturo",
+    decidedByName: "Rafa",
+    rejectionReason: null,
+    usedAt: null,
+    expiresAt: END_OF_DAY_MX,
+  } as ExceptionListItem;
+
+  it("says who decided and how it ended", () => {
+    const at = (r: Partial<ExceptionListItem>) => exceptionOutcome({ ...row, ...r }, AFTERNOON);
+    expect(at({ status: "used", usedAt: new Date("2026-12-18T01:27:00Z") })).toMatch(
+      /^Aprobada por Rafa · usada por Arturo el 1[78] dic, \d\d:27$/,
+    );
+    expect(at({ status: "rejected", rejectionReason: "Completa los de ayer" })).toBe(
+      "Rechazada por Rafa: Completa los de ayer",
+    );
+    expect(at({ status: "approved" })).toContain("vigente");
+    expect(at({ status: "approved", expiresAt: new Date(0) })).toContain("venció sin usarse");
   });
 });

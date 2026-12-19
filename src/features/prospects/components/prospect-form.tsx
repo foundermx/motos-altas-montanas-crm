@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 
+import { DateInput } from "@/components/shared/date-input";
 import { useRouter } from "@/components/layout/navigation-progress";
 import { FormError } from "@/components/shared/form-error";
 import { OptionSelect, type SelectOption } from "@/components/shared/option-select";
@@ -25,6 +26,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { ActionError } from "@/lib/actions/action-result";
 import { applyFieldErrors } from "@/lib/forms/apply-field-errors";
+import { cn } from "@/lib/utils";
 
 import type {
   CreditStatus,
@@ -244,7 +246,7 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
     if (!next) return;
     pickTemperature(next);
     toast.info(
-      `${creditApproved(current) ? "Crédito aprobado" : "El crédito ya no está aprobado"}: el lead cambió automáticamente a ${temperatureLabels[next].label}`,
+      `${creditApproved(current) ? "Crédito aprobado" : "El crédito ya no está aprobado"}: el prospecto cambió automáticamente a ${temperatureLabels[next].label}`,
     );
   }
   const inactiveCurrent = (initial?.currentProducts ?? []).filter(
@@ -426,7 +428,7 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
                   <FieldLabel htmlFor="p-source" data-required>
-                    Origen del lead
+                    ¿Cómo llegó?
                   </FieldLabel>
                   <OptionSelect
                     id="p-source"
@@ -629,9 +631,9 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
                   >
                     Fecha estimada de compra
                   </FieldLabel>
-                  <Input
+                  <DateInput
                     id="p-purchase"
-                    type="date"
+
                     {...field}
                     value={field.value ?? ""}
                     aria-invalid={fieldState.invalid}
@@ -790,16 +792,19 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
                         type="button"
                         role="radio"
                         aria-checked={selected}
-                        variant={selected ? "default" : "outline"}
-                        size="sm"
+                        variant="outline"
+                        className={cn(
+                          selected &&
+                            "border-foreground bg-foreground text-background hover:bg-foreground/90 hover:text-background",
+                        )}
                         disabled={approved && t === "cold"}
                         onClick={() => pickTemperature(t)}
-                        style={
-                          selected
-                            ? { backgroundColor: temperatureLabels[t].color, color: "white" }
-                            : undefined
-                        }
                       >
+                        <span
+                          className="size-2.5 rounded-full"
+                          style={{ backgroundColor: temperatureLabels[t].color }}
+                          aria-hidden
+                        />
                         {temperatureLabels[t].label}
                       </Button>
                     );
@@ -823,7 +828,7 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
                 ) : null}
                 {approved ? (
                   <FieldDescription className="text-foreground font-medium">
-                    Con el crédito aprobado el lead es al menos {temperatureLabels.warm.label};{" "}
+                    Con el crédito aprobado el prospecto es al menos {temperatureLabels.warm.label};{" "}
                     {temperatureLabels.hot.label} pide además el enganche o apartado.
                   </FieldDescription>
                 ) : null}
@@ -849,12 +854,21 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
 
       <FormError error={serverError} />
 
-      <div className="flex justify-end gap-2">
-        {onCancel ? (
-          <Button type="button" variant="outline" onClick={onCancel} disabled={pending}>
-            Cancelar
-          </Button>
-        ) : null}
+      {/* Always in reach: the form is several screens long on a phone. */}
+      <div
+        className={cn(
+          "sticky bottom-0 z-10 flex justify-end gap-2 border-t py-3",
+          mode === "create" ? "-mx-4 -mb-4 bg-(--panel) px-4" : "bg-popover -mx-6 -mb-6 px-6",
+        )}
+      >
+        <Button
+          type="button"
+          variant="outline"
+          onClick={onCancel ?? (() => router.push("/prospects"))}
+          disabled={pending}
+        >
+          Cancelar
+        </Button>
         <SubmitButton pending={pending} disabled={nameMatches.length > 0 && !nameConfirmed}>
           {mode === "edit" ? "Guardar cambios" : "Crear prospecto"}
         </SubmitButton>

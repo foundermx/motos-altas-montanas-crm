@@ -54,6 +54,7 @@ export const ACTION_RETENTION: Record<ActivityAction, RetentionClass> = {
   "prospect_exception.requested": "permanent",
   "prospect_exception.approved": "permanent",
   "prospect_exception.rejected": "permanent",
+  "prospect_exception.approval_undone": "permanent",
   "interaction.created": "operational",
   "interaction.deleted": "operational",
   "follow_up.created": "operational",

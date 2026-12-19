@@ -1,13 +1,14 @@
 "use client";
 
-import { CalendarClock, Check, MoreHorizontal, Pencil, X } from "lucide-react";
+import { CalendarClock, MoreHorizontal, Pencil, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
+import { DateInput } from "@/components/shared/date-input";
 import { dateTimeLocalToIso, toDateTimeLocalValue } from "@/components/shared/datetime-local";
-import { OptionSelect } from "@/components/shared/option-select";
+import { PhoneLink } from "@/components/shared/phone-link";
 import { SubmitButton } from "@/components/shared/submit-button";
 import { UserAvatar } from "@/components/shared/user-avatar";
 import { Badge } from "@/components/ui/badge";
@@ -26,19 +27,19 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import type { ActionResult } from "@/lib/actions/action-result";
-import { formatDateTime, formatRelative } from "@/lib/utils/format";
+import { formatDateTime, formatDay, formatRelative, formatTime } from "@/lib/utils/format";
 import { cn } from "@/lib/utils";
 
 import { cancelFollowUp } from "../actions/cancel-follow-up";
-import { completeFollowUp } from "../actions/complete-follow-up";
 import { updateFollowUp } from "../actions/update-follow-up";
-import { MIN_COMPLETION_NOTE_LENGTH, MIN_OVERDUE_NOTE_LENGTH } from "../services/follow-up-limits";
+import { MIN_OVERDUE_NOTE_LENGTH } from "../services/follow-up-limits";
+import { CompleteFollowUpButton } from "./complete-follow-up-button";
+import { RemindFollowUpButton } from "./remind-follow-up-button";
 import { FollowUpFormDialog, type FollowUpFormContext } from "./follow-up-form-dialog";
-import { useInteractionTypes } from "./interaction-types-context";
+import { CancelFollowUpDialog, MinLengthHint } from "./cancel-follow-up-dialog";
 
 export type FollowUpItemData = {
   id: string;
@@ -55,10 +56,14 @@ export type FollowUpItemData = {
   /** Overdue flag computed on the server (pending && dueAt < now). */
   isOverdue: boolean;
   canManage: boolean;
+  /** Someone else's, seen by a manager: "Recordar" takes the place of "Completar". */
+  remindOnly: boolean;
   /** Seller + overdue, now or before a reschedule: complete with a note, or reschedule with a reason up to `rescheduleMaxDays`. */
   overdueLocked: boolean;
   rescheduleMaxDays: number;
   overdueReschedulesLeft: number;
+  /** Lead's stage, for the outcome's "Mover a…"; `null` when the actor can't see the lead. */
+  prospectStageId: string | null;
   /** Present in agenda views (links to the prospect). */
   prospect?: { id: string; name: string; phone: string | null } | null;
 };
@@ -68,6 +73,8 @@ type Props = {
   /** Needed for edit; omit when the item cannot be managed. */
   formContext?: FollowUpFormContext | null;
   compact?: boolean;
+  /** Off where every item is the reader's own. */
+  showAssignee?: boolean;
 };
 
 const STATUS_LABEL = {
@@ -76,11 +83,10 @@ const STATUS_LABEL = {
   cancelled: "Cancelado",
 } as const;
 
-export function FollowUpItem({ item, formContext, compact = false }: Props) {
+export function FollowUpItem({ item, formContext, compact = false, showAssignee = true }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [editOpen, setEditOpen] = useState(false);
-  const [completeOpen, setCompleteOpen] = useState(false);
   const [rescheduleOpen, setRescheduleOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
 
@@ -105,59 +111,68 @@ export function FollowUpItem({ item, formContext, compact = false }: Props) {
         "bg-card @container rounded-2xl border",
         compact ? "px-2.5 py-2 text-sm" : "px-4 py-3",
         !isPending && "opacity-70",
-        item.isOverdue &&
-          "border-destructive/40 bg-[color-mix(in_oklch,var(--destructive)_6%,var(--card))]",
       )}
     >
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        {!compact ? (
-          <span
-            className={cn(
-              "bg-card hidden size-10 shrink-0 items-center justify-center rounded-full border @sm:flex",
-              item.isOverdue ? "text-destructive" : "text-primary",
-            )}
-            aria-hidden
-          >
-            <CalendarClock className="size-5" />
-          </span>
-        ) : null}
+      <div
+        className={cn(
+          "flex flex-wrap items-start gap-x-3 gap-y-2",
+          !compact && "@lg:items-center @lg:gap-x-4",
+        )}
+      >
+        {/* When, first: the column the eye runs down. Red only means overdue. */}
+        <div
+          className={cn(
+            "shrink-0 leading-tight tabular-nums",
+            compact ? "w-full" : "w-14 @lg:w-24",
+            item.isOverdue && "text-destructive",
+          )}
+          title={formatDateTime(item.dueAt)}
+        >
+          <span className="font-semibold">{formatTime(item.dueAt)}</span>
+          {compact ? null : (
+            <span className={cn("block text-sm", !item.isOverdue && "text-muted-foreground")}>
+              {item.isOverdue ? <span className="sr-only">Vencido </span> : null}
+              {formatDay(item.dueAt)}
+            </span>
+          )}
+        </div>
         <div className="min-w-0 flex-[1_1_11rem]">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className={cn("font-medium", item.status === "cancelled" && "line-through")}>
               {item.title}
             </span>
-            {item.typeLabel ? <Badge variant="outline">{item.typeLabel}</Badge> : null}
+            {item.typeLabel && !compact ? <Badge variant="outline">{item.typeLabel}</Badge> : null}
             {!isPending ? <Badge variant="secondary">{STATUS_LABEL[item.status]}</Badge> : null}
           </div>
-          {item.prospect ? (
-            <Link href={`/prospects/${item.prospect.id}`} className="block hover:underline">
-              {item.prospect.name}
-              {item.prospect.phone ? (
-                <span className="text-muted-foreground"> · {item.prospect.phone}</span>
-              ) : null}
-            </Link>
-          ) : null}
-          <div className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-            <span
-              className={cn(
-                "inline-flex items-center gap-1",
-                item.isOverdue && "text-destructive font-medium",
-              )}
-            >
-              <CalendarClock className="size-4" />
-              {item.isOverdue
-                ? `Vencido · ${formatRelative(item.dueAt)}`
-                : formatDateTime(item.dueAt)}
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <UserAvatar
-                name={item.assignedUserName}
-                image={item.assignedUserImage}
-                className="size-5"
+          <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1">
+            {item.prospect ? (
+              <Link
+                href={`/prospects/${item.prospect.id}`}
+                className="text-foreground hover:underline"
+              >
+                {item.prospect.name}
+              </Link>
+            ) : null}
+            {item.prospect?.phone && !compact ? (
+              <PhoneLink
+                phone={item.prospect.phone}
+                name={item.prospect.name}
+                className="text-sm"
               />
-              {item.assignedUserName}
-            </span>
-            {item.completedAt ? <span>Completado {formatRelative(item.completedAt)}</span> : null}
+            ) : null}
+            {showAssignee ? (
+              <span className="inline-flex items-center gap-1 text-sm">
+                <UserAvatar
+                  name={item.assignedUserName}
+                  image={item.assignedUserImage}
+                  className="size-5"
+                />
+                {item.assignedUserName}
+              </span>
+            ) : null}
+            {item.completedAt ? (
+              <span className="text-sm">Completado {formatRelative(item.completedAt)}</span>
+            ) : null}
           </div>
           {item.notes && !compact ? (
             <p className="text-muted-foreground mt-1 text-sm whitespace-pre-wrap">{item.notes}</p>
@@ -166,18 +181,11 @@ export function FollowUpItem({ item, formContext, compact = false }: Props) {
 
         {item.canManage ? (
           <div className="ms-auto flex shrink-0 items-center gap-1">
-            {isPending ? (
-              <Button
-                size="icon-sm"
-                variant="outline"
-                aria-label="Completar"
-                title="Completar"
-                disabled={pending}
-                onClick={() => setCompleteOpen(true)}
-              >
-                <Check />
-              </Button>
-            ) : null}
+            {!isPending ? null : item.remindOnly ? (
+              <RemindFollowUpButton id={item.id} name={item.assignedUserName} />
+            ) : (
+              <CompleteFollowUpButton item={item} iconOnly={compact} />
+            )}
             {item.overdueLocked && item.overdueReschedulesLeft === 0 ? null : (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -234,23 +242,6 @@ export function FollowUpItem({ item, formContext, compact = false }: Props) {
         />
       ) : null}
 
-      {completeOpen ? (
-        <CompleteDialog
-          open={completeOpen}
-          onOpenChange={setCompleteOpen}
-          pending={pending}
-          overdue={item.overdueLocked}
-          needsType={!item.typeId}
-          onConfirm={(notes, typeId) =>
-            run(
-              () => completeFollowUp({ id: item.id, notes, typeId }),
-              "Seguimiento completado",
-              () => setCompleteOpen(false),
-            )
-          }
-        />
-      ) : null}
-
       {rescheduleOpen ? (
         <RescheduleDialog
           open={rescheduleOpen}
@@ -270,11 +261,9 @@ export function FollowUpItem({ item, formContext, compact = false }: Props) {
       ) : null}
 
       {cancelOpen ? (
-        <CompleteDialog
-          open={cancelOpen}
+        <CancelFollowUpDialog
           onOpenChange={setCancelOpen}
           pending={pending}
-          cancel
           onConfirm={(reason) =>
             run(
               () => cancelFollowUp({ id: item.id, reason }),
@@ -285,99 +274,6 @@ export function FollowUpItem({ item, formContext, compact = false }: Props) {
         />
       ) : null}
     </li>
-  );
-}
-
-/** Why the button is still disabled: the note needs a few characters. */
-function MinLengthHint({ length, min }: { length: number; min: number }) {
-  return (
-    <FieldDescription aria-live="polite">
-      {length >= min ? "Listo." : `Escribe al menos ${min} caracteres (llevas ${length}).`}
-    </FieldDescription>
-  );
-}
-
-function CompleteDialog({
-  open,
-  onOpenChange,
-  pending,
-  overdue = false,
-  cancel = false,
-  needsType = false,
-  onConfirm,
-}: {
-  open: boolean;
-  onOpenChange: (o: boolean) => void;
-  pending: boolean;
-  /** Completing logs an interaction: a follow-up without type asks for one (47). */
-  needsType?: boolean;
-  /** Past due: same rule, the wording asks what happened. */
-  overdue?: boolean;
-  /** Same dialog to cancel: the reason is mandatory and stays on the follow-up and in the log. */
-  cancel?: boolean;
-  onConfirm: (notes: string, typeId?: string) => void;
-}) {
-  const [notes, setNotes] = useState("");
-  const types = useInteractionTypes();
-  const askType = needsType && !cancel;
-  const [typeId, setTypeId] = useState("");
-  // Mirrors the server schemas: a note to complete, a reason to cancel.
-  const min = cancel ? MIN_OVERDUE_NOTE_LENGTH : MIN_COMPLETION_NOTE_LENGTH;
-  const noteOk = notes.trim().length >= min;
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{cancel ? "Cancelar seguimiento" : "Completar seguimiento"}</DialogTitle>
-          <DialogDescription>
-            {cancel
-              ? "No se borra: queda cancelado con tu motivo, visible en la bitácora."
-              : overdue
-                ? "Este seguimiento ya venció: escribe qué pasó. Queda registrado."
-                : "Escribe cómo fue: queda registrado en el seguimiento y como interacción."}
-          </DialogDescription>
-        </DialogHeader>
-        <Field>
-          <FieldLabel htmlFor="complete-notes" data-required>
-            {cancel ? "Motivo" : overdue ? "Qué pasó" : "Notas"}
-          </FieldLabel>
-          <Textarea
-            id="complete-notes"
-            rows={3}
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-          />
-          <MinLengthHint length={notes.trim().length} min={min} />
-        </Field>
-        {askType ? (
-          <Field>
-            <FieldLabel htmlFor="complete-type" data-required>
-              Tipo de interacción
-            </FieldLabel>
-            <OptionSelect
-              id="complete-type"
-              value={typeId}
-              onChange={setTypeId}
-              options={types}
-              placeholder="Selecciona el tipo"
-            />
-          </Field>
-        ) : null}
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>
-            {cancel ? "Volver" : "Cancelar"}
-          </Button>
-          <SubmitButton
-            type="button"
-            pending={pending}
-            disabled={!noteOk || (askType && !typeId)}
-            onClick={() => onConfirm(notes, askType ? typeId : undefined)}
-          >
-            {cancel ? "Cancelar seguimiento" : "Completar"}
-          </SubmitButton>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }
 
@@ -419,7 +315,7 @@ function RescheduleDialog({
         </DialogHeader>
         <Field>
           <FieldLabel htmlFor="reschedule-due">Fecha y hora</FieldLabel>
-          <Input
+          <DateInput
             id="reschedule-due"
             type="datetime-local"
             min={minDueAt}

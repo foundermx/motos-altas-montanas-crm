@@ -1,97 +1,13 @@
 import Link from "next/link";
 
-import { DataTableShell } from "@/components/shared/data-table-shell";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { StatusBadge } from "@/components/shared/status-badge";
 import { formatFolio, type TemperatureLabels } from "@/features/prospects/prospect-labels";
 import { cn } from "@/lib/utils";
 import { formatDate } from "@/lib/utils/format";
 
-import type {
-  CancellationItem,
-  SellerPerformanceRow,
-  TemperatureTransition,
-} from "../queries/get-team-performance";
+import type { CancellationItem, TemperatureTransition } from "../queries/get-team-performance";
 
 const RANK = { cold: 0, warm: 1, hot: 2 } as const;
-
-export function SellerPerformanceTable({
-  rows,
-  periodLabel,
-}: {
-  rows: SellerPerformanceRow[];
-  periodLabel: string;
-}) {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Desempeño por vendedor</CardTitle>
-        <CardDescription>
-          {periodLabel} · activos = leads abiertos hoy · vencidos = seguimientos pendientes
-          atrasados hoy
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        {rows.length === 0 ? (
-          <p className="text-muted-foreground py-6 text-center text-sm">
-            Sin actividad en el periodo
-          </p>
-        ) : (
-          <DataTableShell>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Vendedor</TableHead>
-                  <TableHead className="hidden md:table-cell">Sucursal</TableHead>
-                  <TableHead className="text-right">Activos</TableHead>
-                  <TableHead className="text-right">Creados</TableHead>
-                  <TableHead className="text-right">Ventas</TableHead>
-                  <TableHead className="text-right">Cancelados</TableHead>
-                  <TableHead className="hidden text-right sm:table-cell">
-                    Seguimientos hechos
-                  </TableHead>
-                  <TableHead className="text-right">Vencidos</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.map((r) => (
-                  <TableRow key={r.userId}>
-                    <TableCell className="font-medium">{r.name}</TableCell>
-                    <TableCell className="text-muted-foreground hidden md:table-cell">
-                      {r.branchName ?? "—"}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">{r.open}</TableCell>
-                    <TableCell className="text-right tabular-nums">{r.created}</TableCell>
-                    <TableCell className="text-right tabular-nums">{r.converted}</TableCell>
-                    <TableCell className="text-right tabular-nums">{r.cancelled}</TableCell>
-                    <TableCell className="hidden text-right tabular-nums sm:table-cell">
-                      {r.completedFollowUps}
-                    </TableCell>
-                    <TableCell
-                      className={cn(
-                        "text-right tabular-nums",
-                        r.overdueFollowUps > 0 && "text-destructive font-medium",
-                      )}
-                    >
-                      {r.overdueFollowUps}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </DataTableShell>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
 
 /** Temperature moves in the period, upgrades first (e.g. "Frío → Tibio · 12"). */
 export function TemperatureTransitionsList({
@@ -112,11 +28,9 @@ export function TemperatureTransitionsList({
           return (
             <li key={`${t.from}-${t.to}`} className="flex items-center justify-between text-sm">
               <span>
-                <span style={{ color: labels[t.from].color }}>{labels[t.from].label}</span>
-                <span className={cn("mx-1.5", up ? "text-emerald-600" : "text-destructive")}>
-                  {up ? "↑" : "↓"}
-                </span>
-                <span style={{ color: labels[t.to].color }}>{labels[t.to].label}</span>
+                <StatusBadge label={labels[t.from].label} color={labels[t.from].color} size="sm" />
+                <span className={cn("mx-1.5", "text-muted-foreground")}>{up ? "↑" : "↓"}</span>
+                <StatusBadge label={labels[t.to].label} color={labels[t.to].color} size="sm" />
               </span>
               <span className="font-medium tabular-nums">{t.count}</span>
             </li>

@@ -14,8 +14,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EntityActivityList } from "@/features/audit-log/components/entity-activity-list";
 import { ProspectFollowUpsSection } from "@/features/follow-ups/components/prospect-follow-ups-section";
 import { ProspectInteractionsSection } from "@/features/interactions/components/prospect-interactions-section";
+import { LeadTabs } from "@/features/prospects/components/lead-tabs";
 import { ProspectDetailActions } from "@/features/prospects/components/prospect-detail-actions";
 import { ProspectInfoCards } from "@/features/prospects/components/prospect-info-cards";
+import { ProspectQuickActions } from "@/features/prospects/components/prospect-quick-actions";
 import { getProspectDetail } from "@/features/prospects/queries/get-prospect-detail";
 import { productLabel } from "@/features/products/product-label";
 import { formatFolio } from "@/features/prospects/prospect-labels";
@@ -139,34 +141,43 @@ export default async function ProspectDetailPage(props: PageProps<"/prospects/[i
             )
           }
         />
-        <ProspectInfoCards prospect={prospect} />
-
-        <div className="grid gap-4 xl:grid-cols-2">
-          <Suspense fallback={<SectionSkeleton title="Interacciones" />}>
-            <ProspectInteractionsSection
-              prospectId={prospect.id}
-              createdAt={prospect.createdAt}
-              stageId={prospect.stageId}
-              canEdit={canEdit}
-            />
+        {canEdit ? (
+          <Suspense
+            fallback={
+              <Skeleton className="mx-5 hidden h-11 w-full max-w-md rounded-full md:block" />
+            }
+          >
+            <ProspectQuickActions prospect={prospect} />
           </Suspense>
-          <Suspense fallback={<SectionSkeleton title="Seguimientos" />}>
-            <ProspectFollowUpsSection prospectId={prospect.id} canEdit={canEdit} />
-          </Suspense>
-        </div>
-
-        {can(ctx, "activity_log:view") ? (
-          <Card>
-            <CardHeader>
-              <CardTitle>Historial de cambios</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <Suspense fallback={<Skeleton className="h-24 w-full" />}>
-                <EntityActivityList entityType="prospect" entityId={prospect.id} limit={20} />
-              </Suspense>
-            </CardContent>
-          </Card>
         ) : null}
+        <LeadTabs
+          data={<ProspectInfoCards prospect={prospect} />}
+          activity={
+            <>
+              <div className="grid gap-4 xl:grid-cols-2">
+                <Suspense fallback={<SectionSkeleton title="Interacciones" />}>
+                  <ProspectInteractionsSection prospectId={prospect.id} canEdit={canEdit} />
+                </Suspense>
+                <Suspense fallback={<SectionSkeleton title="Seguimientos" />}>
+                  <ProspectFollowUpsSection prospectId={prospect.id} canEdit={canEdit} />
+                </Suspense>
+              </div>
+
+              {can(ctx, "activity_log:view") ? (
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Historial de cambios</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <Suspense fallback={<Skeleton className="h-24 w-full" />}>
+                      <EntityActivityList entityType="prospect" entityId={prospect.id} limit={20} />
+                    </Suspense>
+                  </CardContent>
+                </Card>
+              ) : null}
+            </>
+          }
+        />
       </div>
     </>
   );

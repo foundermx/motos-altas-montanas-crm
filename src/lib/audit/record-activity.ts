@@ -46,6 +46,7 @@ export type ActivityAction =
   | "prospect_exception.requested"
   | "prospect_exception.approved"
   | "prospect_exception.rejected"
+  | "prospect_exception.approval_undone"
   | "interaction.created"
   | "interaction.deleted"
   | "follow_up.created"

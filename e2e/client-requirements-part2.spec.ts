@@ -14,8 +14,7 @@ test.describe("requerimientos del cliente (parte 2)", () => {
     // A lead leaves Nuevo (cancelling included) only with a logged interaction.
     await page.getByRole("button", { name: "Registrar interacción" }).click();
     const logDialog = page.getByRole("dialog");
-    await logDialog.getByLabel("Tipo").click();
-    await page.getByRole("option", { name: "Llamada" }).click();
+    await logDialog.getByRole("radio", { name: "Llamada" }).click();
     await logDialog.getByRole("button", { name: "Registrar", exact: true }).click();
     await expect(logDialog).toBeHidden();
 
@@ -43,7 +42,7 @@ test.describe("requerimientos del cliente (parte 2)", () => {
     await expect(page.getByText("Temperaturas actualizadas")).toBeVisible();
 
     await page.goto("/prospects?temperature=cold");
-    await expect(page.getByText("Frío E2E").first()).toBeVisible();
+    await expect(page.getByRole("table").getByText("Frío E2E").first()).toBeVisible();
 
     // Restore the default so other runs see the seed names.
     await page.goto("/catalogs?tab=temperatures");

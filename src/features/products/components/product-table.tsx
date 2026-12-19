@@ -1,6 +1,7 @@
 "use client";
 
-import { Bike, MoreHorizontal, Package, Pencil, Plus, Power } from "lucide-react";
+import { MoreHorizontal, Package, Pencil, Plus, Power } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -21,8 +22,10 @@ import { formatCurrency } from "@/lib/utils/format";
 
 import { setProductActive } from "../actions/set-product-active";
 import type { ProductListItem, ProductListResult } from "../queries/list-products";
+import { InterestedLink } from "./interested-link";
 import { ProductFilters } from "./product-filters";
 import { ProductFormSheet, type ProductFormData } from "./product-form-sheet";
+import { ProductSilhouette } from "./product-silhouette";
 
 type Props = {
   result: ProductListResult;
@@ -117,17 +120,20 @@ export function ProductTable({
               <li key={p.id} className={p.isActive ? undefined : "opacity-60"}>
                 <Card
                   size="sm"
-                  className="stat-glow h-full inset-shadow-(--stat-rim) [--tone:var(--primary)]"
+                  className="hover:bg-accent/40 has-[a:focus-visible]:ring-ring relative h-full transition-colors"
                 >
                   <CardContent className="flex h-full flex-col gap-4">
+                    <ProductSilhouette name={p.name} className="h-32" />
                     <div className="flex items-start gap-3">
-                      <span className="bg-card text-primary flex size-11 shrink-0 items-center justify-center rounded-full border">
-                        <Bike className="size-5" aria-hidden />
-                      </span>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-lg font-medium" title={p.name}>
+                        {/* The whole card opens the detail; the other controls sit above this. */}
+                        <Link
+                          href={`/products/${p.id}`}
+                          className="block truncate text-lg font-medium outline-none after:absolute after:inset-0"
+                          title={p.name}
+                        >
                           {p.name}
-                        </p>
+                        </Link>
                         <p className="text-muted-foreground truncate text-sm">
                           {[p.brand, p.model, p.year].filter(Boolean).join(" · ") || "—"}
                         </p>
@@ -138,7 +144,7 @@ export function ProductTable({
                             <Button
                               variant="ghost"
                               size="icon-sm"
-                              className="-mt-1 -mr-1"
+                              className="relative z-10 -mt-1 -mr-1"
                               aria-label="Acciones"
                             >
                               <MoreHorizontal />
@@ -164,15 +170,12 @@ export function ProductTable({
                       {formatCurrency(p.price, currency)}
                     </p>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-muted-foreground text-sm">
-                        {p.interestedCount}{" "}
-                        {p.interestedCount === 1
-                          ? "prospecto interesado"
-                          : "prospectos interesados"}
-                      </span>
-                      <Badge variant={p.isActive ? "secondary" : "outline"}>
-                        {p.isActive ? "Activo" : "Inactivo"}
-                      </Badge>
+                      <InterestedLink
+                        productId={p.id}
+                        count={p.interestedCount}
+                        className="relative z-10"
+                      />
+                      {p.isActive ? null : <Badge variant="outline">Inactivo</Badge>}
                     </div>
                   </CardContent>
                 </Card>

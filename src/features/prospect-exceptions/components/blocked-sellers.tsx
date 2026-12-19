@@ -1,9 +1,11 @@
-import { AlarmClock } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 
+import { PhoneLink } from "@/components/shared/phone-link";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { UserAvatar } from "@/components/shared/user-avatar";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { formatDateTime, formatRelative } from "@/lib/utils/format";
 
 import type { BlockedSeller } from "../queries/list-blocked-sellers";
@@ -12,9 +14,9 @@ import type { BlockedSeller } from "../queries/list-blocked-sellers";
 const MAX_SHOWN = 5;
 
 const ACCESS: Record<BlockedSeller["access"], { label: string; color: string }> = {
-  blocked: { label: "Bloqueado", color: "#ef4444" },
-  requested: { label: "Bloqueado · pidió autorización", color: "#f59e0b" },
-  authorized: { label: "Autorizado: 1 alta hoy", color: "#22c55e" },
+  blocked: { label: "Bloqueado", color: "var(--destructive)" },
+  requested: { label: "Bloqueado · pidió autorización", color: "var(--temp-warm)" },
+  authorized: { label: "Autorizado: 1 alta hoy", color: "var(--success)" },
 };
 
 /** Who is blocked from registering prospects right now, and the overdue follow-ups behind it. */
@@ -27,77 +29,77 @@ export function BlockedSellers({ sellers }: { sellers: BlockedSeller[] }) {
     );
   }
   return (
-    <ul className="grid gap-4 lg:grid-cols-2">
-      {sellers.map((s) => (
-        <li key={s.userId} className="min-w-0">
-          <SellerCard seller={s} />
-        </li>
-      ))}
-    </ul>
+    <Card>
+      <CardContent>
+        <ul className="divide-y">
+          {sellers.map((s) => (
+            <SellerRow key={s.userId} seller={s} />
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
   );
 }
 
-function SellerCard({ seller: s }: { seller: BlockedSeller }) {
+function SellerRow({ seller: s }: { seller: BlockedSeller }) {
   const shown = s.followUps.slice(0, MAX_SHOWN);
   return (
-    <Card className="h-full" data-testid="blocked-seller">
-      <CardHeader className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <UserAvatar name={s.name} image={s.image} className="size-10" />
-          <div className="min-w-0">
-            <CardTitle className="truncate">{s.name}</CardTitle>
-            <CardDescription>
-              {s.branchName ? `${s.branchName} · ` : ""}
-              <span className="text-destructive font-medium">
-                {s.overdueCount === 1
-                  ? "1 seguimiento vencido"
-                  : `${s.overdueCount} seguimientos vencidos`}
-              </span>
-            </CardDescription>
-          </div>
+    <li data-testid="blocked-seller" className="py-3 first:pt-0 last:pb-0">
+      <Collapsible>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <UserAvatar name={s.name} image={s.image} className="size-9" />
+          <span className="font-medium">{s.name}</span>
+          <StatusBadge label={ACCESS[s.access].label} color={ACCESS[s.access].color} size="sm" />
+          <CollapsibleTrigger className="group text-destructive ms-auto inline-flex min-h-11 items-center gap-1 font-medium hover:underline">
+            Ver {s.overdueCount === 1 ? "1 vencido" : `${s.overdueCount} vencidos`}
+            <ChevronDown
+              className="size-4 transition-transform group-data-[state=open]:rotate-180"
+              aria-hidden
+            />
+          </CollapsibleTrigger>
         </div>
-        <StatusBadge label={ACCESS[s.access].label} color={ACCESS[s.access].color} size="sm" />
-      </CardHeader>
-      <CardContent className="flex flex-col gap-2.5">
-        {shown.length > 0 ? (
-          <ul className="flex flex-col gap-2.5">
+        <CollapsibleContent className="flex flex-col gap-2 pt-2 md:ps-12">
+          <ul className="divide-y">
             {shown.map((f) => (
-              <li key={f.id} className="flex items-start gap-3 rounded-2xl border px-4 py-3">
-                <AlarmClock className="text-destructive mt-0.5 size-5 shrink-0" aria-hidden />
+              <li key={f.id} className="flex items-center gap-3 py-2">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate">{f.title}</p>
-                  <p className="text-muted-foreground truncate text-sm">
+                  <p className="truncate">
+                    {f.title} ·{" "}
                     <Link href={`/prospects/${f.prospectId}`} className="hover:underline">
                       {f.prospectName}
                     </Link>
                   </p>
-                  <p
-                    className="text-destructive text-sm font-medium"
-                    title={formatDateTime(f.dueAt)}
-                  >
-                    Vencido · {formatRelative(f.dueAt)}
+                  <p className="text-destructive text-sm" title={formatDateTime(f.dueAt)}>
+                    Venció {formatRelative(f.dueAt)}
                   </p>
                 </div>
+                {f.prospectPhone ? (
+                  <PhoneLink
+                    phone={f.prospectPhone}
+                    name={f.prospectName}
+                    className="text-muted-foreground text-sm max-sm:[&>a]:hidden"
+                  />
+                ) : null}
               </li>
             ))}
           </ul>
-        ) : null}
-        {s.hiddenCount > 0 ? (
-          <p className="text-muted-foreground text-sm">
-            {s.hiddenCount === 1
-              ? "1 vencido es de un prospecto de otra sucursal."
-              : `${s.hiddenCount} vencidos son de prospectos de otra sucursal.`}
-          </p>
-        ) : null}
-        {s.followUps.length > shown.length ? (
-          <Link
-            href={`/follow-ups?status=overdue&assignedUserId=${encodeURIComponent(s.userId)}`}
-            className="text-(--primary-text) hover:underline"
-          >
-            Ver los {s.followUps.length} en Seguimientos
-          </Link>
-        ) : null}
-      </CardContent>
-    </Card>
+          {s.hiddenCount > 0 ? (
+            <p className="text-muted-foreground text-sm">
+              {s.hiddenCount === 1
+                ? "1 vencido es de un prospecto de otra sucursal."
+                : `${s.hiddenCount} vencidos son de prospectos de otra sucursal.`}
+            </p>
+          ) : null}
+          {s.followUps.length > shown.length ? (
+            <Link
+              href={`/follow-ups?status=overdue&assignedUserId=${encodeURIComponent(s.userId)}`}
+              className="font-medium underline-offset-4 hover:underline"
+            >
+              Ver los {s.followUps.length} en Seguimientos
+            </Link>
+          ) : null}
+        </CollapsibleContent>
+      </Collapsible>
+    </li>
   );
 }

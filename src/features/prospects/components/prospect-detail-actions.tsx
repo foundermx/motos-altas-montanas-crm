@@ -23,7 +23,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Field, FieldLabel } from "@/components/ui/field";
 import {
   Sheet,
   SheetContent,
@@ -34,15 +34,15 @@ import {
 import type { PaymentInstrument } from "@/db/schema/prospects";
 import { formatDate } from "@/lib/utils/format";
 
-import { assignProspect } from "../actions/assign-prospect";
 import { changeProspectStage } from "../actions/change-prospect-stage";
 import { DeleteProspectDialog } from "./delete-prospect-dialog";
 import { deleteProspect } from "../actions/delete-prospect";
 import { transferProspectBranch } from "../actions/transfer-prospect-branch";
-import { assigneeLabel, blockedAssigneeWarning } from "../services/assignee-rules";
+import { assigneeLabel } from "../services/assignee-rules";
 import { CANCEL_FORBIDDEN_MESSAGE } from "../services/cancel-rules";
 import { REOPEN_FORBIDDEN_MESSAGE, stageConversionBlocker } from "../services/convert-rules";
 import { NEEDS_CONTACT_MESSAGE } from "../services/stage-history-rules";
+import { AssignDialog } from "./assign-dialog";
 import { CancelProspectDialog } from "./cancel-prospect-dialog";
 import { ProspectForm, type ProspectFormInitial, type ProspectFormOptions } from "./prospect-form";
 
@@ -258,22 +258,16 @@ export function ProspectDetailActions({
 
       {assignOpen ? (
         <AssignDialog
-          open={assignOpen}
-          onOpenChange={setAssignOpen}
-          pending={pending}
-          current={prospect.assignedUserId ?? ""}
-          assignees={assigneesFor(options, prospect.branchId)}
-          warningFor={(id) => blockedAssigneeWarning(options.assignees.find((a) => a.id === id))}
-          onConfirm={(assignedUserId) =>
-            run(
-              () => assignProspect({ id: prospect.id, assignedUserId }),
-              "Responsable actualizado",
-              () => {
-                setAssignOpen(false);
-                router.refresh();
-              },
-            )
-          }
+          leads={[
+            {
+              id: prospect.id,
+              name: prospect.fullName,
+              branchId: prospect.branchId,
+              assignedUserId: prospect.assignedUserId,
+            },
+          ]}
+          assignees={options.assignees}
+          onClose={() => setAssignOpen(false)}
         />
       ) : null}
 
@@ -371,67 +365,6 @@ export function ProspectDetailActions({
         }
       />
     </div>
-  );
-}
-
-function AssignDialog({
-  open,
-  onOpenChange,
-  pending,
-  current,
-  assignees,
-  warningFor,
-  onConfirm,
-}: {
-  open: boolean;
-  onOpenChange: (o: boolean) => void;
-  pending: boolean;
-  current: string;
-  assignees: SelectOption[];
-  /** Overdue warning for the picked seller (43), `null` when none. */
-  warningFor: (assignedUserId: string) => string | null;
-  onConfirm: (assignedUserId: string) => void;
-}) {
-  const [value, setValue] = useState(current);
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Asignar vendedor</DialogTitle>
-          <DialogDescription>
-            Solo se muestran miembros de la sucursal del prospecto.
-          </DialogDescription>
-        </DialogHeader>
-        <Field>
-          <FieldLabel htmlFor="assign-user">Responsable</FieldLabel>
-          <OptionSelect
-            id="assign-user"
-            value={value}
-            onChange={setValue}
-            options={assignees}
-            placeholder="Selecciona vendedor"
-          />
-          {value && value !== current && warningFor(value) ? (
-            <FieldDescription className="text-foreground font-medium">
-              {warningFor(value)}
-            </FieldDescription>
-          ) : null}
-        </Field>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>
-            Cancelar
-          </Button>
-          <SubmitButton
-            type="button"
-            pending={pending}
-            disabled={!value}
-            onClick={() => onConfirm(value)}
-          >
-            Guardar
-          </SubmitButton>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }
 

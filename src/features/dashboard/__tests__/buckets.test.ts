@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { bucketKey, chooseBucket, enumerateBuckets, fillBuckets } from "../lib/buckets";
-import { conversionCaption, conversionRate } from "../lib/metrics";
+import { conversionRate } from "../lib/metrics";
 
 const range = (from: Date, to: Date) => ({ from, to });
 
@@ -59,14 +59,5 @@ describe("conversionRate()", () => {
     expect(conversionRate(1, 3)).toBe(33.3);
     expect(conversionRate(2, 8)).toBe(25);
     expect(conversionRate(0, 10)).toBe(0);
-  });
-});
-
-describe("conversionCaption()", () => {
-  it("says how many of the period's prospects are already a sale", () => {
-    expect(conversionCaption(1, 4)).toBe("1 de 4 prospectos del periodo ya es venta");
-    expect(conversionCaption(2, 4)).toBe("2 de 4 prospectos del periodo ya son venta");
-    expect(conversionCaption(1, 1)).toBe("1 de 1 prospecto del periodo ya es venta");
-    expect(conversionCaption(0, 0)).toBe("Sin prospectos creados en el periodo");
   });
 });

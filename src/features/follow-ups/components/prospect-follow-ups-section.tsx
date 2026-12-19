@@ -2,10 +2,11 @@ import { CalendarCheck } from "lucide-react";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { getCatalogOptions } from "@/features/catalogs/queries/get-catalog-options";
 import { getStageRowOrThrow } from "@/features/catalogs/queries/get-stage-or-throw";
+import { ContactCatalogProvider } from "@/features/interactions/components/contact-catalog-context";
+import { getContactCatalog } from "@/features/interactions/queries/get-contact-catalog";
 import { getProspectOrThrow } from "@/features/prospects/queries/get-prospect-or-throw";
 import { getAssignableUsers } from "@/features/users/queries/get-assignable-users";
 import { getDataScope } from "@/lib/permissions/scope";
@@ -13,6 +14,7 @@ import { requireTenantContext } from "@/lib/tenant/get-tenant-context";
 
 import { overdueCutoff } from "../queries/count-overdue-follow-ups";
 import { listProspectFollowUps } from "../queries/list-prospect-follow-ups";
+import { remindsOnly } from "../services/agenda-item-data";
 import { isOverdue } from "../services/bucket-follow-ups";
 import {
   closedLeadFollowUpMessage,
@@ -20,8 +22,7 @@ import {
   overdueReschedulesLeft,
   tenantFollowUpRescheduleDays,
 } from "../services/follow-up-limits";
-import { NewFollowUpButton, type FollowUpFormContext } from "./follow-up-form-dialog";
-import { InteractionTypesProvider } from "./interaction-types-context";
+import type { FollowUpFormContext } from "./follow-up-form-dialog";
 import { FollowUpItem, type FollowUpItemData } from "./follow-up-item";
 
 /**
@@ -37,9 +38,9 @@ export async function ProspectFollowUpsSection({
 }) {
   const ctx = await requireTenantContext();
   const prospect = await getProspectOrThrow(ctx, prospectId);
-  const [rows, types, assignees, stage] = await Promise.all([
+  const [rows, catalog, assignees, stage] = await Promise.all([
     listProspectFollowUps(ctx, prospectId),
-    canEdit ? getCatalogOptions(ctx, "interaction_type") : Promise.resolve([]),
+    getContactCatalog(ctx),
     canEdit ? getAssignableUsers(ctx, prospect.branchId) : Promise.resolve([]),
     getStageRowOrThrow(ctx, prospect.stageId),
   ]);
@@ -49,7 +50,7 @@ export async function ProspectFollowUpsSection({
   const formContext: FollowUpFormContext | null = canEdit
     ? {
         prospectId,
-        types: types.map((t) => ({ value: t.id, label: t.label })),
+        types: catalog.types.map((t) => ({ value: t.id, label: t.label })),
         assignees: assignees.map((u) => ({ value: u.id, label: u.name })),
         defaultAssigneeId:
           prospect.assignedUserId && assignees.some((u) => u.id === prospect.assignedUserId)
@@ -75,6 +76,8 @@ export async function ProspectFollowUpsSection({
     assignedUserImage: r.assignedUserImage,
     isOverdue: r.status === "pending" && isOverdue(r.dueAt, now),
     canManage: canEdit,
+    remindOnly: remindsOnly(ctx, r.assignedUserId),
+    prospectStageId: prospect.stageId,
     overdueLocked: isOverdueLocked(ctx, r, cutoff),
     rescheduleMaxDays,
     overdueReschedulesLeft: overdueReschedulesLeft(r.overdueRescheduleCount),
@@ -91,11 +94,6 @@ export async function ProspectFollowUpsSection({
             {pendingItems.length}
           </Badge>
         </CardTitle>
-        {formContext && !closed ? (
-          <CardAction>
-            <NewFollowUpButton context={formContext} />
-          </CardAction>
-        ) : null}
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         {pendingItems.length === 0 ? (
@@ -108,13 +106,13 @@ export async function ProspectFollowUpsSection({
             className="py-6"
           />
         ) : (
-          <InteractionTypesProvider types={formContext?.types ?? []}>
+          <ContactCatalogProvider catalog={catalog}>
             <ul className="flex flex-col gap-2.5">
               {pendingItems.map((item) => (
                 <FollowUpItem key={item.id} item={item} formContext={formContext} />
               ))}
             </ul>
-          </InteractionTypesProvider>
+          </ContactCatalogProvider>
         )}
         {doneItems.length > 0 ? (
           <Collapsible>

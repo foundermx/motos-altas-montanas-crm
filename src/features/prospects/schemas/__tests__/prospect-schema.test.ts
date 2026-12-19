@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  assignProspectSchema,
+  assignProspectsSchema,
   createProspectSchema,
   deleteProspectSchema,
   prospectFormSchema,
@@ -35,7 +35,7 @@ describe("createProspectSchema — required fields", () => {
       products: [{ productId: "", quantity: 1 }],
     });
     expect(r.error?.issues.map((i) => i.message)).toEqual([
-      "Origen del lead es requerido",
+      "Elige cómo llegó",
       "Moto de interés es requerida",
     ]);
   });
@@ -236,9 +236,15 @@ describe("updateProspectSchema", () => {
 
 describe("assign / transfer / delete schemas", () => {
   it("assign requires a responsible (no null, no empty string)", () => {
-    expect(assignProspectSchema.safeParse({ id: UUID, assignedUserId: null }).success).toBe(false);
-    expect(assignProspectSchema.safeParse({ id: UUID, assignedUserId: "u1" }).success).toBe(true);
-    expect(assignProspectSchema.safeParse({ id: UUID, assignedUserId: "" }).success).toBe(false);
+    expect(assignProspectsSchema.safeParse({ ids: [UUID], assignedUserId: null }).success).toBe(
+      false,
+    );
+    expect(assignProspectsSchema.safeParse({ ids: [UUID], assignedUserId: "u1" }).success).toBe(
+      true,
+    );
+    expect(assignProspectsSchema.safeParse({ ids: [UUID], assignedUserId: "" }).success).toBe(
+      false,
+    );
   });
   it("transfer requires a branch and a responsible", () => {
     expect(transferProspectBranchSchema.safeParse({ id: UUID }).success).toBe(false);

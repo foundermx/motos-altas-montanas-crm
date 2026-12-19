@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { toDateTimeLocalValue } from "@/components/shared/datetime-local";
-
 import {
   createInteractionSchema,
-  interactionFormSchema,
   isNotFarFuture,
   MAX_FUTURE_MS,
 } from "../schemas/interaction-schema";
@@ -51,18 +48,6 @@ describe("createInteractionSchema", () => {
     ).toBe(false);
     expect(
       createInteractionSchema.safeParse({ prospectId: P, typeId: T, occurredAt: "x" }).success,
-    ).toBe(false);
-  });
-});
-
-describe("interactionFormSchema (client)", () => {
-  it("rejects a datetime-local value in the far future", () => {
-    // What the form holds two hours from now (business time zone, like the input).
-    const local = toDateTimeLocalValue(new Date(Date.now() + 2 * 60 * 60_000));
-    expect(interactionFormSchema.safeParse({ typeId: T, occurredAt: local }).success).toBe(false);
-    expect(interactionFormSchema.safeParse({ typeId: T, occurredAt: "" }).success).toBe(false);
-    expect(
-      interactionFormSchema.safeParse({ typeId: "", occurredAt: "2026-01-01T10:00" }).success,
     ).toBe(false);
   });
 });
