@@ -12,7 +12,11 @@ import { revokeUserSessions } from "@/lib/auth/revoke-user-sessions";
 
 import { countActiveAdmins, getMembershipOrThrow } from "../queries/get-membership-or-throw";
 import { setMembershipActiveSchema } from "../schemas/user-schema";
-import { countUserWork, transferUserWork } from "../services/transfer-user-work";
+import {
+  closePendingRequests,
+  getUserWork,
+  transferUserWork,
+} from "../services/transfer-user-work";
 import {
   assertCanSetMembershipActive,
   assertNotLastActiveAdmin,
@@ -21,8 +25,8 @@ import {
 /**
  * Only `users:set_active` (admin, supervisor) may do this — never branch managers.
  * Memberships are deactivated, never deleted (prospects/activity reference them).
- * Deactivating revokes every session of the user. Whoever still owns live prospects or pending
- * follow-ups must hand them to someone (`transferToUserId`): nothing is left without a responsible.
+ * Deactivating revokes every session of the user. Whoever still owns open leads or pending
+ * follow-ups must hand them to someone (`transferTo`): nothing is left without a responsible.
  */
 export async function setMembershipActive(input: unknown) {
   return runAction(
@@ -30,6 +34,7 @@ export async function setMembershipActive(input: unknown) {
       schema: setMembershipActiveSchema,
       permission: "users:set_active",
       handler: async ({ input, ctx }) => {
+        const transferTo = input.transferTo ?? [];
         const before = await getMembershipOrThrow(ctx, input.id);
         assertCanSetMembershipActive(ctx, before);
         if (before.isActive === input.isActive) {
@@ -42,20 +47,21 @@ export async function setMembershipActive(input: unknown) {
             next: { role: before.role, isActive: false },
             activeAdminCount: await countActiveAdmins(ctx),
           });
-          if (!input.transferToUserId) {
-            const work = await countUserWork(db, ctx, before.userId);
-            if (work.prospects > 0 || work.followUps > 0) {
-              const message = `Tiene ${work.prospects} prospecto(s) y ${work.followUps} seguimiento(s) pendiente(s): elige a quién transferirlos`;
-              throw AppError.validation(message, { transferToUserId: [message] });
+          if (transferTo.length === 0) {
+            const work = await getUserWork(db, ctx, before.userId);
+            if (work.leads.length > 0 || work.followUps > 0) {
+              const message = `Tiene ${work.leads.length} prospecto(s) activo(s) y ${work.followUps} seguimiento(s) pendiente(s): elige a quién pasárselos`;
+              throw AppError.validation(message, { transferTo: [message] });
             }
           }
         }
 
         const transferred = await db.transaction(async (tx) => {
           const transfer =
-            !input.isActive && input.transferToUserId
-              ? await transferUserWork(tx, ctx, before.userId, input.transferToUserId)
+            !input.isActive && transferTo.length > 0
+              ? await transferUserWork(tx, ctx, before.userId, transferTo, "user_deactivated")
               : null;
+          if (!input.isActive) await closePendingRequests(tx, ctx, before.userId);
           await tx
             .update(memberships)
             .set({ isActive: input.isActive })
@@ -73,8 +79,8 @@ export async function setMembershipActive(input: unknown) {
               role: before.role,
               ...(transfer
                 ? {
-                    transferredTo: input.transferToUserId,
-                    transferredToName: transfer.targetName,
+                    transferredTo: transferTo,
+                    transferredToName: transfer.targetNames.join(", "),
                     transferredProspects: transfer.prospects,
                     transferredFollowUps: transfer.followUps,
                   }

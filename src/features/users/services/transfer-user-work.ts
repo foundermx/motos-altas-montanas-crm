@@ -1,34 +1,48 @@
 import "server-only";
 
-import { and, count, eq, isNull, ne } from "drizzle-orm";
+import { and, asc, count, eq, inArray } from "drizzle-orm";
 
 import type { DbExecutor } from "@/db/client";
+import { users } from "@/db/schema/auth";
 import { followUps } from "@/db/schema/follow-ups";
 import { memberships } from "@/db/schema/memberships";
+import { prospectCreationExceptions } from "@/db/schema/prospect-creation-exceptions";
 import { prospects } from "@/db/schema/prospects";
+import { isOpenLead } from "@/features/dashboard/queries/shared";
 import { recordActivity } from "@/lib/audit";
 import { AppError } from "@/lib/errors/app-error";
-import { isBranchScopedRole } from "@/lib/permissions/roles";
 import type { TenantContext } from "@/lib/tenant/types";
 import { fullName } from "@/lib/utils/format";
 
-/** Live prospects and pending follow-ups a member still owns (must be handed over before a baja). */
-export async function countUserWork(
+import { splitPortfolio, type PortfolioLead } from "./split-portfolio";
+
+export type UserWork = {
+  /** Open leads, in the order they are shared. Sold and lost ones stay as their history. */
+  leads: PortfolioLead[];
+  followUps: number;
+  pendingRequests: number;
+};
+
+/** What a member has in their name: what has to be handed over before a baja. */
+export async function getUserWork(
   executor: DbExecutor,
   ctx: TenantContext,
   userId: string,
-): Promise<{ prospects: number; followUps: number }> {
-  const [[p], [f]] = await Promise.all([
+): Promise<UserWork> {
+  const t = prospectCreationExceptions;
+  const [leads, [f], [r]] = await Promise.all([
     executor
-      .select({ total: count() })
+      .select({
+        id: prospects.id,
+        firstName: prospects.firstName,
+        lastName: prospects.lastName,
+        branchId: prospects.branchId,
+      })
       .from(prospects)
       .where(
-        and(
-          eq(prospects.tenantId, ctx.tenantId),
-          eq(prospects.assignedUserId, userId),
-          isNull(prospects.deletedAt),
-        ),
-      ),
+        and(eq(prospects.tenantId, ctx.tenantId), eq(prospects.assignedUserId, userId), isOpenLead),
+      )
+      .orderBy(asc(prospects.folio)),
     executor
       .select({ total: count() })
       .from(followUps)
@@ -39,100 +53,133 @@ export async function countUserWork(
           eq(followUps.status, "pending"),
         ),
       ),
+    executor
+      .select({ total: count() })
+      .from(t)
+      .where(
+        and(eq(t.tenantId, ctx.tenantId), eq(t.sellerUserId, userId), eq(t.status, "pending")),
+      ),
   ]);
-  return { prospects: p?.total ?? 0, followUps: f?.total ?? 0 };
+  return {
+    leads: leads.map((p) => ({
+      id: p.id,
+      name: fullName(p.firstName, p.lastName),
+      branchId: p.branchId,
+    })),
+    followUps: f?.total ?? 0,
+    pendingRequests: r?.total ?? 0,
+  };
 }
 
+export type TransferResult = { prospects: number; followUps: number; targetNames: string[] };
+
+const invalid = (message: string) => AppError.validation(message, { transferTo: [message] });
+
 /**
- * Before removing a member, hands their live prospects and pending follow-ups to another ACTIVE
- * member of the tenant. A branch-scoped target (seller / branch manager) may only receive
- * prospects of their own branch. Each prospect gets its own `prospect.assigned` audit entry.
+ * Hands every open lead of `fromUserId` (with its pending follow-ups) to one or several ACTIVE
+ * sellers, evenly and within each lead's branch (`splitPortfolio`). All or nothing. Each lead gets
+ * its own `prospect.assigned` entry, so the log says who gave what to whom.
  */
 export async function transferUserWork(
   tx: DbExecutor,
   ctx: TenantContext,
   fromUserId: string,
-  toUserId: string,
-): Promise<{ prospects: number; followUps: number; targetName: string }> {
-  if (fromUserId === toUserId) {
-    throw AppError.validation("Elige a otra persona", { transferToUserId: ["Elige otro usuario"] });
-  }
-  const target = await tx.query.memberships.findFirst({
-    where: and(
-      eq(memberships.tenantId, ctx.tenantId),
-      eq(memberships.userId, toUserId),
-      eq(memberships.isActive, true),
-    ),
-    columns: { userId: true, role: true, branchId: true },
-    with: { user: { columns: { name: true } } },
-  });
-  if (!target) {
-    throw AppError.validation("Usuario destino inválido", {
-      transferToUserId: ["Debe ser un usuario activo de la organización"],
-    });
-  }
-  // Prospects are only ever given to sellers.
-  if (target.role !== "seller") {
-    throw AppError.validation("Usuario destino inválido", {
-      transferToUserId: ["Los prospectos solo se transfieren a un vendedor"],
-    });
-  }
+  toUserIds: readonly string[],
+  reason: "user_deactivated" | "portfolio_transferred",
+): Promise<TransferResult> {
+  const ids = [...new Set(toUserIds)];
+  if (ids.length === 0) throw invalid("Elige a quién pasarle la cartera");
+  if (ids.includes(fromUserId)) throw invalid("Elige a otra persona");
 
-  const owned = and(
-    eq(prospects.tenantId, ctx.tenantId),
-    eq(prospects.assignedUserId, fromUserId),
-    isNull(prospects.deletedAt),
-  );
-  if (isBranchScopedRole(target.role)) {
-    const [outside] = await tx
-      .select({ total: count() })
-      .from(prospects)
-      .where(and(owned, target.branchId ? ne(prospects.branchId, target.branchId) : undefined));
-    if ((outside?.total ?? 0) > 0) {
-      throw AppError.businessRule(
-        `${target.user.name} no puede recibir ${outside!.total} prospecto(s) de otra sucursal; elige a un vendedor de esa sucursal`,
-      );
-    }
-  }
-
-  const moved = await tx
-    .update(prospects)
-    .set({ assignedUserId: toUserId })
-    .where(owned)
-    .returning({
-      id: prospects.id,
-      firstName: prospects.firstName,
-      lastName: prospects.lastName,
-      branchId: prospects.branchId,
-    });
-  const movedFollowUps = await tx
-    .update(followUps)
-    .set({ assignedUserId: toUserId })
+  const rows = await tx
+    .select({
+      userId: memberships.userId,
+      name: users.name,
+      role: memberships.role,
+      branchId: memberships.branchId,
+    })
+    .from(memberships)
+    .innerJoin(users, eq(users.id, memberships.userId))
     .where(
       and(
-        eq(followUps.tenantId, ctx.tenantId),
-        eq(followUps.assignedUserId, fromUserId),
-        eq(followUps.status, "pending"),
+        eq(memberships.tenantId, ctx.tenantId),
+        inArray(memberships.userId, ids),
+        eq(memberships.isActive, true),
       ),
-    )
+    );
+  // Leads are only ever given to sellers.
+  if (rows.length !== ids.length || rows.some((r) => r.role !== "seller")) {
+    throw invalid("La cartera solo se pasa a vendedores activos de la organización");
+  }
+  // Same order as the request: the preview and this split must match.
+  const targets = ids.map((id) => rows.find((r) => r.userId === id)!);
+
+  const { leads } = await getUserWork(tx, ctx, fromUserId);
+  const { owners, orphans } = splitPortfolio(leads, targets);
+  if (orphans.length > 0) {
+    throw AppError.businessRule(
+      `${orphans.length === 1 ? "1 prospecto es" : `${orphans.length} prospectos son`} de otra sucursal: elige también a un vendedor de esa sucursal`,
+    );
+  }
+
+  const nameOf = new Map(targets.map((t) => [t.userId, t.name]));
+  const mine = and(
+    eq(followUps.tenantId, ctx.tenantId),
+    eq(followUps.assignedUserId, fromUserId),
+    eq(followUps.status, "pending"),
+  );
+  let movedFollowUps = 0;
+  for (const target of targets) {
+    const received = leads.filter((l) => owners.get(l.id) === target.userId);
+    if (received.length === 0) continue;
+    const leadIds = received.map((l) => l.id);
+    await tx
+      .update(prospects)
+      .set({ assignedUserId: target.userId })
+      .where(and(eq(prospects.tenantId, ctx.tenantId), inArray(prospects.id, leadIds)));
+    const tasks = await tx
+      .update(followUps)
+      .set({ assignedUserId: target.userId })
+      .where(and(mine, inArray(followUps.prospectId, leadIds)))
+      .returning({ id: followUps.id });
+    movedFollowUps += tasks.length;
+    for (const lead of received) {
+      await recordActivity(tx, {
+        tenantId: ctx.tenantId,
+        actorUserId: ctx.userId,
+        action: "prospect.assigned",
+        entityType: "prospect",
+        entityId: lead.id,
+        entityLabel: lead.name,
+        branchId: lead.branchId,
+        changes: { assignedUserId: { from: fromUserId, to: target.userId } },
+        metadata: { reason, assignedUserName: nameOf.get(target.userId) },
+      });
+    }
+  }
+  // Tasks on leads of someone else: nobody else would do them, the first one chosen takes them.
+  const rest = await tx
+    .update(followUps)
+    .set({ assignedUserId: targets[0]!.userId })
+    .where(mine)
     .returning({ id: followUps.id });
 
-  for (const p of moved) {
-    await recordActivity(tx, {
-      tenantId: ctx.tenantId,
-      actorUserId: ctx.userId,
-      action: "prospect.assigned",
-      entityType: "prospect",
-      entityId: p.id,
-      entityLabel: fullName(p.firstName, p.lastName),
-      branchId: p.branchId,
-      changes: { assignedUserId: { from: fromUserId, to: toUserId } },
-      metadata: { reason: "user_deactivated", assignedUserName: target.user.name },
-    });
-  }
   return {
-    prospects: moved.length,
-    followUps: movedFollowUps.length,
-    targetName: target.user.name,
+    prospects: leads.length,
+    followUps: movedFollowUps + rest.length,
+    targetNames: targets.map((t) => t.name),
   };
+}
+
+/** Requests nobody can use any more: closed when their seller leaves. */
+export async function closePendingRequests(
+  tx: DbExecutor,
+  ctx: TenantContext,
+  userId: string,
+): Promise<void> {
+  const t = prospectCreationExceptions;
+  await tx
+    .update(t)
+    .set({ status: "rejected", decidedByUserId: ctx.userId, decidedAt: new Date() })
+    .where(and(eq(t.tenantId, ctx.tenantId), eq(t.sellerUserId, userId), eq(t.status, "pending")));
 }

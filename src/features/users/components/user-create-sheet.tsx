@@ -35,6 +35,7 @@ import { ROLE_LABELS, type Role } from "@/lib/permissions/roles";
 import { requiresBranch } from "@/lib/permissions/scope";
 
 import { createUser } from "../actions/create-user";
+import { InviteLinkDialog, type InviteShare } from "./invite-link-dialog";
 import { createUserFormSchema, type CreateUserFormValues } from "../schemas/user-schema";
 
 type Props = {
@@ -47,25 +48,30 @@ type Props = {
 };
 
 export function UserCreateSheet({ open, onOpenChange, assignableRoles, branches }: Props) {
+  const [invite, setInvite] = useState<InviteShare | null>(null);
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="flex w-full flex-col gap-0 sm:max-w-lg">
-        <SheetHeader>
-          <SheetTitle>Nuevo usuario</SheetTitle>
-          <SheetDescription>
-            Crea el acceso y asigna rol y sucursal. Un correo que ya pertenece a otra organización
-            no se puede agregar.
-          </SheetDescription>
-        </SheetHeader>
-        {open ? (
-          <UserCreateForm
-            assignableRoles={assignableRoles}
-            branches={branches}
-            onDone={() => onOpenChange(false)}
-          />
-        ) : null}
-      </SheetContent>
-    </Sheet>
+    <>
+      <Sheet open={open} onOpenChange={onOpenChange}>
+        <SheetContent className="flex w-full flex-col gap-0 sm:max-w-lg">
+          <SheetHeader>
+            <SheetTitle>Nuevo usuario</SheetTitle>
+            <SheetDescription>
+              Le enviaremos un enlace para que cree su propia contraseña. Un correo que ya pertenece
+              a otra organización no se puede agregar.
+            </SheetDescription>
+          </SheetHeader>
+          {open ? (
+            <UserCreateForm
+              assignableRoles={assignableRoles}
+              branches={branches}
+              onDone={() => onOpenChange(false)}
+              onInvite={setInvite}
+            />
+          ) : null}
+        </SheetContent>
+      </Sheet>
+      <InviteLinkDialog invite={invite} onClose={() => setInvite(null)} />
+    </>
   );
 }
 
@@ -101,7 +107,11 @@ function UserCreateForm({
   assignableRoles,
   branches,
   onDone,
-}: Omit<Props, "open" | "onOpenChange"> & { onDone: () => void }) {
+  onInvite,
+}: Omit<Props, "open" | "onOpenChange"> & {
+  onDone: () => void;
+  onInvite: (invite: InviteShare) => void;
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [serverError, setServerError] = useState<ActionError | null>(null);
@@ -114,7 +124,6 @@ function UserCreateForm({
     defaultValues: {
       name: "",
       email: "",
-      password: "",
       role: lockedRole ?? ("seller" satisfies Role),
       branchId: lockedBranch?.id ?? "",
       whatsappPhone: "",
@@ -137,13 +146,15 @@ function UserCreateForm({
         }
         return;
       }
-      if (result.data.welcomeEmailSent) {
-        toast.success("Usuario creado. Le enviamos un correo de bienvenida.");
-      } else {
-        toast.warning(
-          "Usuario creado, pero no se pudo enviar el correo de bienvenida. Avísale tú.",
-        );
-      }
+      const { inviteUrl, welcomeEmailSent } = result.data;
+      if (inviteUrl) {
+        onInvite({
+          name: values.name,
+          url: inviteUrl,
+          phone: values.whatsappPhone || null,
+          emailed: welcomeEmailSent,
+        });
+      } else toast.success("Usuario agregado. Entra con la contraseña que ya tenía.");
       onDone();
       router.refresh();
     });
@@ -182,27 +193,6 @@ function UserCreateForm({
                   {...field}
                   aria-invalid={fieldState.invalid}
                 />
-                {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
-              </Field>
-            )}
-          />
-          <Controller
-            control={form.control}
-            name="password"
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="user-password">Contraseña inicial</FieldLabel>
-                <Input
-                  id="user-password"
-                  type="password"
-                  autoComplete="new-password"
-                  {...field}
-                  aria-invalid={fieldState.invalid}
-                />
-                <FieldDescription>
-                  Mínimo 8 caracteres. Es temporal: al entrar por primera vez el usuario elige la
-                  suya.
-                </FieldDescription>
                 {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
               </Field>
             )}
@@ -300,7 +290,7 @@ function UserCreateForm({
             Cancelar
           </Button>
         </SheetClose>
-        <SubmitButton pending={pending}>Crear usuario</SubmitButton>
+        <SubmitButton pending={pending}>Crear e invitar</SubmitButton>
       </SheetFooter>
     </form>
   );

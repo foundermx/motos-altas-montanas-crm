@@ -7,6 +7,7 @@ import {
   optionalTrimmed,
   paginationSchema,
   requiredTrimmed,
+  userIdSchema,
   uuidSchema,
 } from "@/lib/validation/common";
 
@@ -33,7 +34,6 @@ const optionalBranchIdSchema = z
 export const createUserSchema = z.object({
   name: requiredTrimmed(120, "Nombre"),
   email: emailSchema,
-  password: passwordSchema,
   role: roleSchema,
   branchId: optionalBranchIdSchema,
   /** For the daily WhatsApp digest (optional). */
@@ -50,19 +50,22 @@ export const updateMembershipSchema = z.object({
 });
 export type UpdateMembershipInput = z.infer<typeof updateMembershipSchema>;
 
+/** One seller takes everything; several share it evenly (`splitPortfolio`). */
+const transferToSchema = z.array(userIdSchema).max(50);
+
 export const setMembershipActiveSchema = z.object({
   id: uuidSchema,
   isActive: z.boolean(),
-  /** When deactivating: active member who receives the leads and pending follow-ups. */
-  transferToUserId: z
-    .string()
-    .trim()
-    .max(64)
-    .transform((v) => (v === "" ? null : v))
-    .nullable()
-    .optional(),
+  /** When deactivating: sellers who share the open leads and pending follow-ups. */
+  transferTo: transferToSchema.optional(),
 });
 export type SetMembershipActiveInput = z.infer<typeof setMembershipActiveSchema>;
+
+export const memberIdSchema = z.object({ id: uuidSchema });
+export const transferPortfolioSchema = z.object({
+  id: uuidSchema,
+  transferTo: transferToSchema.min(1, "Elige a quién pasarle la cartera"),
+});
 
 export const resetPasswordSchema = z.object({ id: uuidSchema, password: passwordSchema });
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
@@ -116,7 +119,6 @@ export const createUserFormSchema = z
       .trim()
       .min(1, "Correo es requerido")
       .pipe(z.email({ error: "Correo inválido" })),
-    password: passwordSchema,
     role: roleField,
     branchId: branchField,
     whatsappPhone: whatsappField,
