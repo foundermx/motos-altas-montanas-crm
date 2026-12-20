@@ -3,6 +3,9 @@ import { describe, expect, it } from "vitest";
 import type { CreditStatus, LeadTemperature, PaymentMethod } from "@/db/schema/prospects";
 
 import {
+  CREDIT_APPROVED_REASON,
+  CREDIT_LOST_REASON,
+  creditRuleTemperatureReason,
   effectiveTemperature,
   isBelowSuggestion,
   suggestTemperature,
@@ -331,5 +334,51 @@ describe("temperature table of cases (42)", () => {
     expect(temperatureIssues("hot", { ...WARM }, custom).map((i) => i.message)).toEqual([
       "Alto requiere enganche o apartado",
     ]);
+  });
+});
+
+describe("creditRuleTemperatureReason() (QA round 6: no silent temperature change)", () => {
+  const FINANCED = { ...WARM, paymentMethod: "financed" as const, financingCompanyId: "f1" };
+
+  it("an approved credit lifting Frío to Tibio is recorded as automatic, with why", () => {
+    expect(
+      creditRuleTemperatureReason(
+        { temperature: "cold", paymentMethod: "financed", creditStatus: "pending" },
+        { ...FINANCED, creditStatus: "approved", temperature: "warm" },
+      ),
+    ).toBe(CREDIT_APPROVED_REASON);
+  });
+
+  it("losing the approval drops the level the data no longer supports, also automatic", () => {
+    expect(
+      creditRuleTemperatureReason(
+        { temperature: "hot", paymentMethod: "financed", creditStatus: "approved" },
+        { ...FINANCED, creditStatus: "rejected", hasDownPayment: true, temperature: "cold" },
+      ),
+    ).toBe(CREDIT_LOST_REASON);
+  });
+
+  it("the seller's own pick, or no change at all, is not automatic", () => {
+    // Same temperature: nothing to explain.
+    expect(
+      creditRuleTemperatureReason(
+        { temperature: "warm", paymentMethod: "financed", creditStatus: "approved" },
+        { ...FINANCED, creditStatus: "approved", temperature: "warm" },
+      ),
+    ).toBeNull();
+    // The seller raised it to Caliente after the enganche: their decision.
+    expect(
+      creditRuleTemperatureReason(
+        { temperature: "warm", paymentMethod: "financed", creditStatus: "approved" },
+        { ...FINANCED, creditStatus: "approved", hasDownPayment: true, temperature: "hot" },
+      ),
+    ).toBeNull();
+    // Cash lead lowered by hand.
+    expect(
+      creditRuleTemperatureReason(
+        { temperature: "warm", paymentMethod: "cash", creditStatus: null },
+        { ...WARM, temperature: "cold" },
+      ),
+    ).toBeNull();
   });
 });

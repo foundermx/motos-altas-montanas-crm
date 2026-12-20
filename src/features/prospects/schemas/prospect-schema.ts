@@ -193,7 +193,14 @@ export const createProspectSchema = prospectFieldsSchema
 export type CreateProspectInput = z.infer<typeof createProspectSchema>;
 
 export const updateProspectSchema = prospectFieldsSchema
-  .extend({ id: uuidSchema })
+  .extend({
+    id: uuidSchema,
+    /**
+     * Required when editing: a missing value must never fall back to Frío and overwrite the saved
+     * temperature (only a new lead starts at Frío by default).
+     */
+    temperature: z.enum(leadTemperatureEnum.enumValues, { error: "Temperatura es requerida" }),
+  })
   .superRefine(refineCommercial)
   .transform(applyForcedTemperature);
 export type UpdateProspectInput = z.infer<typeof updateProspectSchema>;

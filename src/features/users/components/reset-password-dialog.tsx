@@ -131,7 +131,9 @@ function ResetPasswordForm({
             Cancelar
           </Button>
         </DialogClose>
-        <SubmitButton pending={pending}>Restablecer</SubmitButton>
+        <SubmitButton pending={pending} dirty={form.formState.isDirty}>
+          Restablecer
+        </SubmitButton>
       </DialogFooter>
     </form>
   );

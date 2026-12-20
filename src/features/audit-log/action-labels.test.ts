@@ -6,7 +6,9 @@ import {
   ACTION_GROUPS,
   ACTION_LABELS,
   actionEntityType,
+  actionLabel,
   ACTIVITY_ACTIONS,
+  automaticNote,
   ACTIVITY_ENTITY_TYPES,
   BRANCH_ENTITY_TYPES,
   describeActivity,
@@ -248,5 +250,17 @@ describe("readableMetadata() (46)", () => {
       { label: "Temperatura", value: "Tibio" },
       { label: "Automático", value: "Sí" },
     ]);
+  });
+});
+
+describe("automatic entries (QA round 6)", () => {
+  it("say they were automatic and why; a person's change says nothing", () => {
+    expect(automaticNote({ automatic: true, reason: "Crédito aprobado por la financiera" })).toBe(
+      "automático: Crédito aprobado por la financiera",
+    );
+    expect(automaticNote({ automatic: true })).toBe("automático");
+    expect(automaticNote({ reason: "x" })).toBeNull();
+    expect(automaticNote(null)).toBeNull();
+    expect(actionLabel("prospect.temperature_changed")).toBe("Cambió la temperatura");
   });
 });

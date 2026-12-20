@@ -56,6 +56,28 @@ export function formatWeekday(date: Date): string {
   return format(zoned(date), "EEEE d 'de' MMMM", { locale: es });
 }
 
+const CALENDAR_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** True for a calendar date with no time ("2027-03-15", a `date` column or input). */
+export function isCalendarDate(value: string): boolean {
+  const m = CALENDAR_DATE_RE.exec(value);
+  if (!m) return false;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const date = new Date(y, mo - 1, d);
+  return date.getFullYear() === y && date.getMonth() === mo - 1 && date.getDate() === d;
+}
+
+/**
+ * "2027-03-15" → "15 mar 2027". A calendar date has no time zone: it is formatted as written,
+ * never shifted to the previous day by reading it as UTC midnight. Anything else is returned as is.
+ */
+export function formatCalendarDate(value: string | null | undefined): string {
+  if (!value) return "—";
+  if (!isCalendarDate(value)) return value;
+  const [y, m, d] = value.split("-").map(Number) as [number, number, number];
+  return format(new Date(y, m - 1, d), "d MMM yyyy", { locale: es });
+}
+
 export function formatDateTime(date: Date | string | null | undefined): string {
   if (!date) return "—";
   return format(zoned(date), "d MMM yyyy, HH:mm", { locale: es });

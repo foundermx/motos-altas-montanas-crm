@@ -155,7 +155,9 @@ function CatalogItemForm({
         <Button type="button" variant="outline" onClick={onDone} disabled={pending}>
           Cancelar
         </Button>
-        <SubmitButton pending={pending}>{item ? "Guardar" : "Crear"}</SubmitButton>
+        <SubmitButton pending={pending} dirty={form.formState.isDirty}>
+          {item ? "Guardar" : "Crear"}
+        </SubmitButton>
       </DialogFooter>
     </form>
   );

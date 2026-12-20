@@ -15,6 +15,10 @@ export const PERMISSIONS = [
   /** Deactivate / reactivate members (branch managers can add sellers but never remove them). */
   "users:set_active",
   "users:export",
+  /** Approve / reject a member's request to change their WhatsApp number (branch managers: their branch). */
+  "users:approve_phone_change",
+  /** Change one's own WhatsApp number freely. Without it (sellers) it is captured once, then requested. */
+  "profile:change_phone",
   "products:view",
   "products:manage",
   "products:export",
@@ -79,6 +83,8 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "activity_log:export",
     "users:export",
     "products:export",
+    "users:approve_phone_change",
+    "profile:change_phone",
   ],
   branch_manager: [
     "branches:view",
@@ -99,6 +105,8 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "follow_ups:manage",
     "dashboard:view",
     "activity_log:view",
+    "users:approve_phone_change",
+    "profile:change_phone",
   ],
   seller: [
     "products:view",

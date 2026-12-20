@@ -20,6 +20,7 @@ import { assertNoDuplicateProspect } from "../services/assert-no-duplicates";
 import { conversionBlocker } from "../services/convert-rules";
 import { commercialColumns } from "../services/prospect-fields";
 import { assertPurchaseDateInRange } from "../services/purchase-date";
+import { creditRuleTemperatureReason } from "../services/temperature";
 import {
   getProductLines,
   productLinesSignature,
@@ -126,23 +127,43 @@ export async function updateProspect(input: unknown) {
             .where(and(eq(prospects.id, id), eq(prospects.tenantId, ctx.tenantId)));
           await replaceProductLines(tx, ctx.tenantId, id, input.products);
 
-          await recordActivity(tx, {
-            tenantId: ctx.tenantId,
-            actorUserId: ctx.userId,
-            action: "prospect.updated",
-            entityType: "prospect",
-            entityId: id,
-            entityLabel: label,
-            branchId: before.branchId,
-            changes: diffChanges(
-              { ...before, products: productLinesSignature(beforeLines, productLabels) } as Record<
-                string,
-                unknown
-              >,
-              { ...fields, products: productLinesSignature(input.products, productLabels) },
-              AUDITED_FIELDS,
-            ),
-          });
+          const changes = diffChanges(
+            { ...before, products: productLinesSignature(beforeLines, productLabels) } as Record<
+              string,
+              unknown
+            >,
+            { ...fields, products: productLinesSignature(input.products, productLabels) },
+            AUDITED_FIELDS,
+          );
+          // A temperature moved by the credit rule gets its own entry, marked automatic with the
+          // reason, so it never reads as the seller's pick (and never goes unrecorded).
+          const autoReason = creditRuleTemperatureReason(before, fields);
+          const { temperature: temperatureChange, ...otherChanges } = changes;
+          if (!autoReason || Object.keys(otherChanges).length > 0) {
+            await recordActivity(tx, {
+              tenantId: ctx.tenantId,
+              actorUserId: ctx.userId,
+              action: "prospect.updated",
+              entityType: "prospect",
+              entityId: id,
+              entityLabel: label,
+              branchId: before.branchId,
+              changes: autoReason ? otherChanges : changes,
+            });
+          }
+          if (autoReason && temperatureChange) {
+            await recordActivity(tx, {
+              tenantId: ctx.tenantId,
+              actorUserId: ctx.userId,
+              action: "prospect.temperature_changed",
+              entityType: "prospect",
+              entityId: id,
+              entityLabel: label,
+              branchId: before.branchId,
+              changes: { temperature: temperatureChange },
+              metadata: { automatic: true, reason: autoReason },
+            });
+          }
         });
 
         revalidatePath("/prospects");

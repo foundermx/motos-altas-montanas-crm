@@ -7,6 +7,7 @@ import { IdleGuard } from "@/features/auth/components/idle-guard";
 import { TemperatureLabelsProvider } from "@/features/prospects/components/temperature-labels-provider";
 import { resolveTemperatureLabels } from "@/features/prospects/prospect-labels";
 import { tenantSessionIdleMinutes } from "@/lib/auth/session-idle";
+import { countPendingPhoneChanges } from "@/features/phone-changes/queries/list-phone-changes";
 import { countPendingExceptions } from "@/features/prospect-exceptions/queries/list-exceptions";
 import { can } from "@/lib/permissions/can";
 import { getDataScope } from "@/lib/permissions/scope";
@@ -21,9 +22,12 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
   // A temporary password (set by a manager) must be replaced before using the app.
   if (ctx.user.mustChangePassword) redirect("/change-password");
 
-  const pendingRequests = can(ctx, "prospects:authorize_exception")
-    ? await countPendingExceptions(ctx)
-    : 0;
+  // Prospect exceptions + WhatsApp number changes: both are answered in Autorizaciones.
+  const [pendingExceptions, pendingPhoneChanges] = await Promise.all([
+    can(ctx, "prospects:authorize_exception") ? countPendingExceptions(ctx) : 0,
+    can(ctx, "users:approve_phone_change") ? countPendingPhoneChanges(ctx) : 0,
+  ]);
+  const pendingRequests = pendingExceptions + pendingPhoneChanges;
 
   return (
     <TemperatureLabelsProvider

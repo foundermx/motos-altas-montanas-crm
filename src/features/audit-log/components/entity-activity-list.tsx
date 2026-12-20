@@ -6,7 +6,7 @@ import { can } from "@/lib/permissions/can";
 import { requireTenantContext } from "@/lib/tenant/get-tenant-context";
 import { formatDateTime, formatRelative } from "@/lib/utils/format";
 
-import { actionLabel } from "../action-labels";
+import { actionLabel, automaticNote } from "../action-labels";
 import { getEntityActivity } from "../queries/list-activity";
 import { ActivityChangesSummary } from "./activity-changes";
 
@@ -60,6 +60,9 @@ export async function EntityActivityList({ entityType, entityId, limit = 20, cla
                   <span className="text-muted-foreground font-medium">Sistema</span>
                 )}
                 <span>{actionLabel(item.action).toLowerCase()}</span>
+                {automaticNote(item.metadata) ? (
+                  <span className="text-muted-foreground">({automaticNote(item.metadata)})</span>
+                ) : null}
                 {item.action === "interaction.deleted" && item.metadata ? (
                   // Which one: it no longer shows in the lead's interactions.
                   <span className="text-muted-foreground">

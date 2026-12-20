@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 
 import { BrandLogo } from "@/components/shared/brand-logo";
 import { LoginForm } from "@/features/auth/components/login-form";
@@ -9,9 +10,13 @@ import { isEmailDeliveryAvailable } from "@/lib/integrations/email";
 
 export const metadata: Metadata = { title: "Iniciar sesión" };
 
-export default async function LoginPage() {
+/** `?reason=idle`: `IdleGuard` (or the server) closed the session for inactivity. */
+const loginSearchSchema = z.object({ reason: z.enum(["idle"]).optional().catch(undefined) });
+
+export default async function LoginPage(props: PageProps<"/login">) {
   const session = await getSession();
   if (session) redirect("/");
+  const { reason } = loginSearchSchema.parse(await props.searchParams);
 
   return (
     <div className="grid min-h-svh lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:p-3">
@@ -39,6 +44,14 @@ export default async function LoginPage() {
           <p className="text-muted-foreground mt-2 text-center lg:text-left">
             Ingresa tus datos para continuar.
           </p>
+          {reason === "idle" ? (
+            <p
+              role="status"
+              className="bg-card/70 ring-foreground/10 mt-6 rounded-2xl px-4 py-3 text-sm ring-1"
+            >
+              Cerramos tu sesión por inactividad. Vuelve a iniciar sesión para continuar.
+            </p>
+          ) : null}
           <LoginForm className="mt-8" passwordResetEnabled={isEmailDeliveryAvailable()} />
         </div>
       </section>

@@ -3,9 +3,12 @@ import type { Metadata } from "next";
 import { AppHeader } from "@/components/layout/app-header";
 import { PageHeader } from "@/components/shared/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { getPendingPhoneChange } from "@/features/phone-changes/queries/phone-change-lookups";
+import { canSetOwnPhoneDirectly } from "@/features/phone-changes/services/phone-rules";
 import { ChangePasswordForm } from "@/features/profile/components/change-password-form";
-import { ProfileForm } from "@/features/profile/components/profile-form";
+import { ProfileForm, type ProfilePhoneAccess } from "@/features/profile/components/profile-form";
 import { getOwnWhatsappPhone } from "@/features/profile/queries/get-own-whatsapp-phone";
+import { can } from "@/lib/permissions/can";
 import { ROLE_LABELS } from "@/lib/permissions/roles";
 import { requireTenantContextOrRedirect } from "@/lib/tenant/get-tenant-context";
 
@@ -15,6 +18,18 @@ export const metadata: Metadata = { title: "Mi perfil" };
 export default async function ProfilePage() {
   const ctx = await requireTenantContextOrRedirect();
   const whatsappPhone = await getOwnWhatsappPhone(ctx);
+  let phoneAccess: ProfilePhoneAccess = { mode: "free" };
+  if (!canSetOwnPhoneDirectly(ctx, whatsappPhone)) {
+    const pending = await getPendingPhoneChange(ctx, ctx.userId);
+    phoneAccess = {
+      mode: "locked",
+      pendingRequest: pending
+        ? { requestedPhone: pending.requestedPhone, createdAt: pending.createdAt.toISOString() }
+        : null,
+    };
+  } else if (!can(ctx, "profile:change_phone")) {
+    phoneAccess = { mode: "captureOnce" };
+  }
 
   return (
     <>
@@ -39,6 +54,7 @@ export default async function ProfilePage() {
                 }}
                 roleLabel={ROLE_LABELS[ctx.role]}
                 branchName={ctx.branchName}
+                phoneAccess={phoneAccess}
               />
             </CardContent>
           </Card>

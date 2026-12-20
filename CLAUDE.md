@@ -209,7 +209,9 @@ Pasa a los client components solo datos serializables y flags `canX` derivados d
 react-hook-form + `zodResolver(formSchema)` (schema de formulario = strings) → action → `applyFieldErrors(form.setError, error)`
 
 - `FormError` para el mensaje general + `toast` (sonner). Sheets/Dialogs montan el formulario solo cuando
-  `open` (sin `useEffect` para resetear). Componentes `Field*` de shadcn; `SubmitButton` con `pending`.
+  `open` (sin `useEffect` para resetear). Componentes `Field*` de shadcn; `SubmitButton` con `pending` y
+  `dirty={form.formState.isDirty}` (Guardar solo se habilita con cambios; los formularios de página hacen
+  `form.reset(values)` al guardar).
 
 ## Reglas no negociables
 
@@ -284,7 +286,11 @@ cuyo resultado no lleva a Nuevo (`countContactInteractions`); toda etapa salvo N
 Nuevo con contacto pide motivo; interacciones desde el día del alta; fecha de compra hasta 12 meses; completar un
 seguimiento registra una interacción; tenants nuevos con bitácora de 2 meses. Revisión de UI/UX (ADR 016): portadas "Mi día" (vendedor) y "Mi equipo hoy"
 (gerente), formulario único de contacto con próximo paso, autorizaciones con Deshacer, recordatorios del gerente, reasignación múltiple. Admin y supervisor (ADR 017): baja = desactivar + reasignar
-los prospectos abiertos, alta de usuarios por enlace de invitación (`/invite/[token]`), tipo y foto de producto, etapas con "Guardar orden", efecto de los plazos antes de guardar. Pendiente de negocio: plantilla/cuenta de WhatsApp Business, importación masiva.
+los prospectos abiertos, alta de usuarios por enlace de invitación (`/invite/[token]`), tipo y foto de producto, etapas con "Guardar orden", efecto de los plazos antes de guardar. Ronda 6 (ADR 018): ningún cambio de temperatura sin
+registro (`prospect.temperature_changed` automático con motivo; los scripts de datos también registran). Ronda 7 (ADR 019): el vendedor
+captura su WhatsApp una vez y luego lo pide (`phone_change_requests`, `profile:change_phone` / `users:approve_phone_change`, se
+resuelve en Autorizaciones); `SubmitButton dirty={form.formState.isDirty}` deshabilita Guardar sin cambios; aviso de inactividad
+modal con cuenta regresiva. Pendiente de negocio: plantilla/cuenta de WhatsApp Business, importación masiva.
 
 ## Decisiones registradas (ver docs/adr/)
 

@@ -1,4 +1,5 @@
 import { getReminderCounts } from "@/features/follow-ups/queries/get-reminder-counts";
+import { countPendingPhoneChanges } from "@/features/phone-changes/queries/list-phone-changes";
 import { countPendingExceptions } from "@/features/prospect-exceptions/queries/list-exceptions";
 import { can } from "@/lib/permissions/can";
 import type { TenantContext } from "@/lib/tenant/types";
@@ -48,17 +49,19 @@ export async function AppSidebar({ ctx }: { ctx: TenantContext }) {
     }
   }
 
-  // Pending authorization requests for authorizers.
+  // Pending requests for authorizers: prospect exceptions + WhatsApp number changes.
   let authorizationsBadge: NavBadge | null = null;
-  if (can(ctx, "prospects:authorize_exception")) {
-    const pending = await countPendingExceptions(ctx);
-    if (pending > 0) {
-      authorizationsBadge = {
-        count: pending,
-        tone: "danger",
-        label: pending === 1 ? "1 solicitud pendiente" : `${pending} solicitudes pendientes`,
-      };
-    }
+  const [pendingExceptions, pendingPhoneChanges] = await Promise.all([
+    can(ctx, "prospects:authorize_exception") ? countPendingExceptions(ctx) : 0,
+    can(ctx, "users:approve_phone_change") ? countPendingPhoneChanges(ctx) : 0,
+  ]);
+  const pending = pendingExceptions + pendingPhoneChanges;
+  if (pending > 0) {
+    authorizationsBadge = {
+      count: pending,
+      tone: "danger",
+      label: pending === 1 ? "1 solicitud pendiente" : `${pending} solicitudes pendientes`,
+    };
   }
   const badges: Record<string, NavBadge | null> = {
     "/follow-ups": reminderBadge,

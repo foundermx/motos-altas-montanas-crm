@@ -21,3 +21,5 @@ Decisiones importantes del proyecto. Formato corto: contexto → decisión → c
 | [015](015-qa-round-5.md)                 | Quinta ronda de QA: contacto, etapas, fechas, temperatura, bloqueados y bitácora                               |
 | [016](016-ui-ux-review.md)               | Revisión de UI/UX: formulario único de contacto, portadas por rol, colores por categoría, barra móvil          |
 | [017](017-admin-and-supervisor-ui.md)    | Interfaz de admin y supervisor: baja con reasignación, invitaciones, etapas, fotos; vidrio y color sutil       |
+| [018](018-supervisor-qa-round-6.md)      | Sexta ronda (Supervisor): ningún cambio de temperatura sin registro en la bitácora                             |
+| [019](019-ux-round-7.md)                 | Ronda 7: el vendedor pide cambiar su WhatsApp, Guardar solo con cambios, aviso de inactividad modal, esquinas  |
