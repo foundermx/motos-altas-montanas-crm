@@ -229,7 +229,9 @@ function FollowUpForm({
         <Button type="button" variant="outline" onClick={onDone} disabled={pending}>
           Cancelar
         </Button>
-        <SubmitButton pending={pending}>{followUp ? "Guardar" : "Programar"}</SubmitButton>
+        <SubmitButton pending={pending} dirty={form.formState.isDirty}>
+          {followUp ? "Guardar" : "Programar"}
+        </SubmitButton>
       </DialogFooter>
     </form>
   );

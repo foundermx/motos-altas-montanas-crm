@@ -45,6 +45,13 @@ describe("can()", () => {
     }
   });
 
+  it("everyone but sellers changes their own WhatsApp and approves phone changes", () => {
+    for (const role of ROLES) {
+      expect(can({ role }, "profile:change_phone")).toBe(role !== "seller");
+      expect(can({ role }, "users:approve_phone_change")).toBe(role !== "seller");
+    }
+  });
+
   it("only sellers are subject to the overdue follow-ups block", () => {
     for (const role of ROLES) {
       expect(can({ role }, "prospects:bypass_overdue_block")).toBe(role !== "seller");

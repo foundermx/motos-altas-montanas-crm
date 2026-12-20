@@ -146,6 +146,9 @@ function temperatureProfile(v: ProspectFormValues): TemperatureProfile {
 export function ProspectForm({ mode, options, initial, currentUserId, onDone, onCancel }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  // Its own transition: blurring a field to click "Crear prospecto" starts this check, and sharing
+  // the submit's would disable the button between mousedown and click, losing the click.
+  const [, startDuplicateCheck] = useTransition();
   const [serverError, setServerError] = useState<ActionError | null>(null);
   const temperatureLabels = useTemperatureLabels();
   /** Phone already registered (immediate check on blur; the server re-checks on save). */
@@ -296,7 +299,7 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
   function checkDuplicates() {
     const { phone, firstName, lastName } = form.getValues();
     if (!phone && !firstName) return;
-    startTransition(async () => {
+    startDuplicateCheck(async () => {
       const result = await checkProspectDuplicates({
         phone,
         firstName,

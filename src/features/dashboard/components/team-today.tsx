@@ -4,6 +4,7 @@ import { Suspense, type ReactNode } from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { listBlockedSellers } from "@/features/prospect-exceptions/queries/list-blocked-sellers";
+import { countPendingPhoneChanges } from "@/features/phone-changes/queries/list-phone-changes";
 import { countPendingExceptions } from "@/features/prospect-exceptions/queries/list-exceptions";
 import { countUnassignedProspects } from "@/features/prospects/queries/count-unassigned-prospects";
 import { UNASSIGNED } from "@/features/prospects/schemas/prospect-filters-schema";
@@ -55,11 +56,13 @@ async function TeamPerformance({
 
 async function TeamAlerts({ ctx }: { ctx: TenantContext }) {
   const canAuthorize = can(ctx, "prospects:authorize_exception");
-  const [pending, blockedSellers, unassigned] = await Promise.all([
+  const [pendingExceptions, pendingPhoneChanges, blockedSellers, unassigned] = await Promise.all([
     canAuthorize ? countPendingExceptions(ctx) : 0,
+    can(ctx, "users:approve_phone_change") ? countPendingPhoneChanges(ctx) : 0,
     canAuthorize ? listBlockedSellers(ctx) : [],
     can(ctx, "prospects:assign") ? countUnassignedProspects(ctx) : 0,
   ]);
+  const pending = pendingExceptions + pendingPhoneChanges;
   const blocked = blockedSellers.length;
   const alerts: { icon: LucideIcon; count: number; text: string; action: string; href: string }[] =
     [
@@ -94,7 +97,11 @@ async function TeamAlerts({ ctx }: { ctx: TenantContext }) {
     );
   }
   return (
-    <ul className="grid gap-3 md:auto-cols-fr md:grid-flow-col" aria-label="Avisos" data-testid="team-alerts">
+    <ul
+      className="grid gap-3 md:auto-cols-fr md:grid-flow-col"
+      aria-label="Avisos"
+      data-testid="team-alerts"
+    >
       {alerts.map(({ icon: Icon, ...a }) => (
         <li key={a.text}>
           <Link
