@@ -23,13 +23,18 @@ export function tenantSessionIdleMinutes(
 
 export type IdleVerdict = "expired" | "touch" | "fresh";
 
-/** What to do with a session last active at `lastActiveAt`. */
+/**
+ * What to do with a session last active at `lastActiveAt`. Writes are throttled, so the stored
+ * value can trail the real last request by up to `SESSION_TOUCH_INTERVAL_MS`: that lag is added to
+ * the window. Otherwise a user answering `IdleGuard`'s warning in its last seconds would find the
+ * server session already gone (the browser still signs out at exactly `idleMinutes`).
+ */
 export function sessionIdleVerdict(
   lastActiveAt: Date,
   idleMinutes: number,
   now: Date,
 ): IdleVerdict {
   const elapsed = now.getTime() - lastActiveAt.getTime();
-  if (elapsed > idleMinutes * 60_000) return "expired";
+  if (elapsed > idleMinutes * 60_000 + SESSION_TOUCH_INTERVAL_MS) return "expired";
   return elapsed > SESSION_TOUCH_INTERVAL_MS ? "touch" : "fresh";
 }

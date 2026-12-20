@@ -197,7 +197,7 @@ function BranchForm({ branch, onDone }: { branch?: BranchFormData | null; onDone
             Cancelar
           </Button>
         </SheetClose>
-        <SubmitButton pending={pending}>
+        <SubmitButton pending={pending} dirty={form.formState.isDirty}>
           {isEdit ? "Guardar cambios" : "Crear sucursal"}
         </SubmitButton>
       </SheetFooter>

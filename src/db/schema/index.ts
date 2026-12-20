@@ -10,3 +10,4 @@ export * from "./follow-ups";
 export * from "./activity-logs";
 export * from "./notifications";
 export * from "./prospect-creation-exceptions";
+export * from "./phone-change-requests";

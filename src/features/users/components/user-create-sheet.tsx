@@ -290,7 +290,9 @@ function UserCreateForm({
             Cancelar
           </Button>
         </SheetClose>
-        <SubmitButton pending={pending}>Crear e invitar</SubmitButton>
+        <SubmitButton pending={pending} dirty={form.formState.isDirty}>
+          Crear e invitar
+        </SubmitButton>
       </SheetFooter>
     </form>
   );

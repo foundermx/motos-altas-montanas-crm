@@ -3,6 +3,8 @@ import { forbidden } from "next/navigation";
 
 import { AppHeader } from "@/components/layout/app-header";
 import { PageHeader } from "@/components/shared/page-header";
+import { PhoneChangesTable } from "@/features/phone-changes/components/phone-changes-table";
+import { listPhoneChanges } from "@/features/phone-changes/queries/list-phone-changes";
 import { BlockedSellers } from "@/features/prospect-exceptions/components/blocked-sellers";
 import {
   ExceptionHistory,
@@ -19,7 +21,12 @@ export default async function AuthorizationsPage() {
   const ctx = await requireTenantContextOrRedirect();
   if (!can(ctx, "prospects:authorize_exception")) forbidden();
 
-  const [sellers, rows] = await Promise.all([listBlockedSellers(ctx), listProspectExceptions(ctx)]);
+  const canPhoneChanges = can(ctx, "users:approve_phone_change");
+  const [sellers, rows, phoneChanges] = await Promise.all([
+    listBlockedSellers(ctx),
+    listProspectExceptions(ctx),
+    canPhoneChanges ? listPhoneChanges(ctx) : [],
+  ]);
   const pending = rows.filter((r) => r.status === "pending");
   const history = rows.filter((r) => r.status !== "pending");
 
@@ -37,6 +44,32 @@ export default async function AuthorizationsPage() {
         <Section id="history-title" title="Historial">
           <ExceptionHistory items={history} now={new Date()} />
         </Section>
+        {canPhoneChanges ? (
+          <Section
+            id="phone-changes-title"
+            title="Cambios de WhatsApp"
+            count={phoneChanges.filter((r) => r.status === "pending").length}
+          >
+            <p className="text-muted-foreground -mt-1 px-5">
+              Un vendedor captura su número una sola vez; para cambiarlo lo pide aquí. Al aprobarlo,
+              el número nuevo reemplaza al actual.
+            </p>
+            <PhoneChangesTable
+              rows={phoneChanges.map((r) => ({
+                id: r.id,
+                status: r.status,
+                requesterName: r.requesterName,
+                branchName: r.branchName,
+                previousPhone: r.previousPhone,
+                requestedPhone: r.requestedPhone,
+                reason: r.reason,
+                createdAt: r.createdAt.toISOString(),
+                decidedByName: r.decidedByName,
+                decidedAt: r.decidedAt?.toISOString() ?? null,
+              }))}
+            />
+          </Section>
+        ) : null}
       </div>
     </>
   );

@@ -266,7 +266,9 @@ function MembershipEditForm({
             Cancelar
           </Button>
         </SheetClose>
-        <SubmitButton pending={pending}>Guardar cambios</SubmitButton>
+        <SubmitButton pending={pending} dirty={form.formState.isDirty}>
+          Guardar cambios
+        </SubmitButton>
       </SheetFooter>
     </form>
   );

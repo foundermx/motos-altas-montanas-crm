@@ -149,7 +149,9 @@ function StageForm({ stage, onDone }: { stage?: StageFormData | null; onDone: ()
         <Button type="button" variant="outline" onClick={onDone} disabled={pending}>
           Cancelar
         </Button>
-        <SubmitButton pending={pending}>{stage ? "Guardar" : "Crear etapa"}</SubmitButton>
+        <SubmitButton pending={pending} dirty={form.formState.isDirty}>
+          {stage ? "Guardar" : "Crear etapa"}
+        </SubmitButton>
       </DialogFooter>
     </form>
   );

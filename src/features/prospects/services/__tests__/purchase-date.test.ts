@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { assertPurchaseDateInRange } from "../purchase-date";
+import { assertPurchaseDateInRange, purchaseDateIssue } from "../purchase-date";
 
 const ZONE = "America/Mexico_City";
 // 2 am UTC del 5 de noviembre: en CDMX todavía es 4 de noviembre.
@@ -27,12 +27,22 @@ describe("assertPurchaseDateInRange() upper bound (39)", () => {
   it("accepts up to 12 months from today and names the maximum beyond it", () => {
     expect(() => assertPurchaseDateInRange("2027-11-04", null, ZONE, NOW)).not.toThrow();
     expect(() => assertPurchaseDateInRange("2027-11-05", null, ZONE, NOW)).toThrow(
-      "La fecha estimada de compra puede ser como máximo el 04/11/2027 (12 meses)",
+      "La fecha estimada de compra debe ser entre hoy y el 4 nov 2027 (máximo 12 meses)",
     );
     expect(() => assertPurchaseDateInRange("2099-12-31", null, ZONE, NOW)).toThrow(/máximo/);
   });
+});
 
-  it("an old far date that did not change stays editable", () => {
-    expect(() => assertPurchaseDateInRange("2099-12-31", "2099-12-31", ZONE, NOW)).not.toThrow();
+describe("purchase date saved before the rule (QA round 6)", () => {
+  it("a far date (2099) is flagged even when it did not change: time never takes it there", () => {
+    expect(purchaseDateIssue("2099-12-31", "2099-12-31", ZONE, NOW)).toBe(
+      "La fecha estimada de compra debe ser entre hoy y el 4 nov 2027 (máximo 12 meses)",
+    );
+    expect(() => assertPurchaseDateInRange("2099-12-31", "2099-12-31", ZONE, NOW)).toThrow();
+  });
+
+  it("replacing it with a date in range, or clearing it, is accepted", () => {
+    expect(purchaseDateIssue("2027-03-15", "2099-12-31", ZONE, NOW)).toBeNull();
+    expect(purchaseDateIssue(null, "2099-12-31", ZONE, NOW)).toBeNull();
   });
 });

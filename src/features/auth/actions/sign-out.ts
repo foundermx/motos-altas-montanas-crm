@@ -2,10 +2,18 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 
 import { auth } from "@/lib/auth/auth";
 
-export async function signOut(): Promise<void> {
+const signOutSchema = z.object({ reason: z.enum(["idle"]) });
+
+/**
+ * Closes the session. `{ reason: "idle" }` (from `IdleGuard`) lands on the login with a notice
+ * explaining why; anything else (a form's FormData, no argument) is a normal sign out.
+ */
+export async function signOut(input?: unknown): Promise<void> {
   await auth.api.signOut({ headers: await headers() });
-  redirect("/login");
+  const idle = signOutSchema.safeParse(input).success;
+  redirect(idle ? "/login?reason=idle" : "/login");
 }

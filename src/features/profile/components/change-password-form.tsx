@@ -110,7 +110,9 @@ export function ChangePasswordForm({ doneHref }: { doneHref?: string } = {}) {
       </FieldGroup>
       <FormError error={serverError} />
       <div>
-        <SubmitButton pending={pending}>Cambiar contraseña</SubmitButton>
+        <SubmitButton pending={pending} dirty={form.formState.isDirty}>
+          Cambiar contraseña
+        </SubmitButton>
       </div>
     </form>
   );

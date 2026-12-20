@@ -49,6 +49,7 @@ export function TemperatureLabelsForm({ labels }: { labels: TemperatureLabels })
         return;
       }
       toast.success("Temperaturas actualizadas");
+      form.reset(values);
       router.refresh();
     });
   }
@@ -89,7 +90,9 @@ export function TemperatureLabelsForm({ labels }: { labels: TemperatureLabels })
       ))}
       <FormError error={serverError} />
       <div>
-        <SubmitButton pending={pending}>Guardar temperaturas</SubmitButton>
+        <SubmitButton pending={pending} dirty={form.formState.isDirty}>
+          Guardar temperaturas
+        </SubmitButton>
       </div>
     </form>
   );

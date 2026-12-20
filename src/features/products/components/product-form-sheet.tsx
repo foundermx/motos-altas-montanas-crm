@@ -363,7 +363,7 @@ function ProductForm({
             Cancelar
           </Button>
         </SheetClose>
-        <SubmitButton pending={pending}>
+        <SubmitButton pending={pending} dirty={form.formState.isDirty}>
           {isEdit ? "Guardar cambios" : "Crear producto"}
         </SubmitButton>
       </SheetFooter>
