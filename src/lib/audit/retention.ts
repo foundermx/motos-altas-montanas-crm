@@ -48,6 +48,7 @@ export const ACTION_RETENTION: Record<ActivityAction, RetentionClass> = {
   "stage.activated": "permanent",
   "prospect.created": "permanent",
   "prospect.updated": "permanent",
+  "prospect.temperature_changed": "permanent",
   "prospect.stage_changed": "permanent",
   "prospect.assigned": "permanent",
   "prospect.branch_changed": "permanent",

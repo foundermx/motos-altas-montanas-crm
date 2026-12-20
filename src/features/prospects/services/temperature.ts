@@ -162,3 +162,30 @@ export function temperatureAfterCreditChange(
   const next = stale ? effectiveTemperature(suggestTemperature(p), p) : lifted;
   return next === current ? null : next;
 }
+
+/** Why the credit rule moved the temperature, as the activity log tells it. */
+export const CREDIT_APPROVED_REASON = "Crédito aprobado por la financiera";
+export const CREDIT_LOST_REASON = "El crédito ya no está aprobado";
+
+/**
+ * When a save changed the temperature because of the credit rule (`effectiveTemperature` /
+ * `temperatureAfterCreditChange`, applied by the form or the server), the reason to record next
+ * to it in the activity log, so an automatic change never looks like a manual one. `null` when the
+ * temperature did not change or the change is not what the rule dictates (the seller's own pick).
+ */
+export function creditRuleTemperatureReason(
+  before: Pick<TemperatureProfile, "paymentMethod" | "creditStatus"> & {
+    temperature: LeadTemperature;
+  },
+  after: TemperatureProfile & { temperature: LeadTemperature },
+): string | null {
+  if (before.temperature === after.temperature) return null;
+  if (creditApproved(after) && before.temperature === "cold" && after.temperature === "warm") {
+    return CREDIT_APPROVED_REASON;
+  }
+  if (creditApproved(before) && !creditApproved(after)) {
+    const ruled = temperatureAfterCreditChange(before.temperature, after);
+    if (ruled === after.temperature) return CREDIT_LOST_REASON;
+  }
+  return null;
+}

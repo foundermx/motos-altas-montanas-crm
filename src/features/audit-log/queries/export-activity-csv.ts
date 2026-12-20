@@ -3,7 +3,7 @@ import "server-only";
 import { assertCan } from "@/lib/permissions/can";
 import type { TenantContext } from "@/lib/tenant/types";
 
-import { actionLabel, entityTypeLabel, summarizeChanges } from "../action-labels";
+import { actionLabel, automaticNote, entityTypeLabel, summarizeChanges } from "../action-labels";
 import { CSV_EXPORT_LIMIT, toCsv } from "@/lib/utils/csv";
 import type { ActivityFilters } from "../schemas/activity-filters-schema";
 
@@ -40,7 +40,9 @@ export async function exportActivityCsv(
     ...items.map((item) => [
       item.createdAt.toISOString(),
       item.actor?.name ?? "Sistema",
-      actionLabel(item.action),
+      automaticNote(item.metadata)
+        ? `${actionLabel(item.action)} (${automaticNote(item.metadata)})`
+        : actionLabel(item.action),
       entityTypeLabel(item.entityType),
       item.entityLabel ?? "",
       item.branchName ?? "",

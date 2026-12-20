@@ -40,6 +40,7 @@ export type ActivityAction =
   | "stage.activated"
   | "prospect.created"
   | "prospect.updated"
+  | "prospect.temperature_changed"
   | "prospect.stage_changed"
   | "prospect.assigned"
   | "prospect.branch_changed"

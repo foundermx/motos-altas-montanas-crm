@@ -51,6 +51,7 @@ export const ACTIVITY_ACTIONS = [
   "stage.activated",
   "prospect.created",
   "prospect.updated",
+  "prospect.temperature_changed",
   "prospect.stage_changed",
   "prospect.assigned",
   "prospect.branch_changed",
@@ -125,6 +126,7 @@ export const ACTION_LABELS: Record<ActivityAction, string> = {
   "stage.activated": "Activó la etapa",
   "prospect.created": "Creó el prospecto",
   "prospect.updated": "Editó el prospecto",
+  "prospect.temperature_changed": "Cambió la temperatura",
   "prospect.stage_changed": "Cambió la etapa",
   "prospect.assigned": "Reasignó el prospecto",
   "prospect.branch_changed": "Transfirió de sucursal",
@@ -435,6 +437,17 @@ const METADATA_LABELS: Record<string, string> = {
   role: "Rol",
   automatic: "Automático",
 };
+
+/**
+ * "automático: <motivo>" for an entry the system made on its own (credit rule, data correction,
+ * follow-up closed by a stage change); `null` for a person's own change.
+ */
+export function automaticNote(metadata: unknown): string | null {
+  if (!metadata || typeof metadata !== "object") return null;
+  const m = metadata as Record<string, unknown>;
+  if (m.automatic !== true) return null;
+  return typeof m.reason === "string" && m.reason ? `automático: ${m.reason}` : "automático";
+}
 
 /** The entry's metadata as label/value pairs: no JSON, no internal ids (46). */
 export function readableMetadata(metadata: unknown): { label: string; value: string }[] {

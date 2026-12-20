@@ -284,7 +284,8 @@ cuyo resultado no lleva a Nuevo (`countContactInteractions`); toda etapa salvo N
 Nuevo con contacto pide motivo; interacciones desde el día del alta; fecha de compra hasta 12 meses; completar un
 seguimiento registra una interacción; tenants nuevos con bitácora de 2 meses. Revisión de UI/UX (ADR 016): portadas "Mi día" (vendedor) y "Mi equipo hoy"
 (gerente), formulario único de contacto con próximo paso, autorizaciones con Deshacer, recordatorios del gerente, reasignación múltiple. Admin y supervisor (ADR 017): baja = desactivar + reasignar
-los prospectos abiertos, alta de usuarios por enlace de invitación (`/invite/[token]`), tipo y foto de producto, etapas con "Guardar orden", efecto de los plazos antes de guardar. Pendiente de negocio: plantilla/cuenta de WhatsApp Business, importación masiva.
+los prospectos abiertos, alta de usuarios por enlace de invitación (`/invite/[token]`), tipo y foto de producto, etapas con "Guardar orden", efecto de los plazos antes de guardar. Ronda 6 (ADR 018): ningún cambio de temperatura sin
+registro (`prospect.temperature_changed` automático con motivo; los scripts de datos también registran). Pendiente de negocio: plantilla/cuenta de WhatsApp Business, importación masiva.
 
 ## Decisiones registradas (ver docs/adr/)
 

@@ -228,9 +228,30 @@ describe("createProspectSchema — payment instrument and approved credit", () =
 
 describe("updateProspectSchema", () => {
   it("requires id and the same fields as create", () => {
-    expect(updateProspectSchema.safeParse(BASE).success).toBe(false);
+    expect(updateProspectSchema.safeParse({ ...BASE, temperature: "cold" }).success).toBe(false);
     expect(updateProspectSchema.safeParse({ id: UUID, firstName: "Ana" }).success).toBe(false);
-    expect(updateProspectSchema.safeParse({ ...BASE, id: UUID }).success).toBe(true);
+    expect(updateProspectSchema.safeParse({ ...BASE, id: UUID, temperature: "cold" }).success).toBe(
+      true,
+    );
+  });
+
+  it("never defaults the temperature to Frío when editing (QA round 6)", () => {
+    const r = updateProspectSchema.safeParse({ ...BASE, id: UUID });
+    expect(r.success).toBe(false);
+    expect(r.error?.issues).toEqual([
+      expect.objectContaining({ path: ["temperature"], message: "Temperatura es requerida" }),
+    ]);
+    // Editing another field keeps the temperature that was sent.
+    const warm = updateProspectSchema.parse({
+      ...BASE,
+      id: UUID,
+      firstName: "Ana María",
+      temperature: "warm",
+      expectedPurchaseDate: "2027-01-15",
+      paymentMethod: "cash",
+      paymentInstrument: "card",
+    });
+    expect(warm.temperature).toBe("warm");
   });
 });
 
@@ -370,9 +391,14 @@ describe("phone is stored as digits only", () => {
     ]) {
       expect(createProspectSchema.parse({ ...BASE, phone: typed }).phone).toBe("5555550104");
     }
-    expect(updateProspectSchema.parse({ ...BASE, id: UUID3, phone: "555-555-0104" }).phone).toBe(
-      "5555550104",
-    );
+    expect(
+      updateProspectSchema.parse({
+        ...BASE,
+        id: UUID3,
+        phone: "555-555-0104",
+        temperature: "cold",
+      }).phone,
+    ).toBe("5555550104");
   });
 });
 
