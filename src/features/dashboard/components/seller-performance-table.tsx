@@ -10,6 +10,7 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableFooter,
   TableHead,
   TableHeader,
   TableRow,
@@ -17,7 +18,7 @@ import {
 import { cn } from "@/lib/utils";
 import { formatPercent } from "@/lib/utils/format";
 
-import type { SellerPerformanceRow } from "../queries/get-team-performance";
+import type { SellerPerformance, SellerPerformanceRow } from "../queries/get-team-performance";
 import { sortPerformance, type PerformanceSort } from "../lib/sort-performance";
 
 const COLUMNS: { key: PerformanceSort["key"]; label: string; title: string; short?: string }[] = [
@@ -46,9 +47,11 @@ const COLUMNS: { key: PerformanceSort["key"]; label: string; title: string; shor
 /** Every seller of the team, sortable; a row opens that seller's prospects. */
 export function SellerPerformanceTable({
   rows,
+  others,
   periodLabel,
 }: {
   rows: SellerPerformanceRow[];
+  others: SellerPerformance["others"];
   periodLabel: string;
 }) {
   const router = useRouter();
@@ -63,7 +66,7 @@ export function SellerPerformanceTable({
         </CardDescription>
       </CardHeader>
       <CardContent className="max-sm:px-2">
-        {rows.length === 0 ? (
+        {rows.length === 0 && !others ? (
           <p className="text-muted-foreground py-6 text-center">Aún no hay vendedores activos</p>
         ) : (
           <Table>
@@ -142,6 +145,26 @@ export function SellerPerformanceTable({
                 );
               })}
             </TableBody>
+            {others ? (
+              // Not a seller: no link, never sorted; it is here so the columns add up to the KPIs.
+              <TableFooter>
+                <TableRow data-testid="team-performance-others">
+                  <TableCell className="whitespace-normal max-sm:px-1">
+                    <span className="font-medium">{others.name}</span>
+                    <span className="text-muted-foreground block text-sm">
+                      Sin asignar o de quien ya no vende
+                    </span>
+                  </TableCell>
+                  <Num>{others.open}</Num>
+                  <Num className={others.overdue > 0 ? "text-destructive font-medium" : undefined}>
+                    {others.overdue}
+                  </Num>
+                  <Num>{formatPercent(others.onTimeRate, 0)}</Num>
+                  <Num>{others.sales}</Num>
+                  <Num>{formatPercent(others.conversionRate, 0)}</Num>
+                </TableRow>
+              </TableFooter>
+            ) : null}
           </Table>
         )}
       </CardContent>

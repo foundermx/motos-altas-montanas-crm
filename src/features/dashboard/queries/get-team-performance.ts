@@ -88,15 +88,45 @@ export type SellerPerformanceRow = {
   conversionRate: number | null;
 };
 
+export type SellerPerformance = {
+  rows: SellerPerformanceRow[];
+  /**
+   * What no listed seller holds: leads without a seller, or still in the name of a manager or of
+   * someone who left. With it the table adds up to the KPIs; `null` when it is all zero.
+   */
+  others: Omit<SellerPerformanceRow, "userId" | "branchName"> | null;
+};
+
+type LeadAgg = { open: number; created: number; createdSold: number; sales: number };
+type TaskAgg = { done: number; onTime: number; overdue: number };
+
+function scoreOf(l: LeadAgg | undefined, t: TaskAgg | undefined) {
+  return {
+    open: l?.open ?? 0,
+    overdue: t?.overdue ?? 0,
+    onTimeRate: conversionRate(t?.onTime ?? 0, (t?.done ?? 0) + (t?.overdue ?? 0)),
+    sales: l?.sales ?? 0,
+    conversionRate: conversionRate(l?.createdSold ?? 0, l?.created ?? 0),
+  };
+}
+
+function sumRows<K extends string>(rows: readonly Record<K, number>[], keys: readonly K[]) {
+  return Object.fromEntries(keys.map((k) => [k, rows.reduce((a, r) => a + r[k], 0)])) as Record<
+    K,
+    number
+  >;
+}
+
 /**
  * Scorecard of the team: every seller in `sellers` (already scoped) gets a row, with or without
- * activity. Numbers come from prospects and follow-ups inside the actor's scope and filters.
+ * activity, plus `others` for what is in nobody's (listed) name. Numbers come from prospects and
+ * follow-ups inside the actor's scope and filters.
  */
 export async function getSellerPerformance(
   ctx: TenantContext,
   filters: DashboardFilters,
   sellers: readonly UserOption[],
-): Promise<SellerPerformanceRow[]> {
+): Promise<SellerPerformance> {
   const { range } = filters;
   const completed = sql`${followUps.status} = 'completed' and ${inRange(followUps.completedAt, range)}`;
   const [leads, tasks, branchNames] = await Promise.all([
@@ -109,7 +139,7 @@ export async function getSellerPerformance(
         sales: sql<number>`count(*) filter (where ${inRange(prospects.convertedAt, range)})::int`,
       })
       .from(prospects)
-      .where(and(prospectScopeWhere(ctx, filters), isNotNull(prospects.assignedUserId)))
+      .where(prospectScopeWhere(ctx, filters))
       .groupBy(prospects.assignedUserId),
     db
       .select({
@@ -136,26 +166,33 @@ export async function getSellerPerformance(
   const tasksOf = new Map(tasks.map((r) => [r.userId, r]));
   const branchOf = new Map(branchNames.map((b) => [b.id, b.name]));
 
-  return sellers
-    .filter(
-      (u) =>
-        (!filters.assignedUserId || u.id === filters.assignedUserId) &&
-        (!filters.branchId || u.branchId === filters.branchId),
-    )
-    .map((u) => {
-      const l = leadsOf.get(u.id);
-      const t = tasksOf.get(u.id);
-      return {
-        userId: u.id,
-        name: u.name,
-        branchName: branchOf.get(u.branchId ?? "") ?? null,
-        open: l?.open ?? 0,
-        overdue: t?.overdue ?? 0,
-        onTimeRate: conversionRate(t?.onTime ?? 0, (t?.done ?? 0) + (t?.overdue ?? 0)),
-        sales: l?.sales ?? 0,
-        conversionRate: conversionRate(l?.createdSold ?? 0, l?.created ?? 0),
-      };
-    });
+  const listed = sellers.filter(
+    (u) =>
+      (!filters.assignedUserId || u.id === filters.assignedUserId) &&
+      (!filters.branchId || u.branchId === filters.branchId),
+  );
+  const listedIds = new Set(listed.map((u) => u.id));
+  const rest = scoreOf(
+    sumRows(
+      leads.filter((r) => !r.userId || !listedIds.has(r.userId)),
+      ["open", "created", "createdSold", "sales"],
+    ),
+    sumRows(
+      tasks.filter((r) => !listedIds.has(r.userId)),
+      ["done", "onTime", "overdue"],
+    ),
+  );
+
+  return {
+    rows: listed.map((u) => ({
+      userId: u.id,
+      name: u.name,
+      branchName: branchOf.get(u.branchId ?? "") ?? null,
+      ...scoreOf(leadsOf.get(u.id), tasksOf.get(u.id)),
+    })),
+    others:
+      rest.open + rest.overdue + rest.sales > 0 ? { name: "Sin vendedor activo", ...rest } : null,
+  };
 }
 
 export type CancellationItem = {

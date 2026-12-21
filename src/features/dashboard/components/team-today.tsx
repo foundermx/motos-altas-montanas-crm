@@ -50,8 +50,8 @@ async function TeamPerformance({
   sellers,
   periodLabel,
 }: Pick<Props, "ctx" | "filters" | "sellers" | "periodLabel">) {
-  const rows = await getSellerPerformance(ctx, filters, sellers);
-  return <SellerPerformanceTable rows={rows} periodLabel={periodLabel} />;
+  const { rows, others } = await getSellerPerformance(ctx, filters, sellers);
+  return <SellerPerformanceTable rows={rows} others={others} periodLabel={periodLabel} />;
 }
 
 async function TeamAlerts({ ctx }: { ctx: TenantContext }) {
