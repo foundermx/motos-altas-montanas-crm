@@ -3,9 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
+import { PasswordInput } from "@/components/shared/password-input";
 import { SubmitButton } from "@/components/shared/submit-button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 
 import { acceptInvite } from "../actions/accept-invite";
 
@@ -62,9 +62,8 @@ export function AcceptInviteForm({ token, email }: { token: string; email: strin
         <FieldLabel htmlFor="invite-password" data-required>
           Crea tu contraseña
         </FieldLabel>
-        <Input
+        <PasswordInput
           id="invite-password"
-          type="password"
           autoComplete="new-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
@@ -78,9 +77,8 @@ export function AcceptInviteForm({ token, email }: { token: string; email: strin
         <FieldLabel htmlFor="invite-confirm" data-required>
           Repite la contraseña
         </FieldLabel>
-        <Input
+        <PasswordInput
           id="invite-confirm"
-          type="password"
           autoComplete="new-password"
           value={confirm}
           onChange={(e) => setConfirm(e.target.value)}

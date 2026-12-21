@@ -7,9 +7,9 @@ import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 
 import { FormError } from "@/components/shared/form-error";
+import { PasswordInput } from "@/components/shared/password-input";
 import { SubmitButton } from "@/components/shared/submit-button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import type { ActionError } from "@/lib/actions/action-result";
 import { applyFieldErrors } from "@/lib/forms/apply-field-errors";
 
@@ -59,9 +59,8 @@ export function ChangePasswordForm({ doneHref }: { doneHref?: string } = {}) {
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
               <FieldLabel htmlFor="password-current">Contraseña actual</FieldLabel>
-              <Input
+              <PasswordInput
                 id="password-current"
-                type="password"
                 autoComplete="current-password"
                 {...field}
                 aria-invalid={fieldState.invalid}
@@ -76,9 +75,8 @@ export function ChangePasswordForm({ doneHref }: { doneHref?: string } = {}) {
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
               <FieldLabel htmlFor="password-new">Nueva contraseña</FieldLabel>
-              <Input
+              <PasswordInput
                 id="password-new"
-                type="password"
                 autoComplete="new-password"
                 {...field}
                 aria-invalid={fieldState.invalid}
@@ -96,9 +94,8 @@ export function ChangePasswordForm({ doneHref }: { doneHref?: string } = {}) {
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
               <FieldLabel htmlFor="password-confirm">Confirmar nueva contraseña</FieldLabel>
-              <Input
+              <PasswordInput
                 id="password-confirm"
-                type="password"
                 autoComplete="new-password"
                 {...field}
                 aria-invalid={fieldState.invalid}
