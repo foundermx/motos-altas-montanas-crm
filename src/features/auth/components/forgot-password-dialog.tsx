@@ -1,19 +1,13 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  CircleCheckIcon,
-  EyeIcon,
-  EyeOffIcon,
-  KeyRoundIcon,
-  LockKeyholeIcon,
-  MailIcon,
-} from "lucide-react";
+import { CircleCheckIcon, KeyRoundIcon, LockKeyholeIcon, MailIcon } from "lucide-react";
 import { useEffect, useState, useTransition } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 
 import { FormError } from "@/components/shared/form-error";
+import { PasswordInput } from "@/components/shared/password-input";
 import { SubmitButton } from "@/components/shared/submit-button";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,12 +21,6 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@/components/ui/input-group";
 import type { ActionError } from "@/lib/actions/action-result";
 import {
   PASSWORD_RESET_CODE_LENGTH,
@@ -373,7 +361,6 @@ function PasswordStep({
 }) {
   const [pending, startTransition] = useTransition();
   const [serverError, setServerError] = useState<ActionError | null>(null);
-  const [showPassword, setShowPassword] = useState(false);
   const form = useForm<NewPasswordFormValues>({
     resolver: zodResolver(newPasswordFormSchema),
     defaultValues: { password: "", confirm: "" },
@@ -394,7 +381,6 @@ function PasswordStep({
     });
   }
 
-  const type = showPassword ? "text" : "password";
   return (
     <>
       <StepHeader icon={LockKeyholeIcon} title="Crea tu nueva contraseña">
@@ -410,27 +396,14 @@ function PasswordStep({
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
                 <FieldLabel htmlFor="reset-password">Nueva contraseña</FieldLabel>
-                <InputGroup className="bg-card h-12">
-                  <InputGroupInput
-                    id="reset-password"
-                    type={type}
-                    autoComplete="new-password"
-                    autoFocus
-                    {...field}
-                    aria-invalid={fieldState.invalid}
-                  />
-                  <InputGroupAddon align="inline-end">
-                    <InputGroupButton
-                      size="icon-sm"
-                      className="rounded-md"
-                      aria-label={showPassword ? "Ocultar contraseñas" : "Mostrar contraseñas"}
-                      aria-pressed={showPassword}
-                      onClick={() => setShowPassword((v) => !v)}
-                    >
-                      {showPassword ? <EyeOffIcon /> : <EyeIcon />}
-                    </InputGroupButton>
-                  </InputGroupAddon>
-                </InputGroup>
+                <PasswordInput
+                  className="h-12"
+                  id="reset-password"
+                  autoComplete="new-password"
+                  autoFocus
+                  {...field}
+                  aria-invalid={fieldState.invalid}
+                />
                 {fieldState.error ? (
                   <FieldError>{fieldState.error.message}</FieldError>
                 ) : (
@@ -445,11 +418,10 @@ function PasswordStep({
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
                 <FieldLabel htmlFor="reset-password-confirm">Confirmar contraseña</FieldLabel>
-                <Input
+                <PasswordInput
                   id="reset-password-confirm"
-                  type={type}
-                  autoComplete="new-password"
                   className="h-12"
+                  autoComplete="new-password"
                   {...field}
                   aria-invalid={fieldState.invalid}
                 />
