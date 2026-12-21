@@ -1,18 +1,12 @@
 "use client";
 
-import { EyeIcon, EyeOffIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState } from "react";
 
+import { PasswordInput } from "@/components/shared/password-input";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
 import { signIn } from "@/features/auth/actions/sign-in";
 import { cn } from "@/lib/utils";
@@ -29,7 +23,6 @@ export function LoginForm({
 }) {
   const router = useRouter();
   const [state, formAction, pending] = useActionState(signIn, null);
-  const [showPassword, setShowPassword] = useState(false);
   const [forgotOpen, setForgotOpen] = useState(false);
   const [forgotEmail, setForgotEmail] = useState("");
   const emailRef = useRef<HTMLInputElement>(null);
@@ -105,28 +98,15 @@ export function LoginForm({
             </Field>
             <Field data-invalid={!!fieldErrors?.password}>
               <FieldLabel htmlFor="password">Contraseña</FieldLabel>
-              <InputGroup className="bg-card h-12">
-                <InputGroupInput
-                  ref={passwordRef}
-                  id="password"
-                  name="password"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="current-password"
-                  aria-invalid={!!fieldErrors?.password}
-                  required
-                />
-                <InputGroupAddon align="inline-end">
-                  <InputGroupButton
-                    size="icon-sm"
-                    className="rounded-md"
-                    aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
-                    aria-pressed={showPassword}
-                    onClick={() => setShowPassword((v) => !v)}
-                  >
-                    {showPassword ? <EyeOffIcon /> : <EyeIcon />}
-                  </InputGroupButton>
-                </InputGroupAddon>
-              </InputGroup>
+              <PasswordInput
+                className="h-12"
+                ref={passwordRef}
+                id="password"
+                name="password"
+                autoComplete="current-password"
+                aria-invalid={!!fieldErrors?.password}
+                required
+              />
               {fieldErrors?.password?.[0] ? (
                 <FieldError>{fieldErrors.password[0]}</FieldError>
               ) : null}

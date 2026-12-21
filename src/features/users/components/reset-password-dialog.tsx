@@ -6,6 +6,7 @@ import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 
 import { FormError } from "@/components/shared/form-error";
+import { PasswordInput } from "@/components/shared/password-input";
 import { SubmitButton } from "@/components/shared/submit-button";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,7 +19,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import type { ActionError } from "@/lib/actions/action-result";
 import { applyFieldErrors } from "@/lib/forms/apply-field-errors";
 
@@ -88,9 +88,8 @@ function ResetPasswordForm({
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
               <FieldLabel htmlFor="reset-password">Nueva contraseña</FieldLabel>
-              <Input
+              <PasswordInput
                 id="reset-password"
-                type="password"
                 autoComplete="new-password"
                 autoFocus
                 {...field}
@@ -112,9 +111,8 @@ function ResetPasswordForm({
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
               <FieldLabel htmlFor="reset-confirm">Confirmar contraseña</FieldLabel>
-              <Input
+              <PasswordInput
                 id="reset-confirm"
-                type="password"
                 autoComplete="new-password"
                 {...field}
                 aria-invalid={fieldState.invalid}
