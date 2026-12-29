@@ -91,6 +91,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "users:view",
     "users:manage_branch_sellers",
     "products:view",
+    "products:manage",
     "prospects:view",
     "prospects:create",
     "prospects:update",

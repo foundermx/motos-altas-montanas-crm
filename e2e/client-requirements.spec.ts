@@ -118,7 +118,7 @@ test.describe("requerimientos del cliente (parte 1)", () => {
     await expect(page.getByRole("button", { name: "Crear prospecto" })).toBeVisible();
   });
 
-  test("supervisor puede administrar el catálogo de motos; gerente de sucursal no", async ({
+  test("supervisor y gerente de sucursal administran el catálogo de motos; vendedor no", async ({
     page,
   }) => {
     await login(page, USERS.generalManager);
@@ -127,6 +127,11 @@ test.describe("requerimientos del cliente (parte 1)", () => {
 
     await page.context().clearCookies();
     await login(page, USERS.branchManagerCentro);
+    await page.goto("/products");
+    await expect(page.getByRole("button", { name: /Nuevo producto|Nueva moto/ })).toBeVisible();
+
+    await page.context().clearCookies();
+    await login(page, USERS.sellerCentro1);
     await page.goto("/products");
     await expect(page.getByRole("button", { name: /Nuevo producto|Nueva moto/ })).toHaveCount(0);
   });
