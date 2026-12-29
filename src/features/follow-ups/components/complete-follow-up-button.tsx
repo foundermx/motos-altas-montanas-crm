@@ -1,7 +1,6 @@
 "use client";
 
 import { Check } from "lucide-react";
-import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -12,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ContactForm } from "@/features/interactions/components/contact-form";
+import { useDraftOpen } from "@/hooks/use-draft";
 
 import type { FollowUpItemData } from "./follow-up-item";
 
@@ -28,7 +28,9 @@ export function CompleteFollowUpButton({
   variant?: "default" | "outline";
   iconOnly?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  // ponytail: one button per follow-up on a page; two would both reopen after a refresh.
+  const draftKey = `follow-up:${item.id}:complete`;
+  const [open, setOpen] = useDraftOpen(draftKey);
 
   return (
     <>
@@ -55,6 +57,7 @@ export function CompleteFollowUpButton({
             <ContactForm
               followUp={{ id: item.id, title: item.title, typeId: item.typeId }}
               stageId={item.prospectStageId}
+              draftKey={draftKey}
               onDone={() => setOpen(false)}
             />
           ) : null}

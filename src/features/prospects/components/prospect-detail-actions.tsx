@@ -1,10 +1,11 @@
 "use client";
 
 import { ArrowRightLeft, MoreHorizontal, Pencil, Trash2, UserPlus } from "lucide-react";
-import { useState, useTransition } from "react";
+import { useTransition } from "react";
 import { toast } from "sonner";
 
 import { useRouter } from "@/components/layout/navigation-progress";
+import { useDraftDialog, useDraftField, useDraftOpen } from "@/hooks/use-draft";
 import { OptionSelect, type SelectOption } from "@/components/shared/option-select";
 import { SubmitButton } from "@/components/shared/submit-button";
 import { Button } from "@/components/ui/button";
@@ -90,14 +91,16 @@ export function ProspectDetailActions({
 }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [editOpen, setEditOpen] = useState(false);
-  const [assignOpen, setAssignOpen] = useState(false);
-  const [transferOpen, setTransferOpen] = useState(false);
-  const [deleteOpen, setDeleteOpen] = useState(false);
+  // Each dialog reopens after a refresh with what was typed in it (hooks/use-draft.tsx).
+  const draftKey = (dialog: string) => `prospect:${prospect.id}:${dialog}`;
+  const [editOpen, setEditOpen] = useDraftOpen(draftKey("edit"));
+  const [assignOpen, setAssignOpen] = useDraftOpen(draftKey("assign"));
+  const [transferOpen, setTransferOpen] = useDraftOpen(draftKey("transfer"));
+  const [deleteOpen, setDeleteOpen] = useDraftOpen(draftKey("delete"));
   /** Stage picked in the select that cancels the lead: waits for the reason dialog. */
-  const [cancelStageId, setCancelStageId] = useState<string | null>(null);
+  const [cancelStageId, setCancelStageId] = useDraftDialog<string>(draftKey("cancel"));
   /** Nuevo picked for a lead that was contacted: waits for the reason dialog (40). */
-  const [backToNewStageId, setBackToNewStageId] = useState<string | null>(null);
+  const [backToNewStageId, setBackToNewStageId] = useDraftDialog<string>(draftKey("back-to-new"));
 
   function run(
     fn: () => Promise<
@@ -248,6 +251,7 @@ export function ProspectDetailActions({
                 options={options}
                 initial={initial}
                 currentUserId={currentUserId}
+                draftKey={draftKey("edit")}
                 onDone={() => setEditOpen(false)}
                 onCancel={() => setEditOpen(false)}
               />
@@ -267,6 +271,7 @@ export function ProspectDetailActions({
             },
           ]}
           assignees={options.assignees}
+          draftKey={draftKey("assign")}
           onClose={() => setAssignOpen(false)}
         />
       ) : null}
@@ -275,6 +280,7 @@ export function ProspectDetailActions({
         <TransferDialog
           open={transferOpen}
           onOpenChange={setTransferOpen}
+          draftKey={draftKey("transfer")}
           pending={pending}
           currentBranchId={prospect.branchId}
           branches={options.branches}
@@ -302,6 +308,7 @@ export function ProspectDetailActions({
         onOpenChange={(open) => {
           if (!open) setCancelStageId(null);
         }}
+        draftKey={draftKey("cancel")}
         prospectName={prospect.fullName}
         stageName={options.stages.find((s) => s.value === cancelStageId)?.label ?? ""}
         pending={pending}
@@ -328,6 +335,7 @@ export function ProspectDetailActions({
         onOpenChange={(open) => {
           if (!open) setBackToNewStageId(null);
         }}
+        draftKey={draftKey("back-to-new")}
         prospectName={prospect.fullName}
         stageName={options.stages.find((s) => s.value === backToNewStageId)?.label ?? ""}
         pending={pending}
@@ -351,6 +359,7 @@ export function ProspectDetailActions({
       <DeleteProspectDialog
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
+        draftKey={draftKey("delete")}
         prospectName={prospect.fullName}
         pending={pending}
         onConfirm={(note) =>
@@ -371,6 +380,7 @@ export function ProspectDetailActions({
 function TransferDialog({
   open,
   onOpenChange,
+  draftKey,
   pending,
   currentBranchId,
   branches,
@@ -379,14 +389,15 @@ function TransferDialog({
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
+  draftKey: string;
   pending: boolean;
   currentBranchId: string;
   branches: SelectOption[];
   options: ProspectFormOptions;
   onConfirm: (branchId: string, assignedUserId: string) => void;
 }) {
-  const [branchId, setBranchId] = useState(currentBranchId);
-  const [assignedUserId, setAssignedUserId] = useState("");
+  const [branchId, setBranchId] = useDraftField(draftKey, "branchId", currentBranchId);
+  const [assignedUserId, setAssignedUserId] = useDraftField(draftKey, "assignedUserId", "");
   const targets = branches.filter((b) => b.value !== currentBranchId);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

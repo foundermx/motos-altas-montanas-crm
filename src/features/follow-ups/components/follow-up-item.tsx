@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
+import { useDraftField, useDraftOpen } from "@/hooks/use-draft";
 import type { ActionResult } from "@/lib/actions/action-result";
 import { formatDateTime, formatDay, formatRelative, formatTime } from "@/lib/utils/format";
 import { cn } from "@/lib/utils";
@@ -86,9 +87,11 @@ const STATUS_LABEL = {
 export function FollowUpItem({ item, formContext, compact = false, showAssignee = true }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [editOpen, setEditOpen] = useState(false);
-  const [rescheduleOpen, setRescheduleOpen] = useState(false);
-  const [cancelOpen, setCancelOpen] = useState(false);
+  // Each dialog reopens after a refresh with what was typed in it (hooks/use-draft.tsx).
+  const draftKey = (dialog: string) => `follow-up:${item.id}:${dialog}`;
+  const [editOpen, setEditOpen] = useDraftOpen(draftKey("edit"));
+  const [rescheduleOpen, setRescheduleOpen] = useDraftOpen(draftKey("reschedule"));
+  const [cancelOpen, setCancelOpen] = useDraftOpen(draftKey("cancel"));
 
   function run(fn: () => Promise<ActionResult<unknown>>, message: string, close: () => void) {
     startTransition(async () => {
@@ -239,6 +242,7 @@ export function FollowUpItem({ item, formContext, compact = false, showAssignee 
           }}
           open={editOpen}
           onOpenChange={setEditOpen}
+          draftKey={draftKey("edit")}
         />
       ) : null}
 
@@ -246,6 +250,7 @@ export function FollowUpItem({ item, formContext, compact = false, showAssignee 
         <RescheduleDialog
           open={rescheduleOpen}
           onOpenChange={setRescheduleOpen}
+          draftKey={draftKey("reschedule")}
           pending={pending}
           current={item.dueAt}
           lockedMaxDays={item.overdueLocked ? item.rescheduleMaxDays : null}
@@ -263,6 +268,7 @@ export function FollowUpItem({ item, formContext, compact = false, showAssignee 
       {cancelOpen ? (
         <CancelFollowUpDialog
           onOpenChange={setCancelOpen}
+          draftKey={draftKey("cancel")}
           pending={pending}
           onConfirm={(reason) =>
             run(
@@ -280,6 +286,7 @@ export function FollowUpItem({ item, formContext, compact = false, showAssignee 
 function RescheduleDialog({
   open,
   onOpenChange,
+  draftKey,
   pending,
   current,
   lockedMaxDays,
@@ -288,6 +295,7 @@ function RescheduleDialog({
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
+  draftKey: string;
   pending: boolean;
   current: Date;
   /** Set when the follow-up is locked: asks for a reason and states the limit. */
@@ -295,10 +303,10 @@ function RescheduleDialog({
   reschedulesLeft: number;
   onConfirm: (dueAtIso: string, reason?: string) => void;
 }) {
-  const [value, setValue] = useState(toDateTimeLocalValue(current));
+  const [value, setValue] = useDraftField(draftKey, "dueAt", toDateTimeLocalValue(current));
   /** Past days are greyed out in the picker; the server refuses them as well. */
   const [minDueAt] = useState(() => toDateTimeLocalValue(new Date()));
-  const [reason, setReason] = useState("");
+  const [reason, setReason] = useDraftField(draftKey, "reason", "");
   const iso = dateTimeLocalToIso(value);
   const locked = lockedMaxDays !== null;
   const reasonOk = !locked || reason.trim().length >= MIN_OVERDUE_NOTE_LENGTH;

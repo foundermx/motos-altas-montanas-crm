@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { BranchOption } from "@/features/branches/queries/get-branches";
+import { useDraftDialog } from "@/hooks/use-draft";
 import type { Role } from "@/lib/permissions/roles";
 
 import { createInvite } from "../actions/create-invite";
@@ -59,7 +60,9 @@ export function MemberActions({
 }: MemberActionOptions & { user: UserRow; as?: "menu" | "page" }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [open, setOpen] = useState<"edit" | "reset" | "baja" | "transfer" | null>(null);
+  // The open dialog comes back after a refresh with what was typed (never a password).
+  const draftKey = `member:${user.membershipId}`;
+  const [open, setOpen] = useDraftDialog<"edit" | "reset" | "baja" | "transfer">(draftKey);
   const [invite, setInvite] = useState<InviteShare | null>(null);
   const close = () => setOpen(null);
 
@@ -206,6 +209,7 @@ export function MemberActions({
         }}
         assignableRoles={assignableRoles}
         branches={branches}
+        draftKey={draftKey}
       />
       <ResetPasswordDialog
         open={open === "reset"}
@@ -222,6 +226,7 @@ export function MemberActions({
           mode={open}
           member={member}
           candidates={transferCandidates}
+          draftKey={draftKey}
           onClose={close}
         />
       ) : null}

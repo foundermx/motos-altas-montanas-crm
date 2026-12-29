@@ -5,6 +5,7 @@ import { useState, useTransition, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { DateInput } from "@/components/shared/date-input";
+import { useDraftField } from "@/hooks/use-draft";
 import { dateTimeLocalToIso, toDateTimeLocalValue } from "@/components/shared/datetime-local";
 import { SubmitButton } from "@/components/shared/submit-button";
 import { Button } from "@/components/ui/button";
@@ -54,6 +55,8 @@ const CONTACTED = "contacted";
 type Props = {
   /** Lead's current stage. `null`: the actor only sees the task, not the lead (just the note). */
   stageId: string | null;
+  /** Same key as the dialog's `useDraftDialog`: what was typed survives a refresh. */
+  draftKey: string;
   onDone: () => void;
 } & (
   | { prospectId: string; /** ISO: start of the alta day. */ earliestAt: string; followUp?: never }
@@ -69,27 +72,34 @@ type Props = {
  * fields, the note is required), and schedules the next step in the same save.
  */
 export function ContactForm(props: Props) {
-  const { stageId, onDone, followUp } = props;
+  const { stageId, draftKey, onDone, followUp } = props;
   const router = useRouter();
   const { types, outcomes, stages, timeZone } = useContactCatalog();
   const [pending, startTransition] = useTransition();
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  const [typeId, setTypeId] = useState(
+  const [typeId, setTypeId] = useDraftField(
+    draftKey,
+    "typeId",
     followUp?.typeId ?? (types.length === 1 ? (types[0]?.id ?? "") : ""),
   );
-  const [outcomeId, setOutcomeId] = useState("");
+  const [outcomeId, setOutcomeId] = useDraftField(draftKey, "outcomeId", "");
   /** "Mover a <etapa>" starts checked whenever the chosen outcome offers a stage. */
-  const [moveStage, setMoveStage] = useState(true);
-  const [lostReason, setLostReason] = useState("");
-  const [notes, setNotes] = useState("");
+  const [moveStage, setMoveStage] = useDraftField(draftKey, "moveStage", true);
+  const [lostReason, setLostReason] = useDraftField(draftKey, "lostReason", "");
+  const [notes, setNotes] = useDraftField(draftKey, "notes", "");
   /** `null` = now; a past date only when asked for. */
-  const [occurredAt, setOccurredAt] = useState<string | null>(null);
-  const [next, setNext] = useState<Next>("none");
-  const [nextDueAt, setNextDueAt] = useState(() =>
+  const [occurredAt, setOccurredAt] = useDraftField<string | null>(draftKey, "occurredAt", null);
+  const [next, setNext] = useDraftField<Next>(draftKey, "next", "none");
+  const [defaultDueAt] = useState(() =>
     toDateTimeLocalValue(defaultFollowUpDueAt(new Date(), timeZone)),
   );
-  const [nextTitle, setNextTitle] = useState(followUp?.title ?? "Dar seguimiento");
+  const [nextDueAt, setNextDueAt] = useDraftField(draftKey, "nextDueAt", defaultDueAt);
+  const [nextTitle, setNextTitle] = useDraftField(
+    draftKey,
+    "nextTitle",
+    followUp?.title ?? "Dar seguimiento",
+  );
   const [minNextDueAt] = useState(() => toDateTimeLocalValue(new Date()));
 
   const stageOf = (id: string | null) => stages.find((s) => s.id === id);
