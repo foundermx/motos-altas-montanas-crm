@@ -35,8 +35,8 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // The PWA manifest must stay public: browsers fetch it without cookies.
+  // The PWA manifest and service worker must stay public: browsers fetch them without cookies.
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|webmanifest)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|sw.js|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|webmanifest)$).*)",
   ],
 };

@@ -14,6 +14,7 @@ import { formatDateTime, formatRelative } from "@/lib/utils/format";
 
 import { markNotificationsRead } from "../actions/mark-notifications-read";
 import type { Grouped } from "../services/group-notices";
+import { PushNotices, usePushNotices } from "./push-notices";
 
 export type NotificationMenuItem = {
   id: string;
@@ -31,11 +32,17 @@ export type NotificationMenuItem = {
 export function NotificationsMenu({
   items,
   unread,
+  pushKey,
+  userId,
 }: {
   items: Grouped<NotificationMenuItem>[];
   unread: number;
+  /** Public VAPID key; null hides the "receive notices here" option. */
+  pushKey: string | null;
+  userId: string;
 }) {
   const router = useRouter();
+  const push = usePushNotices(pushKey, userId);
   const [open, setOpen] = useState(false);
   const [unfolded, setUnfolded] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -162,6 +169,7 @@ export function NotificationsMenu({
             ))}
           </ul>
         )}
+        <PushNotices {...push} />
       </PopoverContent>
     </Popover>
   );

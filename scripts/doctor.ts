@@ -61,6 +61,17 @@ for (const key of [
 }
 
 {
+  const webPush = Boolean(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY);
+  push({
+    name: "VAPID_PUBLIC_KEY + VAPID_PRIVATE_KEY",
+    ok: true,
+    detail: webPush
+      ? undefined
+      : "(opcional: sin ellas los avisos solo salen en la campana, no en el celular; pnpm exec web-push generate-vapid-keys)",
+  });
+}
+
+{
   const cronSecret = process.env.CRON_SECRET ?? "";
   push({
     name: "CRON_SECRET",

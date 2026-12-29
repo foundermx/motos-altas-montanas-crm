@@ -40,6 +40,8 @@ vercel env add NEXT_PUBLIC_DEFAULT_TIMEZONE production  # America/Mexico_City
 vercel env add CRON_SECRET production             # openssl rand -hex 24 (protege /api/cron/*; +secreto en GitHub Actions)
 vercel env add RESEND_API_KEY production          # Resend (o la integración del Marketplace): código de recuperar contraseña
 vercel env add EMAIL_FROM production              # "Nombre <no-reply@tu-dominio>" (dominio verificado en Resend)
+vercel env add VAPID_PUBLIC_KEY production        # pnpm exec web-push generate-vapid-keys: avisos push de la PWA
+vercel env add VAPID_PRIVATE_KEY production       # (cambiarlas obliga a todos a reactivar los avisos)
 vercel --prod
 ```
 
