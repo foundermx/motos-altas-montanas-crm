@@ -3,6 +3,7 @@ import { exceptionIdFromKey } from "@/features/prospect-exceptions/services/exce
 import { requireTenantContext } from "@/lib/tenant/get-tenant-context";
 
 import { listMyNotifications } from "../queries/list-notifications";
+import { pushPublicKey } from "../services/push";
 import { groupNotices } from "../services/group-notices";
 import { NotificationsMenu } from "./notifications-menu";
 
@@ -17,6 +18,8 @@ export async function NotificationsBell() {
   return (
     <NotificationsMenu
       unread={unread}
+      pushKey={pushPublicKey()}
+      userId={ctx.userId}
       items={groupNotices(
         items.map((n) => {
           const request = requests.get(exceptionIdFromKey(n.dedupeKey) ?? "") ?? null;

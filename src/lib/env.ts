@@ -32,6 +32,10 @@ const serverEnvSchema = z.object({
   RESEND_API_KEY: z.preprocess(emptyToUndefined, z.string().optional()),
   /** Sender on a domain verified in Resend, e.g. `Mi CRM <no-reply@midominio.com>`. */
   EMAIL_FROM: z.preprocess(emptyToUndefined, z.string().trim().max(200).optional()),
+  /** Web Push (bell notices as phone/desktop notifications). Both needed; without them the
+   *  "Activar avisos" button is hidden. Generate with `pnpm exec web-push generate-vapid-keys`. */
+  VAPID_PUBLIC_KEY: z.preprocess(emptyToUndefined, z.string().optional()),
+  VAPID_PRIVATE_KEY: z.preprocess(emptyToUndefined, z.string().optional()),
   /** CI only: `console` prints emails (and their codes) to the server log so e2e can run the reset
    *  flow on a production build. Never set it in a real deployment. */
   EMAIL_PROVIDER: z.enum(["console"]).optional(),
