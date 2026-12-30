@@ -21,10 +21,16 @@ export type DuplicateMatch = {
   fullName: string;
   branchId: string;
   branchName: string;
+  assignedUserId: string | null;
   assignedUserName: string | null;
 };
 
-export type ProspectDuplicates = { phone: DuplicateMatch | null; name: DuplicateMatch[] };
+/** `phone` is the oldest lead with that phone (the original); `phones` all of them. */
+export type ProspectDuplicates = {
+  phone: DuplicateMatch | null;
+  phones: DuplicateMatch[];
+  name: DuplicateMatch[];
+};
 
 const normalizedNameSql = sql<string>`trim(regexp_replace(lower(translate(concat_ws(' ', ${prospects.firstName}, ${prospects.lastName}), ${PERSON_NAME_SQL_FROM}, ${PERSON_NAME_SQL_TO})), '\\s+', ' ', 'g'))`;
 
@@ -63,6 +69,7 @@ export async function findProspectDuplicates(
         fullName: sql<string>`concat_ws(' ', ${prospects.firstName}, ${prospects.lastName})`,
         branchId: prospects.branchId,
         branchName: branches.name,
+        assignedUserId: prospects.assignedUserId,
         assignedUserName: users.name,
       })
       .from(prospects)
@@ -74,7 +81,8 @@ export async function findProspectDuplicates(
       ? select()
           .where(and(...base, eq(prospects.phoneNormalized, phone)))
           .orderBy(prospects.folio)
-          .limit(1)
+          // ponytail: after agreements a phone lives in a few leads; 20 is far more than real.
+          .limit(20)
       : Promise.resolve([]),
     name
       ? select()
@@ -84,7 +92,7 @@ export async function findProspectDuplicates(
       : Promise.resolve([]),
   ]);
 
-  return { phone: phoneRows[0] ?? null, name: nameRows };
+  return { phone: phoneRows[0] ?? null, phones: phoneRows, name: nameRows };
 }
 
 /**

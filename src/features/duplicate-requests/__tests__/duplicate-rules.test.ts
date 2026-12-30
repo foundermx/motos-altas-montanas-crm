@@ -24,10 +24,8 @@ describe("whose lead the repeated phone is", () => {
   });
 
   it("other when every lead belongs to someone else or to nobody", () => {
-    expect(phoneDuplicateOwner("ana", [{ branchId: CENTRO, assignedUserId: "juan" }])).toBe(
-      "other",
-    );
-    expect(phoneDuplicateOwner("ana", [{ branchId: CENTRO, assignedUserId: null }])).toBe("other");
+    expect(phoneDuplicateOwner("ana", [{ assignedUserId: "juan" }])).toBe("other");
+    expect(phoneDuplicateOwner("ana", [{ assignedUserId: null }])).toBe("other");
   });
 });
 

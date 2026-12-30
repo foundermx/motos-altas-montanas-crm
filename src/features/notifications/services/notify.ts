@@ -22,6 +22,9 @@ export type NotificationKind =
   | "phone_change_requested"
   | "phone_change_approved"
   | "phone_change_rejected"
+  | "duplicate_requested"
+  | "duplicate_approved"
+  | "duplicate_rejected"
   | "stale_lead"
   | "follow_up_reminder";
 
