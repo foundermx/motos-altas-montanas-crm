@@ -9,6 +9,7 @@ import { users } from "@/db/schema/auth";
 import { notifications } from "@/db/schema/notifications";
 import { prospectCreationExceptions } from "@/db/schema/prospect-creation-exceptions";
 import { notify } from "@/features/notifications/services/notify";
+import { OVERDUE_FOLLOW_UPS_HREF } from "@/features/notifications/services/overdue-notice";
 import { runAction } from "@/lib/actions/run-action";
 import { recordActivity } from "@/lib/audit";
 import { AppError } from "@/lib/errors/app-error";
@@ -97,7 +98,7 @@ export async function decideProspectException(input: unknown) {
               body: approve
                 ? `Autorizó ${ctx.user.name}. La autorización vence al final del día.`
                 : `Resolvió ${ctx.user.name}. Motivo: «${rejection}». Completa tus seguimientos vencidos para registrar prospectos.`,
-              href: approve ? "/prospects/new" : "/follow-ups",
+              href: approve ? "/prospects/new" : OVERDUE_FOLLOW_UPS_HREF,
               dedupeKey: exceptionAnswerKey(request.id),
             },
           ]);

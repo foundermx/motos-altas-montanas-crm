@@ -89,7 +89,7 @@ export async function requestPhoneChange(input: unknown) {
               kind: PHONE_CHANGE_REQUESTED_KIND,
               title: `${ctx.user.name} solicita cambiar su WhatsApp`,
               body: `De ${current ?? "—"} a ${input.requestedPhone}${ctx.branchName ? ` (${ctx.branchName})` : ""}.${input.reason ? ` Motivo: ${input.reason}` : ""}`,
-              href: "/authorizations",
+              href: "/authorizations#phone-changes-title",
               dedupeKey: phoneChangeNoticeKey(created.id),
             })),
           );

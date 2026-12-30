@@ -5,18 +5,27 @@ import { z } from "zod";
 import { BrandLogo } from "@/components/shared/brand-logo";
 import { LoginForm } from "@/features/auth/components/login-form";
 import { getSession } from "@/lib/auth/get-session";
+import { safeNextPath } from "@/lib/auth/next-path";
 import { branding } from "@/lib/branding";
 import { isEmailDeliveryAvailable } from "@/lib/integrations/email";
 
 export const metadata: Metadata = { title: "Iniciar sesión" };
 
-/** `?reason=idle`: `IdleGuard` (or the server) closed the session for inactivity. */
-const loginSearchSchema = z.object({ reason: z.enum(["idle"]).optional().catch(undefined) });
+/**
+ * `?reason=idle`: `IdleGuard` (or the server) closed the session for inactivity.
+ * `?next=`: the page that was being opened (a notice, a link), where signing in ends.
+ */
+const loginSearchSchema = z.object({
+  reason: z.enum(["idle"]).optional().catch(undefined),
+  next: z.string().max(2000).optional().catch(undefined),
+});
 
 export default async function LoginPage(props: PageProps<"/login">) {
+  const search = loginSearchSchema.parse(await props.searchParams);
+  const next = safeNextPath(search.next);
   const session = await getSession();
-  if (session) redirect("/");
-  const { reason } = loginSearchSchema.parse(await props.searchParams);
+  if (session) redirect(next ?? "/");
+  const { reason } = search;
 
   return (
     <div className="grid min-h-svh lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:p-3">
@@ -52,7 +61,11 @@ export default async function LoginPage(props: PageProps<"/login">) {
               Cerramos tu sesión por inactividad. Vuelve a iniciar sesión para continuar.
             </p>
           ) : null}
-          <LoginForm className="mt-8" passwordResetEnabled={isEmailDeliveryAvailable()} />
+          <LoginForm
+            className="mt-8"
+            next={next}
+            passwordResetEnabled={isEmailDeliveryAvailable()}
+          />
         </div>
       </section>
     </div>

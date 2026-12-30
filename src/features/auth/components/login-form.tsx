@@ -15,9 +15,12 @@ import { ForgotPasswordDialog } from "./forgot-password-dialog";
 
 export function LoginForm({
   className,
+  next,
   passwordResetEnabled,
 }: {
   className?: string;
+  /** Internal path to open once signed in (`?next=`, already checked by the page). */
+  next: string | null;
   /** Self-service reset by emailed code (needs an email provider; see `lib/integrations/email`). */
   passwordResetEnabled: boolean;
 }) {
@@ -71,6 +74,7 @@ export function LoginForm({
       {/* The fields and the loader share one grid cell: the form keeps its height, so nothing jumps.
         The fields stay mounted (inert + transparent) so their values survive a failed attempt. */}
       <form action={formAction} className={cn("grid", className)} noValidate>
+        {next ? <input type="hidden" name="next" value={next} /> : null}
         <div
           inert={busy}
           className={cn(

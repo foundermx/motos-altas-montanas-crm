@@ -26,7 +26,8 @@ export type NotificationKind =
   | "duplicate_approved"
   | "duplicate_rejected"
   | "stale_lead"
-  | "follow_up_reminder";
+  | "follow_up_reminder"
+  | "follow_up_due_soon";
 
 export type NewNotification = {
   userId: string;
