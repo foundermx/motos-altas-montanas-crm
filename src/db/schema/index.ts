@@ -11,4 +11,5 @@ export * from "./activity-logs";
 export * from "./notifications";
 export * from "./prospect-creation-exceptions";
 export * from "./phone-change-requests";
+export * from "./prospect-duplicate-requests";
 export * from "./push-subscriptions";
