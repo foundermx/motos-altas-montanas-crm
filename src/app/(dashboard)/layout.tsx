@@ -8,6 +8,7 @@ import { DraftOwnerProvider } from "@/hooks/use-draft";
 import { TemperatureLabelsProvider } from "@/features/prospects/components/temperature-labels-provider";
 import { resolveTemperatureLabels } from "@/features/prospects/prospect-labels";
 import { tenantSessionIdleMinutes } from "@/lib/auth/session-idle";
+import { countPendingDuplicateRequests } from "@/features/duplicate-requests/queries/list-duplicate-requests";
 import { countPendingPhoneChanges } from "@/features/phone-changes/queries/list-phone-changes";
 import { countPendingExceptions } from "@/features/prospect-exceptions/queries/list-exceptions";
 import { can } from "@/lib/permissions/can";
@@ -23,12 +24,14 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
   // A temporary password (set by a manager) must be replaced before using the app.
   if (ctx.user.mustChangePassword) redirect("/change-password");
 
-  // Prospect exceptions + WhatsApp number changes: both are answered in Autorizaciones.
-  const [pendingExceptions, pendingPhoneChanges] = await Promise.all([
-    can(ctx, "prospects:authorize_exception") ? countPendingExceptions(ctx) : 0,
+  // Prospect exceptions, repeated clients and WhatsApp number changes: all answered in Autorizaciones.
+  const canAuthorize = can(ctx, "prospects:authorize_exception");
+  const [pendingExceptions, pendingDuplicates, pendingPhoneChanges] = await Promise.all([
+    canAuthorize ? countPendingExceptions(ctx) : 0,
+    canAuthorize ? countPendingDuplicateRequests(ctx) : 0,
     can(ctx, "users:approve_phone_change") ? countPendingPhoneChanges(ctx) : 0,
   ]);
-  const pendingRequests = pendingExceptions + pendingPhoneChanges;
+  const pendingRequests = pendingExceptions + pendingDuplicates + pendingPhoneChanges;
 
   return (
     <TemperatureLabelsProvider

@@ -1,4 +1,5 @@
 import { getReminderCounts } from "@/features/follow-ups/queries/get-reminder-counts";
+import { countPendingDuplicateRequests } from "@/features/duplicate-requests/queries/list-duplicate-requests";
 import { countPendingPhoneChanges } from "@/features/phone-changes/queries/list-phone-changes";
 import { countPendingExceptions } from "@/features/prospect-exceptions/queries/list-exceptions";
 import { can } from "@/lib/permissions/can";
@@ -49,13 +50,15 @@ export async function AppSidebar({ ctx }: { ctx: TenantContext }) {
     }
   }
 
-  // Pending requests for authorizers: prospect exceptions + WhatsApp number changes.
+  // Pending requests for authorizers: prospect exceptions, repeated clients, WhatsApp changes.
   let authorizationsBadge: NavBadge | null = null;
-  const [pendingExceptions, pendingPhoneChanges] = await Promise.all([
-    can(ctx, "prospects:authorize_exception") ? countPendingExceptions(ctx) : 0,
+  const canAuthorize = can(ctx, "prospects:authorize_exception");
+  const [pendingExceptions, pendingDuplicates, pendingPhoneChanges] = await Promise.all([
+    canAuthorize ? countPendingExceptions(ctx) : 0,
+    canAuthorize ? countPendingDuplicateRequests(ctx) : 0,
     can(ctx, "users:approve_phone_change") ? countPendingPhoneChanges(ctx) : 0,
   ]);
-  const pending = pendingExceptions + pendingPhoneChanges;
+  const pending = pendingExceptions + pendingDuplicates + pendingPhoneChanges;
   if (pending > 0) {
     authorizationsBadge = {
       count: pending,

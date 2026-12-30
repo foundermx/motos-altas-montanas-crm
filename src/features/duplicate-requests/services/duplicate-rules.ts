@@ -24,9 +24,7 @@ export function canAgreeOnDuplicate(
   actor: { role: Role; branchId: string | null },
   existingBranchId: string,
 ): boolean {
-  return (
-    can(actor, "prospects:authorize_exception") && memberCoversBranch(actor, existingBranchId)
-  );
+  return can(actor, "prospects:authorize_exception") && memberCoversBranch(actor, existingBranchId);
 }
 
 /** Authorizers who cover any of the involved branches (original + new lead), minus the actor. */
