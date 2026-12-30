@@ -7,6 +7,7 @@ import {
   MoreHorizontal,
   Pencil,
   RotateCcw,
+  Trash2,
   UserX,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -40,6 +41,8 @@ export type UserRow = UserListItem & {
   isSelf: boolean;
   canEdit: boolean;
   canToggle: boolean;
+  /** Dismiss for good (admin). */
+  canRemove: boolean;
   canResetPassword: boolean;
 };
 
@@ -62,7 +65,9 @@ export function MemberActions({
   const [pending, startTransition] = useTransition();
   // The open dialog comes back after a refresh with what was typed (never a password).
   const draftKey = `member:${user.membershipId}`;
-  const [open, setOpen] = useDraftDialog<"edit" | "reset" | "baja" | "transfer">(draftKey);
+  const [open, setOpen] = useDraftDialog<"edit" | "reset" | "baja" | "despido" | "transfer">(
+    draftKey,
+  );
   const [invite, setInvite] = useState<InviteShare | null>(null);
   const close = () => setOpen(null);
 
@@ -190,6 +195,12 @@ export function MemberActions({
                 )}
               </>
             ) : null}
+            {user.canRemove ? (
+              <DropdownMenuItem variant="destructive" onSelect={() => setOpen("despido")}>
+                <Trash2 />
+                Despedir
+              </DropdownMenuItem>
+            ) : null}
           </DropdownMenuContent>
         </DropdownMenu>
       )}
@@ -221,7 +232,7 @@ export function MemberActions({
           isSelf: user.isSelf,
         }}
       />
-      {open === "baja" || open === "transfer" ? (
+      {open === "baja" || open === "despido" || open === "transfer" ? (
         <HandOverDialog
           mode={open}
           member={member}

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, count, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, isNull, or, sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/db/client";
 import { users } from "@/db/schema/auth";
@@ -27,6 +27,8 @@ export type UserListItem = {
   branchName: string | null;
   isActive: boolean;
   createdAt: Date;
+  /** Dismissed members are never listed; only their own page still shows them. */
+  removedAt: Date | null;
   whatsappPhone: string | null;
   /** Prospects currently assigned to this member (shown before deactivating). */
   assignedProspectCount: number;
@@ -51,7 +53,7 @@ export type UserListResult = {
  * Paginated members of the tenant visible to the actor:
  *  - tenant scope (admin, general manager): every membership;
  *  - branch scope (branch manager): memberships of their branch only.
- * Filters only narrow the scope; `resolveBranchFilter` prevents widening it.
+ * Dismissed members are left out. Filters only narrow the scope; `resolveBranchFilter` prevents widening it.
  */
 export async function listUsers(
   ctx: TenantContext,
@@ -68,6 +70,7 @@ export async function listUsers(
   else if (scope.kind === "own") conditions.push(eq(memberships.userId, scope.userId));
 
   if (membershipId) conditions.push(eq(memberships.id, membershipId));
+  else conditions.push(isNull(memberships.removedAt));
 
   const branchId = resolveBranchFilter(ctx, filters.branchId);
   if (branchId && scope.kind === "tenant") conditions.push(eq(memberships.branchId, branchId));
@@ -120,6 +123,7 @@ export async function listUsers(
         isActive: memberships.isActive,
         whatsappPhone: memberships.whatsappPhone,
         createdAt: memberships.createdAt,
+        removedAt: memberships.removedAt,
         lastSeenAt: memberships.lastSeenAt,
         deactivation: sql<{
           at: string;
@@ -128,7 +132,7 @@ export async function listUsers(
           select json_build_object('at', l.created_at, 'to', l.metadata->>'transferredToName')
           from activity_logs l
           where l.tenant_id = ${memberships.tenantId} and l.entity_id = ${memberships.userId}
-            and l.action = 'user.deactivated'
+            and l.action in ('user.deactivated', 'user.removed')
           order by l.created_at desc limit 1
         ) end`,
         assignedProspectCount: sql<number>`coalesce(${assignedCounts.count}, 0)`,

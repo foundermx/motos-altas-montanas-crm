@@ -32,6 +32,10 @@ describe("can()", () => {
     expect(can({ role: "branch_manager" }, "users:manage_branch_sellers")).toBe(true);
   });
 
+  it("only the admin dismisses users", () => {
+    for (const role of ROLES) expect(can({ role }, "users:remove")).toBe(role === "admin");
+  });
+
   it("everyone but sellers manages the moto catalog", () => {
     for (const role of ROLES) {
       expect(can({ role }, "products:manage")).toBe(role !== "seller");

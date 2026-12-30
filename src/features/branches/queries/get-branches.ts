@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, sql, isNull } from "drizzle-orm";
 
 import { db } from "@/db/client";
 import { users } from "@/db/schema/auth";
@@ -105,7 +105,7 @@ export type BranchMember = {
 };
 
 /**
- * Active + inactive members assigned to one branch, for the branch detail page. The branch
+ * Active + inactive (never dismissed) members assigned to one branch, for the branch detail page. The branch
  * itself must already have been loaded through `getBranchOrThrow` (tenant check) and the
  * caller's scope verified with `canAccessBranch`.
  */
@@ -142,6 +142,12 @@ export async function listBranchMembers(
     .from(memberships)
     .innerJoin(users, eq(users.id, memberships.userId))
     .leftJoin(assignedCounts, eq(assignedCounts.userId, memberships.userId))
-    .where(and(eq(memberships.tenantId, ctx.tenantId), eq(memberships.branchId, branchId)))
+    .where(
+      and(
+        eq(memberships.tenantId, ctx.tenantId),
+        eq(memberships.branchId, branchId),
+        isNull(memberships.removedAt),
+      ),
+    )
     .orderBy(desc(memberships.isActive), asc(users.name));
 }

@@ -14,6 +14,8 @@ export const PERMISSIONS = [
   "users:manage_branch_sellers",
   /** Deactivate / reactivate members (branch managers can add sellers but never remove them). */
   "users:set_active",
+  /** Dismiss a member for good (they leave every list) and re-add someone dismissed. Admin only. */
+  "users:remove",
   "users:export",
   /** Approve / reject a member's request to change their WhatsApp number (branch managers: their branch). */
   "users:approve_phone_change",

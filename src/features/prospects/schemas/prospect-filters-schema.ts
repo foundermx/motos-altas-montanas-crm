@@ -45,7 +45,7 @@ export type ProspectSortField = z.infer<typeof prospectSortFieldSchema>;
 export const sortDirectionSchema = z.enum(["asc", "desc"]);
 export type SortDirection = z.infer<typeof sortDirectionSchema>;
 
-/** `assignedUserId` value for leads without a seller (old ones, before it became mandatory). */
+/** `assignedUserId` value for leads without a seller: old ones, or whose seller was dismissed. */
 export const UNASSIGNED = "none";
 
 export const prospectFiltersSchema = z.object({

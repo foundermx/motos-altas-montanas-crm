@@ -1,7 +1,7 @@
 import "server-only";
 
 import { subMonths } from "date-fns";
-import { count, type SQL, and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { count, type SQL, and, asc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 
 import { db } from "@/db/client";
 import { pipelineStages } from "@/db/schema/catalogs";
@@ -28,7 +28,7 @@ export type TenantAutoDeleteResult = {
 /**
  * Daily job: soft-deletes (`deletionReason = inactivity`) every live, non-converted **cold**
  * prospect whose last activity is older than the tenant's `prospectAutoDeleteMonths`. Warm and hot
- * leads are never auto-deleted: `stale-lead-alerts.ts` notifies their seller and branch managers
+ * leads are never auto-deleted (nor those without a seller): `stale-lead-alerts.ts` notifies their seller and branch managers
  * instead. Each deletion is audited as `prospect.deleted` (system actor). Idempotent: deleted rows
  * are never selected again.
  */
@@ -68,12 +68,14 @@ export async function autoDeleteInactiveProspects(
   return results;
 }
 
-/** What the job deletes: live, cold, not sold and without activity since `cutoff`. */
+/** What the job deletes: live, cold, with a seller, not sold and without activity since `cutoff`. */
 function isAutoDeletable(tenantId: string, cutoff: Date): SQL {
   return and(
     eq(prospects.tenantId, tenantId),
     isNull(prospects.deletedAt),
     eq(prospects.temperature, "cold"),
+    // A free lead waits for a manager: nobody could have worked it.
+    isNotNull(prospects.assignedUserId),
     ne(pipelineStages.category, "converted"),
     sql`${prospectLastActivityAt} < ${cutoff.toISOString()}::timestamptz`,
   )!;

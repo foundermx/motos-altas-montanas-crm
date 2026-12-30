@@ -294,7 +294,9 @@ los prospectos abiertos, alta de usuarios por enlace de invitación (`/invite/[t
 registro (`prospect.temperature_changed` automático con motivo; los scripts de datos también registran). Ronda 7 (ADR 019): el vendedor
 captura su WhatsApp una vez y luego lo pide (`phone_change_requests`, `profile:change_phone` / `users:approve_phone_change`, se
 resuelve en Autorizaciones); `SubmitButton dirty={form.formState.isDirty}` deshabilita Guardar sin cambios; aviso de inactividad
-modal con cuenta regresiva. Pendiente de negocio: plantilla/cuenta de WhatsApp Business, importación masiva.
+modal con cuenta regresiva. Despedir (ADR 020): solo admin (`users:remove`); marca `memberships.removed_at`, sale de todas las
+listas y solo vuelve con un alta nueva del mismo correo. Sus prospectos abiertos quedan sin vendedor en `/free-prospects`
+("Prospectos libres", `prospects:assign`) y la eliminación por inactividad no los toca. Pendiente de negocio: plantilla/cuenta de WhatsApp Business, importación masiva.
 
 ## Decisiones registradas (ver docs/adr/)
 

@@ -87,6 +87,16 @@ export function assertCanSetMembershipActive(
   if (!canSetMembershipActive(actor, target)) throw AppError.forbidden();
 }
 
+/** Whether the actor may dismiss a member for good (`users:remove`, admin): never themselves. */
+export function canRemoveMembership(actor: MembershipActor, target: MembershipTarget): boolean {
+  return actor.userId !== target.userId && can(actor, "users:remove");
+}
+
+export function assertCanRemoveMembership(actor: MembershipActor, target: MembershipTarget): void {
+  if (actor.userId === target.userId) throw AppError.businessRule("No puedes despedirte a ti");
+  if (!canRemoveMembership(actor, target)) throw AppError.forbidden();
+}
+
 /**
  * Validates and normalizes the role/branch an actor wants to assign (create or update):
  *  - tenant-wide roles never carry a branch (normalized to null);
