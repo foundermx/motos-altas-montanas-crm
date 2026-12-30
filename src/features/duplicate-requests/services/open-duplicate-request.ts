@@ -77,7 +77,7 @@ export async function openDuplicateRequest(
         kind: DUPLICATE_REQUESTED_KIND,
         title: title.slice(0, 160),
         body: `Tel. ${input.phone}: ya es el ${formatFolio(match.folio)} ${match.fullName} · ${match.branchName} · ${match.assignedUserName ?? "sin asignar"}. Cuando lleguen a un acuerdo, autorícenlo en Autorizaciones.`,
-        href: "/authorizations",
+        href: "/authorizations#duplicates-title",
         dedupeKey: duplicateNoticeKey(created.id),
       })),
     );
