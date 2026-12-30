@@ -23,7 +23,8 @@ export type NotificationKind =
   | "phone_change_approved"
   | "phone_change_rejected"
   | "stale_lead"
-  | "follow_up_reminder";
+  | "follow_up_reminder"
+  | "follow_up_due_soon";
 
 export type NewNotification = {
   userId: string;

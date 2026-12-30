@@ -1,6 +1,7 @@
 import "server-only";
 
 import { and, asc, eq, sql } from "drizzle-orm";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 
@@ -10,6 +11,7 @@ import { sessions, users } from "@/db/schema/auth";
 import { memberships } from "@/db/schema/memberships";
 import { tenants } from "@/db/schema/tenants";
 import { getSession } from "@/lib/auth/get-session";
+import { loginPath, NEXT_PATH_HEADER } from "@/lib/auth/next-path";
 import {
   SESSION_TOUCH_INTERVAL_MS,
   sessionIdleVerdict,
@@ -152,10 +154,12 @@ export async function requireTenantContext(): Promise<TenantContext> {
   return result.ctx;
 }
 
-/** For pages/layouts: redirects instead of throwing. */
+/** For pages/layouts: redirects instead of throwing (to the login, then back to this page). */
 export async function requireTenantContextOrRedirect(): Promise<TenantContext> {
   const result = await resolveTenantContext();
-  if (result.status === "unauthenticated") redirect("/login");
+  if (result.status === "unauthenticated") {
+    redirect(loginPath((await headers()).get(NEXT_PATH_HEADER)));
+  }
   if (result.status === "no-membership") redirect("/no-access");
   return result.ctx;
 }

@@ -62,7 +62,7 @@ src/
   app/                 rutas (URLs en inglés, UI en español)
     (auth)/login       (dashboard)/{prospects,pipeline,follow-ups,products,branches,users,catalogs,activity,settings,profile}
     api/auth/[...all]  proxy.ts (checks optimistas por cookie + bloqueo de sign-up público)
-    api/cron/*         rutas para Vercel Cron (vercel.json), protegidas con CRON_SECRET (lib/cron)
+    api/cron/*         rutas para Vercel Cron/Schedules (vercel.json), protegidas con CRON_SECRET (lib/cron)
   features/<feature>/  feature-first: actions/ queries/ schemas/ components/ services/ (solo lo necesario)
   db/schema/*          Drizzle = source of truth (casing snake_case). relations.ts. seed/ (dev)
   lib/
@@ -97,7 +97,10 @@ cold|warm|hot con reglas en `features/prospects/services/temperature.ts` (financ
 `payment_instrument` card|cash (financiado ⇒ tarjeta); `phone_normalized` para duplicados
 tenant-wide; soft delete `deleted_at` + `deletion_reason` manual|inactivity), `interactions`, `follow_ups` (pending|completed|cancelled),
 `prospect_creation_exceptions` (vendedor con vencidos pide 1 alta; admin/supervisor o el gerente de su sucursal autoriza), `notifications` (in-app, campana; también salen como Web Push a los dispositivos de `push_subscriptions` vía
-`services/push.ts` + `public/sw.js`, llaves `VAPID_*`),
+`services/push.ts` + `public/sw.js`, llaves `VAPID_*`; cada aviso lleva en `href` la pantalla exacta de lo que avisa —
+el lead, la agenda filtrada, la sección de Autorizaciones— y, si la sesión ya se cerró, el login regresa ahí con `?next=`
+(`lib/auth/next-path.ts`); recordatorio de cada seguimiento minutos antes de su hora con el schedule de 15 min
+`follow-up-reminders` → `services/due-soon-reminders.ts`),
 `activity_logs` (retención: `interaction.*`/`follow_up.*` se purgan tras `tenants.settings.activityRetentionMonths`
 — 3 por defecto — vía cron diario; `prospect.*` y lo administrativo son permanentes; ver ADR 008).
 

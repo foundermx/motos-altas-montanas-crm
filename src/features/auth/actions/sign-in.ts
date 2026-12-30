@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 
 import { auth } from "@/lib/auth/auth";
+import { safeNextPath } from "@/lib/auth/next-path";
 import { INACTIVE_MEMBER_CODE, INACTIVE_MEMBER_MESSAGE } from "@/lib/auth/membership-gate";
 import type { ActionResult } from "@/lib/actions/action-result";
 
@@ -54,7 +55,9 @@ async function attempt(
       body: { email: parsed.data.email, password: parsed.data.password, rememberMe },
       headers: await headers(),
     });
-    return { status: "success", data: { redirectTo: "/" } } satisfies ActionResult<{
+    // Back to the page that sent here (checked again: the form field is client input).
+    const redirectTo = safeNextPath(formData.get("next")) ?? "/";
+    return { status: "success", data: { redirectTo } } satisfies ActionResult<{
       redirectTo: string;
     }>;
   } catch (error) {

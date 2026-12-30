@@ -3,5 +3,12 @@
   "crons": [
     { "path": "/api/cron/purge-activity", "schedule": "0 9 * * *" },
     { "path": "/api/cron/daily-prospect-jobs", "schedule": "0 14 * * *" }
-  ]
+  ],
+  "schedules": {
+    "follow-up-reminders": {
+      "schedule": "*/15 * * * *",
+      "path": "/api/cron/follow-up-reminders",
+      "requestMethod": "GET"
+    }
+  }
 }
