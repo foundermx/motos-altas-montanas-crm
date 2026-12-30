@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/sheet";
 import type { BranchOption } from "@/features/branches/queries/get-branches";
 import type { ActionError } from "@/lib/actions/action-result";
+import { useFormDraft } from "@/hooks/use-draft";
 import { applyFieldErrors } from "@/lib/forms/apply-field-errors";
 import { ROLE_LABELS, type Role } from "@/lib/permissions/roles";
 import { requiresBranch } from "@/lib/permissions/scope";
@@ -57,6 +58,8 @@ type Props = {
   membership: MembershipEditData | null;
   assignableRoles: Role[];
   branches: BranchOption[];
+  /** Same key as the `useDraftDialog` that opens it: what was typed survives a refresh. */
+  draftKey: string;
 };
 
 export function MembershipEditSheet({
@@ -65,6 +68,7 @@ export function MembershipEditSheet({
   membership,
   assignableRoles,
   branches,
+  draftKey,
 }: Props) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -78,6 +82,7 @@ export function MembershipEditSheet({
             membership={membership}
             assignableRoles={assignableRoles}
             branches={branches}
+            draftKey={draftKey}
             onDone={() => onOpenChange(false)}
           />
         ) : null}
@@ -90,11 +95,13 @@ function MembershipEditForm({
   membership,
   assignableRoles,
   branches,
+  draftKey,
   onDone,
 }: {
   membership: MembershipEditData;
   assignableRoles: Role[];
   branches: BranchOption[];
+  draftKey: string;
   onDone: () => void;
 }) {
   const router = useRouter();
@@ -120,6 +127,7 @@ function MembershipEditForm({
       whatsappPhone: membership.whatsappPhone ?? "",
     },
   });
+  const clearDraft = useFormDraft(form, draftKey);
   const role = useWatch({ control: form.control, name: "role" });
   const showBranch = requiresBranch(role);
 
@@ -138,6 +146,7 @@ function MembershipEditForm({
         }
         return;
       }
+      clearDraft();
       toast.success("Usuario actualizado");
       onDone();
       router.refresh();

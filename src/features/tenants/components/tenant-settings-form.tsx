@@ -22,6 +22,7 @@ import {
 } from "@/features/prospects/services/prospect-retention";
 import { ACTIVITY_RETENTION_MONTHS_OPTIONS } from "@/lib/audit/retention";
 import { SESSION_IDLE_MINUTES_OPTIONS } from "@/lib/auth/session-idle";
+import { useFormDraft } from "@/hooks/use-draft";
 import { applyFieldErrors } from "@/lib/forms/apply-field-errors";
 import { formatDate } from "@/lib/utils/format";
 
@@ -129,6 +130,8 @@ export function TenantSettingsForm({ tenant }: Props) {
       followUpRescheduleDays: String(tenant.followUpRescheduleDays),
     },
   });
+  // Saving or "Descartar" resets the form, which drops the draft too.
+  useFormDraft(form, "tenant-settings");
 
   const { dirtyFields } = form.formState;
   const changes = Object.keys(dirtyFields).length;

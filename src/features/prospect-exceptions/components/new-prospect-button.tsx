@@ -21,6 +21,7 @@ import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui
 import { Textarea } from "@/components/ui/textarea";
 import { CompleteFollowUpButton } from "@/features/follow-ups/components/complete-follow-up-button";
 import { ContactCatalogProvider } from "@/features/interactions/components/contact-catalog-context";
+import { useDraftField, useDraftOpen } from "@/hooks/use-draft";
 import { formatDateTime, formatRelative } from "@/lib/utils/format";
 
 import { requestProspectException } from "../actions/request-prospect-exception";
@@ -43,7 +44,16 @@ type Props = {
  * clicking and completes them in the same window: only new prospects are blocked.
  */
 export function NewProspectButton({ blocked, defaultOpen = false }: Props) {
-  const [open, setOpen] = useState(defaultOpen);
+  // ponytail: the empty list shows a second button with the same key; a blocked seller always has
+  // prospects, so both never stand on one page.
+  const [draftOpen, setDraftOpen] = useDraftOpen(BUTTON_DRAFT);
+  /** Opened by the redirect from /prospects/new (`?blocked=1`): it comes back with the URL. */
+  const [landed, setLanded] = useState(defaultOpen);
+  const open = draftOpen || landed;
+  const setOpen = (next: boolean) => {
+    setLanded(false);
+    setDraftOpen(next);
+  };
 
   if (!blocked) {
     return (
@@ -66,14 +76,23 @@ export function NewProspectButton({ blocked, defaultOpen = false }: Props) {
         <Lock aria-label="Bloqueado" />
         Nuevo prospecto
       </Button>
-      <BlockedDialog blocked={blocked} open={open} onOpenChange={setOpen} />
+      <BlockedDialog
+        blocked={blocked}
+        open={open}
+        onOpenChange={setOpen}
+        draftKey={draftOpen ? BUTTON_DRAFT : null}
+      />
     </>
   );
 }
 
+// The dialog reopens after a refresh, with the reason being typed (hooks/use-draft.tsx).
+const BUTTON_DRAFT = "prospect-block:button";
+const BANNER_DRAFT = "prospect-block:banner";
+
 /** Tells the seller about the block before they need it, with the way out (list and dashboard). */
 export function CreationBlockedBanner({ blocked }: { blocked: CreationBlock }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useDraftOpen(BANNER_DRAFT);
   return (
     <>
       <div
@@ -91,7 +110,7 @@ export function CreationBlockedBanner({ blocked }: { blocked: CreationBlock }) {
           Completar ahora
         </Button>
       </div>
-      <BlockedDialog blocked={blocked} open={open} onOpenChange={setOpen} />
+      <BlockedDialog blocked={blocked} open={open} onOpenChange={setOpen} draftKey={BANNER_DRAFT} />
     </>
   );
 }
@@ -100,10 +119,12 @@ function BlockedDialog({
   blocked,
   open,
   onOpenChange,
+  draftKey,
 }: {
   blocked: CreationBlock;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  draftKey: string | null;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -144,7 +165,7 @@ function BlockedDialog({
             </AlertDescription>
           </Alert>
         ) : (
-          <RequestAuthorization />
+          <RequestAuthorization draftKey={draftKey} />
         )}
       </DialogContent>
     </Dialog>
@@ -152,10 +173,10 @@ function BlockedDialog({
 }
 
 /** The other way out, kept secondary: ask the manager for one prospect today. */
-function RequestAuthorization() {
+function RequestAuthorization({ draftKey }: { draftKey: string | null }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [reason, setReason] = useState("");
+  const [reason, setReason] = useDraftField(draftKey, "reason", "");
   const [error, setError] = useState<string | null>(null);
 
   function request() {
@@ -180,7 +201,7 @@ function RequestAuthorization() {
   }
 
   return (
-    <Collapsible>
+    <Collapsible defaultOpen={reason !== ""}>
       <CollapsibleTrigger className="text-muted-foreground hover:text-foreground min-h-11 text-left underline underline-offset-4">
         ¿Llegó un cliente ahora? Pedir autorización al gerente
       </CollapsibleTrigger>

@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 
+import { useDraftField } from "@/hooks/use-draft";
+
 import { SubmitButton } from "@/components/shared/submit-button";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,6 +22,8 @@ import { DELETION_NOTE_TOO_SHORT, MIN_DELETION_NOTE_LENGTH } from "../services/p
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Same key as the `useDraftOpen` that opens it: the note survives a refresh. */
+  draftKey: string;
   prospectName: string;
   pending: boolean;
   onConfirm: (note: string) => void;
@@ -29,6 +33,7 @@ type Props = {
 export function DeleteProspectDialog({
   open,
   onOpenChange,
+  draftKey,
   prospectName,
   pending,
   onConfirm,
@@ -38,6 +43,7 @@ export function DeleteProspectDialog({
       <DialogContent>
         {open ? (
           <DeleteForm
+            draftKey={draftKey}
             prospectName={prospectName}
             pending={pending}
             onConfirm={onConfirm}
@@ -50,12 +56,13 @@ export function DeleteProspectDialog({
 }
 
 function DeleteForm({
+  draftKey,
   prospectName,
   pending,
   onConfirm,
   onCancel,
 }: Omit<Props, "open" | "onOpenChange"> & { onCancel: () => void }) {
-  const [note, setNote] = useState("");
+  const [note, setNote] = useDraftField(draftKey, "note", "");
   const [touched, setTouched] = useState(false);
   const tooShort = note.trim().length < MIN_DELETION_NOTE_LENGTH;
 

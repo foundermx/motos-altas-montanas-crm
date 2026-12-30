@@ -49,7 +49,12 @@ export default async function NewProspectPage() {
             </AlertDescription>
           </Alert>
         ) : null}
-        <ProspectForm mode="create" options={options} currentUserId={ctx.userId} />
+        <ProspectForm
+          mode="create"
+          options={options}
+          currentUserId={ctx.userId}
+          draftKey="prospect:new"
+        />
       </div>
     </>
   );

@@ -33,6 +33,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { ProductType } from "@/db/schema/products";
 import type { ActionError } from "@/lib/actions/action-result";
+import { useFormDraft } from "@/hooks/use-draft";
 import { applyFieldErrors } from "@/lib/forms/apply-field-errors";
 import { formatCurrency } from "@/lib/utils/format";
 
@@ -58,6 +59,8 @@ type Props = {
   currency: string;
   /** Brands already in the catalog. */
   brands: string[];
+  /** Same key as the `useDraftOpen` that opens it: what was typed survives a refresh. */
+  draftKey: string;
 };
 
 function toValues(product?: ProductListItem | null): ProductFormValues {
@@ -72,7 +75,14 @@ function toValues(product?: ProductListItem | null): ProductFormValues {
   };
 }
 
-export function ProductFormSheet({ open, onOpenChange, product, currency, brands }: Props) {
+export function ProductFormSheet({
+  open,
+  onOpenChange,
+  product,
+  currency,
+  brands,
+  draftKey,
+}: Props) {
   const isEdit = Boolean(product);
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -91,6 +101,7 @@ export function ProductFormSheet({ open, onOpenChange, product, currency, brands
             product={product}
             currency={currency}
             brands={brands}
+            draftKey={draftKey}
             onDone={() => onOpenChange(false)}
           />
         ) : null}
@@ -103,11 +114,13 @@ function ProductForm({
   product,
   currency,
   brands,
+  draftKey,
   onDone,
 }: {
   product?: ProductListItem | null;
   currency: string;
   brands: string[];
+  draftKey: string;
   onDone: () => void;
 }) {
   const router = useRouter();
@@ -122,6 +135,8 @@ function ProductForm({
     resolver: zodResolver(productFormSchema),
     defaultValues: toValues(product),
   });
+  // ponytail: the photo is not kept (too heavy for the tab's storage); it is picked again.
+  const clearDraft = useFormDraft(form, draftKey);
 
   const draft = useWatch({ control: form.control });
   const preview = {
@@ -157,6 +172,7 @@ function ProductForm({
         }
         return;
       }
+      clearDraft();
       toast.success(isEdit ? "Producto actualizado" : "Producto creado");
       onDone();
       router.refresh();

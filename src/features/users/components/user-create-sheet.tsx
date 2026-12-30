@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/sheet";
 import type { BranchOption } from "@/features/branches/queries/get-branches";
 import type { ActionError } from "@/lib/actions/action-result";
+import { useDraftOpen, useFormDraft } from "@/hooks/use-draft";
 import { applyFieldErrors } from "@/lib/forms/apply-field-errors";
 import { ROLE_LABELS, type Role } from "@/lib/permissions/roles";
 import { requiresBranch } from "@/lib/permissions/scope";
@@ -82,7 +83,8 @@ export function UserCreateButton({
   children,
   ...buttonProps
 }: Omit<Props, "open" | "onOpenChange"> & ComponentProps<typeof Button>) {
-  const [open, setOpen] = useState(false);
+  // Reopens after a refresh with what was typed (hooks/use-draft.tsx).
+  const [open, setOpen] = useDraftOpen(DRAFT_KEY);
   return (
     <>
       <Button {...buttonProps} onClick={() => setOpen(true)}>
@@ -102,6 +104,8 @@ export function UserCreateButton({
     </>
   );
 }
+
+const DRAFT_KEY = "user:new";
 
 function UserCreateForm({
   assignableRoles,
@@ -129,6 +133,10 @@ function UserCreateForm({
       whatsappPhone: "",
     },
   });
+  const clearDraft = useFormDraft(form, DRAFT_KEY, [
+    ...(lockedRole ? (["role"] as const) : []),
+    ...(lockedBranch ? (["branchId"] as const) : []),
+  ]);
   const role = useWatch({ control: form.control, name: "role" });
   const showBranch = requiresBranch(role);
 
@@ -146,6 +154,7 @@ function UserCreateForm({
         }
         return;
       }
+      clearDraft();
       const { inviteUrl, welcomeEmailSent } = result.data;
       if (inviteUrl) {
         onInvite({

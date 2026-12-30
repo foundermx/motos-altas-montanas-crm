@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import type { ActionError } from "@/lib/actions/action-result";
+import { useFormDraft } from "@/hooks/use-draft";
 import { applyFieldErrors } from "@/lib/forms/apply-field-errors";
 
 import { createBranch } from "../actions/create-branch";
@@ -42,6 +43,8 @@ type Props = {
   onOpenChange: (open: boolean) => void;
   /** When provided the sheet edits; otherwise it creates. */
   branch?: BranchFormData | null;
+  /** Same key as the `useDraftDialog` that opens it: what was typed survives a refresh. */
+  draftKey: string;
 };
 
 function toValues(branch?: BranchFormData | null): BranchFormValues {
@@ -58,7 +61,7 @@ function toValues(branch?: BranchFormData | null): BranchFormValues {
  * Reference form pattern: react-hook-form + zodResolver for instant feedback, then the
  * server action re-validates with the server schema and returns an ActionResult.
  */
-export function BranchFormSheet({ open, onOpenChange, branch }: Props) {
+export function BranchFormSheet({ open, onOpenChange, branch, draftKey }: Props) {
   const isEdit = Boolean(branch);
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -72,13 +75,23 @@ export function BranchFormSheet({ open, onOpenChange, branch }: Props) {
           </SheetDescription>
         </SheetHeader>
         {/* Mounted only while open so the form initializes from props without effects. */}
-        {open ? <BranchForm branch={branch} onDone={() => onOpenChange(false)} /> : null}
+        {open ? (
+          <BranchForm branch={branch} draftKey={draftKey} onDone={() => onOpenChange(false)} />
+        ) : null}
       </SheetContent>
     </Sheet>
   );
 }
 
-function BranchForm({ branch, onDone }: { branch?: BranchFormData | null; onDone: () => void }) {
+function BranchForm({
+  branch,
+  draftKey,
+  onDone,
+}: {
+  branch?: BranchFormData | null;
+  draftKey: string;
+  onDone: () => void;
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [serverError, setServerError] = useState<ActionError | null>(null);
@@ -88,6 +101,7 @@ function BranchForm({ branch, onDone }: { branch?: BranchFormData | null; onDone
     resolver: zodResolver(branchFormSchema),
     defaultValues: toValues(branch),
   });
+  const clearDraft = useFormDraft(form, draftKey);
 
   function onSubmit(values: BranchFormValues) {
     setServerError(null);
@@ -102,6 +116,7 @@ function BranchForm({ branch, onDone }: { branch?: BranchFormData | null; onDone
         }
         return;
       }
+      clearDraft();
       toast.success(isEdit ? "Sucursal actualizada" : "Sucursal creada");
       onDone();
       router.refresh();

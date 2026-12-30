@@ -24,6 +24,7 @@ import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { ActionError } from "@/lib/actions/action-result";
+import { useFormDraft } from "@/hooks/use-draft";
 import { applyFieldErrors } from "@/lib/forms/apply-field-errors";
 
 import { createFollowUp } from "../actions/create-follow-up";
@@ -56,9 +57,11 @@ type Props = {
   followUp?: FollowUpEditData | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Same key as the `useDraftDialog` that opens it: what was typed survives a refresh. */
+  draftKey: string;
 };
 
-export function FollowUpFormDialog({ context, followUp, open, onOpenChange }: Props) {
+export function FollowUpFormDialog({ context, followUp, open, onOpenChange, draftKey }: Props) {
   const isEdit = Boolean(followUp);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -72,7 +75,12 @@ export function FollowUpFormDialog({ context, followUp, open, onOpenChange }: Pr
           </DialogDescription>
         </DialogHeader>
         {open ? (
-          <FollowUpForm context={context} followUp={followUp} onDone={() => onOpenChange(false)} />
+          <FollowUpForm
+            context={context}
+            followUp={followUp}
+            draftKey={draftKey}
+            onDone={() => onOpenChange(false)}
+          />
         ) : null}
       </DialogContent>
     </Dialog>
@@ -82,10 +90,12 @@ export function FollowUpFormDialog({ context, followUp, open, onOpenChange }: Pr
 function FollowUpForm({
   context,
   followUp,
+  draftKey,
   onDone,
 }: {
   context: FollowUpFormContext;
   followUp?: FollowUpEditData | null;
+  draftKey: string;
   onDone: () => void;
 }) {
   const router = useRouter();
@@ -104,6 +114,7 @@ function FollowUpForm({
       notes: followUp?.notes ?? "",
     },
   });
+  const clearDraft = useFormDraft(form, draftKey, context.assigneeLocked ? ["assignedUserId"] : []);
 
   function onSubmit(values: FollowUpFormValues) {
     setServerError(null);
@@ -125,6 +136,7 @@ function FollowUpForm({
         }
         return;
       }
+      clearDraft();
       toast.success(followUp ? "Seguimiento actualizado" : "Seguimiento programado");
       onDone();
       router.refresh();

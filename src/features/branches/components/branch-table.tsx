@@ -20,10 +20,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Building2 } from "lucide-react";
+import { useDraftDialog } from "@/hooks/use-draft";
 
 import { setBranchActive } from "../actions/set-branch-active";
 import type { BranchListItem } from "../queries/get-branches";
-import { BranchFormSheet, type BranchFormData } from "./branch-form-sheet";
+import { BranchFormSheet } from "./branch-form-sheet";
 
 type Props = {
   branches: BranchListItem[];
@@ -35,24 +36,16 @@ type Props = {
 export function BranchTable({ branches, canCreate, canUpdate }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const [editing, setEditing] = useState<BranchFormData | null>(null);
+  // "new" or the id being edited: reopens after a refresh with what was typed (hooks/use-draft.tsx).
+  const [target, setTarget] = useDraftDialog<string>("branch-form");
+  const editing = branches.find((b) => b.id === target) ?? null;
   const [toggling, setToggling] = useState<BranchListItem | null>(null);
 
   function openCreate() {
-    setEditing(null);
-    setSheetOpen(true);
+    setTarget("new");
   }
   function openEdit(b: BranchListItem) {
-    setEditing({
-      id: b.id,
-      name: b.name,
-      code: b.code,
-      address: b.address,
-      city: b.city,
-      phone: b.phone,
-    });
-    setSheetOpen(true);
+    setTarget(b.id);
   }
   function confirmToggle() {
     if (!toggling) return;
@@ -170,7 +163,12 @@ export function BranchTable({ branches, canCreate, canUpdate }: Props) {
         </ul>
       )}
 
-      <BranchFormSheet open={sheetOpen} onOpenChange={setSheetOpen} branch={editing} />
+      <BranchFormSheet
+        open={target === "new" || editing !== null}
+        onOpenChange={(o) => !o && setTarget(null)}
+        branch={editing}
+        draftKey="branch-form"
+      />
       <ConfirmDialog
         open={Boolean(toggling)}
         onOpenChange={(o) => !o && setToggling(null)}

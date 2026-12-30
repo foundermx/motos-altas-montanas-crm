@@ -1,7 +1,6 @@
 "use client";
 
 import { CalendarPlus, MessageCircle, Phone, Plus } from "lucide-react";
-import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -16,6 +15,7 @@ import {
   type FollowUpFormContext,
 } from "@/features/follow-ups/components/follow-up-form-dialog";
 import { ContactForm } from "@/features/interactions/components/contact-form";
+import { useDraftDialog } from "@/hooks/use-draft";
 import { buildWhatsAppLink } from "@/lib/integrations/whatsapp/link";
 import { telHref } from "@/lib/utils/phone";
 
@@ -33,7 +33,9 @@ type Props = {
  * Needs a `ContactCatalogProvider` above it.
  */
 export function LeadActions({ prospect, earliestAt, followUpContext }: Props) {
-  const [open, setOpen] = useState<"interaction" | "follow-up" | null>(null);
+  // Either dialog reopens after a refresh with what was typed in it (hooks/use-draft.tsx).
+  const draftKey = `lead:${prospect.id}`;
+  const [open, setOpen] = useDraftDialog<"interaction" | "follow-up">(draftKey);
   const wa = prospect.phone ? buildWhatsAppLink(prospect.phone) : null;
   const barItem = "h-auto min-w-0 flex-1 flex-col gap-1 rounded-xl px-1 py-1.5 text-xs font-medium";
 
@@ -105,6 +107,7 @@ export function LeadActions({ prospect, earliestAt, followUpContext }: Props) {
               prospectId={prospect.id}
               stageId={prospect.stageId}
               earliestAt={earliestAt}
+              draftKey={draftKey}
               onDone={() => setOpen(null)}
             />
           ) : null}
@@ -115,6 +118,7 @@ export function LeadActions({ prospect, earliestAt, followUpContext }: Props) {
           context={followUpContext}
           open={open === "follow-up"}
           onOpenChange={(o) => setOpen(o ? "follow-up" : null)}
+          draftKey={draftKey}
         />
       ) : null}
     </>

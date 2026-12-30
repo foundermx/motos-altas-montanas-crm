@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { DateInput } from "@/components/shared/date-input";
 import { useRouter } from "@/components/layout/navigation-progress";
+import { useFormDraft } from "@/hooks/use-draft";
 import { FormError } from "@/components/shared/form-error";
 import { OptionSelect, type SelectOption } from "@/components/shared/option-select";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -46,7 +47,6 @@ import {
 } from "../prospect-labels";
 import { prospectFormSchemaFor, type ProspectFormValues } from "../schemas/prospect-schema";
 import { assigneeLabel, blockedAssigneeWarning } from "../services/assignee-rules";
-import { clearDraft, readDraft, saveDraft } from "../services/prospect-draft";
 import { allowsMultipleProducts } from "../services/product-lines";
 import {
   creditApproved,
@@ -117,6 +117,8 @@ type Props = {
   options: ProspectFormOptions;
   initial?: ProspectFormInitial;
   currentUserId: string;
+  /** Where what is being typed is kept until it is saved (see hooks/use-draft.tsx). */
+  draftKey: string;
   onDone?: () => void;
   onCancel?: () => void;
 };
@@ -143,7 +145,15 @@ function temperatureProfile(v: ProspectFormValues): TemperatureProfile {
   };
 }
 
-export function ProspectForm({ mode, options, initial, currentUserId, onDone, onCancel }: Props) {
+export function ProspectForm({
+  mode,
+  options,
+  initial,
+  currentUserId,
+  draftKey,
+  onDone,
+  onCancel,
+}: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   // Its own transition: blurring a field to click "Crear prospecto" starts this check, and sharing
@@ -216,43 +226,12 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
     },
   });
 
-  // Keeps what is being typed across an idle sign-out (see prospect-draft.ts). Only on create.
-  useEffect(() => {
-    if (mode !== "create") return;
-    const draft = readDraft(currentUserId);
-    if (draft) {
-      const clean = form.getValues();
-      // Defaults win for what the actor can't choose: their branch and, for a seller, themselves.
-      form.reset(
-        {
-          ...clean,
-          ...draft,
-          ...(options.branches ? {} : { branchId: clean.branchId }),
-          ...(options.assigneeLocked ? { assignedUserId: clean.assignedUserId } : {}),
-        },
-        { keepDefaultValues: true },
-      );
-      toast.info("Recuperamos lo que estabas capturando", {
-        id: "prospect-draft",
-        action: {
-          label: "Empezar de cero",
-          onClick: () => {
-            clearDraft(currentUserId);
-            form.reset();
-          },
-        },
-      });
-    }
-    const unsubscribe = form.subscribe({
-      formState: { values: true, isDirty: true },
-      callback: ({ values, isDirty }) => {
-        if (isDirty) saveDraft(currentUserId, values);
-      },
-    });
-    return unsubscribe;
-    // Once per form: the draft is read on arrival and then only written.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // What is being typed survives a refresh or an idle sign-out. Defaults win for what the actor
+  // can't choose: their branch and, for a seller, themselves.
+  const clearDraft = useFormDraft(form, draftKey, [
+    ...(options.branches ? [] : (["branchId"] as const)),
+    ...(options.assigneeLocked ? (["assignedUserId"] as const) : []),
+  ]);
 
   const branchId = form.watch("branchId");
   const stageId = useWatch({ control: form.control, name: "stageId" });
@@ -342,7 +321,7 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
         }
         return;
       }
-      if (mode === "create") clearDraft(currentUserId);
+      clearDraft();
       toast.success(mode === "edit" ? "Prospecto actualizado" : "Prospecto creado");
       if (onDone) onDone();
       if (mode === "create") {
@@ -909,7 +888,7 @@ export function ProspectForm({ mode, options, initial, currentUserId, onDone, on
           onClick={
             onCancel ??
             (() => {
-              clearDraft(currentUserId);
+              clearDraft();
               router.push("/prospects");
             })
           }

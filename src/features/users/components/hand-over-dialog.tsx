@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { FieldError } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useDraftField } from "@/hooks/use-draft";
 
 import { setMembershipActive } from "../actions/set-membership-active";
 import { loadUserWork, transferPortfolio } from "../actions/transfer-portfolio";
@@ -45,6 +46,8 @@ type Props = {
   mode: "baja" | "transfer";
   member: { membershipId: string; userId: string; name: string };
   candidates: PortfolioTarget[];
+  /** Same key as the `useDraftDialog` that opens it: who was picked survives a refresh. */
+  draftKey: string;
   onClose: () => void;
 };
 
@@ -52,11 +55,11 @@ type Props = {
  * One step: what the member has in their name and who gets it (one seller, or several to share it),
  * with the exact split before confirming. Nothing is deleted. Mount it only while open.
  */
-export function HandOverDialog({ mode, member, candidates, onClose }: Props) {
+export function HandOverDialog({ mode, member, candidates, draftKey, onClose }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [work, setWork] = useState<UserWork | null>(null);
-  const [chosen, setChosen] = useState<string[]>([]);
+  const [chosen, setChosen] = useDraftField<string[]>(draftKey, "chosen", []);
   const [error, setError] = useState<string | null>(null);
   const baja = mode === "baja";
 
@@ -152,8 +155,10 @@ export function HandOverDialog({ mode, member, candidates, onClose }: Props) {
                       <Checkbox
                         checked={checked}
                         onCheckedChange={(v) =>
-                          setChosen((c) =>
-                            v === true ? [...c, o.userId] : c.filter((id) => id !== o.userId),
+                          setChosen(
+                            v === true
+                              ? [...chosen, o.userId]
+                              : chosen.filter((id) => id !== o.userId),
                           )
                         }
                       />

@@ -53,6 +53,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Field, FieldLabel } from "@/components/ui/field";
+import { useDraftDialog } from "@/hooks/use-draft";
 import type { ActionResult } from "@/lib/actions/action-result";
 import { cn } from "@/lib/utils";
 
@@ -60,7 +61,7 @@ import { reorderStages, setDefaultStage, setStageActive } from "../actions/stage
 import { CATEGORY_LABELS } from "../category-labels";
 import type { StageWithUsage } from "../queries/list-stages-with-usage";
 import { isClosingCategory } from "../services/stage-rules";
-import { StageFormDialog, type StageFormData } from "./stage-form-dialog";
+import { StageFormDialog } from "./stage-form-dialog";
 
 const leads = (n: number) => (n === 1 ? "1 prospecto" : `${n} prospectos`);
 
@@ -78,8 +79,9 @@ type RowActions = {
 export function StagesTable({ stages }: { stages: StageWithUsage[] }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [formOpen, setFormOpen] = useState(false);
-  const [editing, setEditing] = useState<StageFormData | null>(null);
+  // "new" or the id being edited: reopens after a refresh with what was typed (hooks/use-draft.tsx).
+  const [target, setTarget] = useDraftDialog<string>("stage-form");
+  const editing = stages.find((s) => s.id === target) ?? null;
   const [deactivating, setDeactivating] = useState<StageWithUsage | null>(null);
   /** Order being tried out; `null` = the saved one. */
   const [draft, setDraft] = useState<string[] | null>(null);
@@ -122,10 +124,7 @@ export function StagesTable({ stages }: { stages: StageWithUsage[] }) {
 
   const actions: RowActions = {
     pending,
-    onEdit: (s) => {
-      setEditing(s);
-      setFormOpen(true);
-    },
+    onEdit: (s) => setTarget(s.id),
     onDefault: (s) => run(() => setDefaultStage({ id: s.id }), "Etapa inicial actualizada"),
     onToggle: (s) => {
       if (s.isActive) setDeactivating(s);
@@ -140,13 +139,7 @@ export function StagesTable({ stages }: { stages: StageWithUsage[] }) {
           Las etapas se desactivan, nunca se borran. «Cuenta como» dice dónde suma cada una en las
           métricas.
         </p>
-        <Button
-          className="max-sm:w-full"
-          onClick={() => {
-            setEditing(null);
-            setFormOpen(true);
-          }}
-        >
+        <Button className="max-sm:w-full" onClick={() => setTarget("new")}>
           <Plus />
           Nueva etapa
         </Button>
@@ -233,7 +226,12 @@ export function StagesTable({ stages }: { stages: StageWithUsage[] }) {
         </CardContent>
       </Card>
 
-      <StageFormDialog open={formOpen} onOpenChange={setFormOpen} stage={editing} />
+      <StageFormDialog
+        open={target === "new" || editing !== null}
+        onOpenChange={(o) => !o && setTarget(null)}
+        stage={editing}
+        draftKey="stage-form"
+      />
       {deactivating ? (
         <DeactivateStageDialog
           stage={deactivating}

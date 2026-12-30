@@ -22,6 +22,7 @@ import {
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import type { ActionError } from "@/lib/actions/action-result";
+import { useFormDraft } from "@/hooks/use-draft";
 import { applyFieldErrors } from "@/lib/forms/apply-field-errors";
 
 import { createStage, updateStage } from "../actions/stage-actions";
@@ -41,9 +42,11 @@ type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   stage?: StageFormData | null;
+  /** Same key as the `useDraftDialog` that opens it: what was typed survives a refresh. */
+  draftKey: string;
 };
 
-export function StageFormDialog({ open, onOpenChange, stage }: Props) {
+export function StageFormDialog({ open, onOpenChange, stage, draftKey }: Props) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
@@ -54,13 +57,23 @@ export function StageFormDialog({ open, onOpenChange, stage }: Props) {
             y embudo.
           </DialogDescription>
         </DialogHeader>
-        {open ? <StageForm stage={stage} onDone={() => onOpenChange(false)} /> : null}
+        {open ? (
+          <StageForm stage={stage} draftKey={draftKey} onDone={() => onOpenChange(false)} />
+        ) : null}
       </DialogContent>
     </Dialog>
   );
 }
 
-function StageForm({ stage, onDone }: { stage?: StageFormData | null; onDone: () => void }) {
+function StageForm({
+  stage,
+  draftKey,
+  onDone,
+}: {
+  stage?: StageFormData | null;
+  draftKey: string;
+  onDone: () => void;
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [serverError, setServerError] = useState<ActionError | null>(null);
@@ -72,6 +85,7 @@ function StageForm({ stage, onDone }: { stage?: StageFormData | null; onDone: ()
       isDefault: stage?.isDefault ?? false,
     },
   });
+  const clearDraft = useFormDraft(form, draftKey);
 
   function onSubmit(values: StageFormValues) {
     setServerError(null);
@@ -86,6 +100,7 @@ function StageForm({ stage, onDone }: { stage?: StageFormData | null; onDone: ()
         }
         return;
       }
+      clearDraft();
       toast.success(stage ? "Etapa actualizada" : "Etapa creada");
       onDone();
       router.refresh();

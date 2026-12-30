@@ -22,6 +22,7 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/c
 import { Input } from "@/components/ui/input";
 import type { CatalogType } from "@/db/schema/catalogs";
 import type { ActionError } from "@/lib/actions/action-result";
+import { useFormDraft } from "@/hooks/use-draft";
 import { applyFieldErrors } from "@/lib/forms/apply-field-errors";
 
 import { createCatalogItem, updateCatalogItem } from "../actions/catalog-item-actions";
@@ -42,9 +43,18 @@ type Props = {
   item?: CatalogItemFormData | null;
   /** Interaction outcomes: stages it may lead to ("Lleva a la etapa"). */
   stageOptions?: SelectOption[];
+  /** Same key as the `useDraftDialog` that opens it: what was typed survives a refresh. */
+  draftKey: string;
 };
 
-export function CatalogItemFormDialog({ type, open, onOpenChange, item, stageOptions }: Props) {
+export function CatalogItemFormDialog({
+  type,
+  open,
+  onOpenChange,
+  item,
+  stageOptions,
+  draftKey,
+}: Props) {
   const noun = CATALOG_TYPE_SINGULAR[type];
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -60,6 +70,7 @@ export function CatalogItemFormDialog({ type, open, onOpenChange, item, stageOpt
             type={type}
             item={item}
             stageOptions={stageOptions}
+            draftKey={draftKey}
             onDone={() => onOpenChange(false)}
           />
         ) : null}
@@ -72,11 +83,13 @@ function CatalogItemForm({
   type,
   item,
   stageOptions,
+  draftKey,
   onDone,
 }: {
   type: CatalogType;
   item?: CatalogItemFormData | null;
   stageOptions?: SelectOption[];
+  draftKey: string;
   onDone: () => void;
 }) {
   const router = useRouter();
@@ -89,6 +102,7 @@ function CatalogItemForm({
       stageId: item?.stageId ?? "",
     },
   });
+  const clearDraft = useFormDraft(form, draftKey);
 
   function onSubmit(values: CatalogItemFormValues) {
     setServerError(null);
@@ -103,6 +117,7 @@ function CatalogItemForm({
         }
         return;
       }
+      clearDraft();
       toast.success(item ? "Elemento actualizado" : "Elemento creado");
       onDone();
       router.refresh();

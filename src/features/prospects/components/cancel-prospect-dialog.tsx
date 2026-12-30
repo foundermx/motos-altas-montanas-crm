@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 
+import { useDraftField } from "@/hooks/use-draft";
+
 import { SubmitButton } from "@/components/shared/submit-button";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,6 +26,8 @@ type Props = {
   kind?: Kind;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Same key as the `useDraftDialog` that opens it: the reason survives a refresh. */
+  draftKey: string;
   prospectName: string;
   stageName: string;
   pending: boolean;
@@ -35,6 +39,7 @@ export function CancelProspectDialog({
   kind = "cancel",
   open,
   onOpenChange,
+  draftKey,
   prospectName,
   stageName,
   pending,
@@ -46,6 +51,7 @@ export function CancelProspectDialog({
         {open ? (
           <CancelForm
             kind={kind}
+            draftKey={draftKey}
             prospectName={prospectName}
             stageName={stageName}
             pending={pending}
@@ -60,13 +66,14 @@ export function CancelProspectDialog({
 
 function CancelForm({
   kind = "cancel",
+  draftKey,
   prospectName,
   stageName,
   pending,
   onConfirm,
   onCancel,
 }: Omit<Props, "open" | "onOpenChange"> & { onCancel: () => void }) {
-  const [reason, setReason] = useState("");
+  const [reason, setReason] = useDraftField(draftKey, "reason", "");
   const [touched, setTouched] = useState(false);
   const tooShort = reason.trim().length < MIN_LOST_REASON_LENGTH;
   const back = kind === "back_to_new";
