@@ -47,7 +47,7 @@ export default async function UserDetailPage(props: PageProps<"/users/[id]">) {
   let member;
   try {
     // Tenant + branch/own scope already enforced here; out of scope ⇒ NOT_FOUND.
-    member = await getMembershipOrThrow(ctx, id);
+    member = await getMembershipOrThrow(ctx, id, { includeRemoved: true });
   } catch (error) {
     if (isAppError(error) && error.code === "NOT_FOUND") notFound();
     throw error;
@@ -85,7 +85,7 @@ export default async function UserDetailPage(props: PageProps<"/users/[id]">) {
           actions={
             <>
               <StatusBadge
-                label={member.isActive ? "Activa" : "Inactiva"}
+                label={member.removedAt ? "Despedida" : member.isActive ? "Activa" : "Inactiva"}
                 color={member.isActive ? "var(--success)" : null}
               />
               {/* Only sellers have leads: nothing to open for a manager or an empty portfolio. */}
@@ -148,7 +148,9 @@ export default async function UserDetailPage(props: PageProps<"/users/[id]">) {
             </div>
             {row?.deactivation ? (
               <div>
-                <p className="text-muted-foreground text-sm">Baja</p>
+                <p className="text-muted-foreground text-sm">
+                  {member.removedAt ? "Despido" : "Baja"}
+                </p>
                 <p>
                   {formatDate(row.deactivation.at)}
                   {row.deactivation.to ? ` · cartera pasada a ${row.deactivation.to}` : ""}

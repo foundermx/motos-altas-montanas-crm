@@ -26,6 +26,7 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { reorderStages } from "@/features/catalogs/actions/stage-actions";
+import { useDraftDialog } from "@/hooks/use-draft";
 import { changeProspectStage } from "@/features/prospects/actions/change-prospect-stage";
 import { CancelProspectDialog } from "@/features/prospects/components/cancel-prospect-dialog";
 import {
@@ -93,6 +94,8 @@ type Props = {
   canCancelAny: boolean;
 };
 
+const CANCEL_DRAFT = "pipeline:cancel";
+
 /** A move waiting for its written reason: cancelling, or a contacted lead back to Nuevo (40). */
 type PendingCancel = {
   kind: "cancel" | "back_to_new";
@@ -113,7 +116,11 @@ export function PipelineBoard({
 }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [cancelling, setCancelling] = useState<PendingCancel | null>(null);
+  // The move waiting for its reason survives a refresh, reason included (hooks/use-draft.tsx).
+  const [pendingCancel, setPendingCancel] = useDraftDialog<string>(CANCEL_DRAFT);
+  const cancelling = pendingCancel ? (JSON.parse(pendingCancel) as PendingCancel) : null;
+  const setCancelling = (next: PendingCancel | null) =>
+    setPendingCancel(next && JSON.stringify(next));
   // Server props are the source of truth; local state only holds optimistic moves until refresh.
   const [synced, setSynced] = useState(stages);
   const [columns, setColumns] = useState(stages);
@@ -321,6 +328,7 @@ export function PipelineBoard({
         onOpenChange={(open) => {
           if (!open) setCancelling(null);
         }}
+        draftKey={CANCEL_DRAFT}
         prospectName={cancelling?.name ?? ""}
         stageName={cancelling?.stageName ?? ""}
         pending={pending}

@@ -18,6 +18,12 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { title: "Dashboard", href: "/", icon: "dashboard", permission: "dashboard:view" },
       { title: "Prospectos", href: "/prospects", icon: "prospects", permission: "prospects:view" },
+      {
+        title: "Prospectos libres",
+        href: "/free-prospects",
+        icon: "freeProspects",
+        permission: "prospects:assign",
+      },
       { title: "Pipeline", href: "/pipeline", icon: "pipeline", permission: "prospects:view" },
       {
         title: "Seguimientos",

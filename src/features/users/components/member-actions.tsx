@@ -7,6 +7,7 @@ import {
   MoreHorizontal,
   Pencil,
   RotateCcw,
+  Trash2,
   UserX,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -23,6 +24,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { BranchOption } from "@/features/branches/queries/get-branches";
+import { useDraftDialog } from "@/hooks/use-draft";
 import type { Role } from "@/lib/permissions/roles";
 
 import { createInvite } from "../actions/create-invite";
@@ -39,6 +41,8 @@ export type UserRow = UserListItem & {
   isSelf: boolean;
   canEdit: boolean;
   canToggle: boolean;
+  /** Dismiss for good (admin). */
+  canRemove: boolean;
   canResetPassword: boolean;
 };
 
@@ -59,7 +63,11 @@ export function MemberActions({
 }: MemberActionOptions & { user: UserRow; as?: "menu" | "page" }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [open, setOpen] = useState<"edit" | "reset" | "baja" | "transfer" | null>(null);
+  // The open dialog comes back after a refresh with what was typed (never a password).
+  const draftKey = `member:${user.membershipId}`;
+  const [open, setOpen] = useDraftDialog<"edit" | "reset" | "baja" | "despido" | "transfer">(
+    draftKey,
+  );
   const [invite, setInvite] = useState<InviteShare | null>(null);
   const close = () => setOpen(null);
 
@@ -187,6 +195,12 @@ export function MemberActions({
                 )}
               </>
             ) : null}
+            {user.canRemove ? (
+              <DropdownMenuItem variant="destructive" onSelect={() => setOpen("despido")}>
+                <Trash2 />
+                Despedir
+              </DropdownMenuItem>
+            ) : null}
           </DropdownMenuContent>
         </DropdownMenu>
       )}
@@ -206,6 +220,7 @@ export function MemberActions({
         }}
         assignableRoles={assignableRoles}
         branches={branches}
+        draftKey={draftKey}
       />
       <ResetPasswordDialog
         open={open === "reset"}
@@ -217,11 +232,12 @@ export function MemberActions({
           isSelf: user.isSelf,
         }}
       />
-      {open === "baja" || open === "transfer" ? (
+      {open === "baja" || open === "despido" || open === "transfer" ? (
         <HandOverDialog
           mode={open}
           member={member}
           candidates={transferCandidates}
+          draftKey={draftKey}
           onClose={close}
         />
       ) : null}

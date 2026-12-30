@@ -41,7 +41,7 @@ export async function remindFollowUp(input: unknown) {
             kind: "follow_up_reminder",
             title: `${ctx.user.name} te recuerda: ${followUp.title}`.slice(0, 160),
             body: `${fullName(prospect.firstName, prospect.lastName)} · ${overdue ? "venció" : "vence"} el ${formatDayTime(followUp.dueAt)}`,
-            href: `/follow-ups${overdue ? "?status=overdue" : ""}`,
+            href: `/prospects/${prospect.id}`,
             dedupeKey: `follow-up-reminder:${followUp.id}:${format(inZone(now, tenantTimeZone(ctx)), "yyyy-MM-dd")}`,
           },
         ]);

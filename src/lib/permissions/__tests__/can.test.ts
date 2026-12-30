@@ -28,9 +28,18 @@ describe("can()", () => {
     for (const role of ROLES) {
       const allowed = role === "admin" || role === "general_manager";
       expect(can({ role }, "users:set_active")).toBe(allowed);
-      expect(can({ role }, "products:manage")).toBe(allowed);
     }
     expect(can({ role: "branch_manager" }, "users:manage_branch_sellers")).toBe(true);
+  });
+
+  it("only the admin dismisses users", () => {
+    for (const role of ROLES) expect(can({ role }, "users:remove")).toBe(role === "admin");
+  });
+
+  it("everyone but sellers manages the moto catalog", () => {
+    for (const role of ROLES) {
+      expect(can({ role }, "products:manage")).toBe(role !== "seller");
+    }
   });
 
   it("only admins and managers delete interactions; sellers never", () => {

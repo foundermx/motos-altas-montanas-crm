@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { signOut } from "@/features/auth/actions/sign-out";
+import { forgetPushDevice } from "@/features/notifications/components/push-notices";
 import { ROLE_LABELS, type Role } from "@/lib/permissions/roles";
 import { initials } from "@/lib/utils/format";
 
@@ -99,7 +100,10 @@ export function UserMenu({ user, roleLabelKey, branchName }: Props) {
               disabled={pending}
               onSelect={(e) => {
                 e.preventDefault();
-                startTransition(() => signOut());
+                startTransition(async () => {
+                  await forgetPushDevice();
+                  await signOut();
+                });
               }}
             >
               <LogOut />

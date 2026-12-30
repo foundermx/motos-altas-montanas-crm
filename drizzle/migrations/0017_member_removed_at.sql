@@ -1,0 +1,2 @@
+ALTER TABLE "memberships" ADD COLUMN "removed_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "memberships" ADD CONSTRAINT "memberships_removed_is_inactive" CHECK ("memberships"."removed_at" is null or "memberships"."is_active" = false);

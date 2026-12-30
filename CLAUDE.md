@@ -62,7 +62,7 @@ src/
   app/                 rutas (URLs en inglés, UI en español)
     (auth)/login       (dashboard)/{prospects,pipeline,follow-ups,products,branches,users,catalogs,activity,settings,profile}
     api/auth/[...all]  proxy.ts (checks optimistas por cookie + bloqueo de sign-up público)
-    api/cron/*         rutas para Vercel Cron (vercel.json), protegidas con CRON_SECRET (lib/cron)
+    api/cron/*         rutas para Vercel Cron/Schedules (vercel.json), protegidas con CRON_SECRET (lib/cron)
   features/<feature>/  feature-first: actions/ queries/ schemas/ components/ services/ (solo lo necesario)
   db/schema/*          Drizzle = source of truth (casing snake_case). relations.ts. seed/ (dev)
   lib/
@@ -96,7 +96,11 @@ cantidad en `prospect_products` — varias solo de contado, reglas en `services/
 cold|warm|hot con reglas en `features/prospects/services/temperature.ts` (financiado sin aprobar ⇒ cold; aprobado ⇒ al menos warm; hot = warm + enganche);
 `payment_instrument` card|cash (financiado ⇒ tarjeta); `phone_normalized` para duplicados
 tenant-wide; soft delete `deleted_at` + `deletion_reason` manual|inactivity), `interactions`, `follow_ups` (pending|completed|cancelled),
-`prospect_creation_exceptions` (vendedor con vencidos pide 1 alta; admin/supervisor o el gerente de su sucursal autoriza), `notifications` (in-app, campana),
+`prospect_creation_exceptions` (vendedor con vencidos pide 1 alta; admin/supervisor o el gerente de su sucursal autoriza), `notifications` (in-app, campana; también salen como Web Push a los dispositivos de `push_subscriptions` vía
+`services/push.ts` + `public/sw.js`, llaves `VAPID_*`; cada aviso lleva en `href` la pantalla exacta de lo que avisa —
+el lead, la agenda filtrada, la sección de Autorizaciones— y, si la sesión ya se cerró, el login regresa ahí con `?next=`
+(`lib/auth/next-path.ts`); recordatorio de cada seguimiento minutos antes de su hora con el schedule de 15 min
+`follow-up-reminders` → `services/due-soon-reminders.ts`),
 `activity_logs` (retención: `interaction.*`/`follow_up.*` se purgan tras `tenants.settings.activityRetentionMonths`
 — 3 por defecto — vía cron diario; `prospect.*` y lo administrativo son permanentes; ver ADR 008).
 
@@ -290,7 +294,9 @@ los prospectos abiertos, alta de usuarios por enlace de invitación (`/invite/[t
 registro (`prospect.temperature_changed` automático con motivo; los scripts de datos también registran). Ronda 7 (ADR 019): el vendedor
 captura su WhatsApp una vez y luego lo pide (`phone_change_requests`, `profile:change_phone` / `users:approve_phone_change`, se
 resuelve en Autorizaciones); `SubmitButton dirty={form.formState.isDirty}` deshabilita Guardar sin cambios; aviso de inactividad
-modal con cuenta regresiva. Pendiente de negocio: plantilla/cuenta de WhatsApp Business, importación masiva.
+modal con cuenta regresiva. Despedir (ADR 020): solo admin (`users:remove`); marca `memberships.removed_at`, sale de todas las
+listas y solo vuelve con un alta nueva del mismo correo. Sus prospectos abiertos quedan sin vendedor en `/free-prospects`
+("Prospectos libres", `prospects:assign`) y la eliminación por inactividad no los toca. Pendiente de negocio: plantilla/cuenta de WhatsApp Business, importación masiva.
 
 ## Decisiones registradas (ver docs/adr/)
 

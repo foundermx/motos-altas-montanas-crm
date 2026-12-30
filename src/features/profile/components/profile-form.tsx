@@ -13,6 +13,7 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/c
 import { Input } from "@/components/ui/input";
 import { PhoneChangeRequestDialog } from "@/features/phone-changes/components/phone-change-request-dialog";
 import type { ActionError } from "@/lib/actions/action-result";
+import { useDraftOpen, useFormDraft } from "@/hooks/use-draft";
 import { applyFieldErrors } from "@/lib/forms/apply-field-errors";
 import { formatDateTime } from "@/lib/utils/format";
 
@@ -36,17 +37,21 @@ type Props = {
   phoneAccess: ProfilePhoneAccess;
 };
 
+const PHONE_DRAFT = "profile:phone-change";
+
 export function ProfileForm({ user, roleLabel, branchName, phoneAccess }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [serverError, setServerError] = useState<ActionError | null>(null);
-  const [requestOpen, setRequestOpen] = useState(false);
+  const [requestOpen, setRequestOpen] = useDraftOpen(PHONE_DRAFT);
   const locked = phoneAccess.mode === "locked";
 
   const form = useForm<UpdateProfileFormValues>({
     resolver: zodResolver(updateProfileFormSchema),
     defaultValues: { name: user.name, whatsappPhone: user.whatsappPhone ?? "" },
   });
+  // Saving resets the form to the new values, which drops the draft too.
+  useFormDraft(form, "profile", locked ? ["whatsappPhone"] : []);
 
   function onSubmit(values: UpdateProfileFormValues) {
     setServerError(null);
@@ -158,6 +163,7 @@ export function ProfileForm({ user, roleLabel, branchName, phoneAccess }: Props)
           open={requestOpen}
           onOpenChange={setRequestOpen}
           currentPhone={user.whatsappPhone}
+          draftKey={PHONE_DRAFT}
         />
       ) : null}
     </>

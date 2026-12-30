@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 
 import { db, type DbExecutor } from "@/db/client";
 import { users } from "@/db/schema/auth";
@@ -20,6 +20,8 @@ export type MembershipDetail = {
   branchName: string | null;
   isActive: boolean;
   whatsappPhone: string | null;
+  /** Dismissed: only their own page (reached from the activity log) still loads them. */
+  removedAt: Date | null;
   createdAt: Date;
   name: string;
   email: string;
@@ -29,14 +31,15 @@ export type MembershipDetail = {
 /**
  * Loads a membership of the current tenant, joined with its user and branch, or throws
  * NOT_FOUND. Branch-scoped actors only "see" members of their own branch (out of scope ⇒
- * NOT_FOUND, never FORBIDDEN, so existence is not leaked).
+ * NOT_FOUND, never FORBIDDEN, so existence is not leaked). A dismissed member is NOT_FOUND too,
+ * so no action reaches them, unless `includeRemoved` (read-only page).
  */
 export async function getMembershipOrThrow(
   ctx: TenantContext,
   id: string,
-  executor: DbExecutor = db,
+  { includeRemoved = false }: { includeRemoved?: boolean } = {},
 ): Promise<MembershipDetail> {
-  const [row] = await executor
+  const [row] = await db
     .select({
       id: memberships.id,
       tenantId: memberships.tenantId,
@@ -46,6 +49,7 @@ export async function getMembershipOrThrow(
       branchName: branches.name,
       isActive: memberships.isActive,
       whatsappPhone: memberships.whatsappPhone,
+      removedAt: memberships.removedAt,
       createdAt: memberships.createdAt,
       name: users.name,
       email: users.email,
@@ -54,7 +58,13 @@ export async function getMembershipOrThrow(
     .from(memberships)
     .innerJoin(users, eq(users.id, memberships.userId))
     .leftJoin(branches, eq(branches.id, memberships.branchId))
-    .where(and(eq(memberships.id, id), eq(memberships.tenantId, ctx.tenantId)))
+    .where(
+      and(
+        eq(memberships.id, id),
+        eq(memberships.tenantId, ctx.tenantId),
+        includeRemoved ? undefined : isNull(memberships.removedAt),
+      ),
+    )
     .limit(1);
 
   if (!row) throw AppError.notFound("Usuario");

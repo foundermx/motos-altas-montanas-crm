@@ -37,6 +37,8 @@ type Props = {
   hasFilters: boolean;
   /** Shown in the empty state of an unfiltered list. */
   createAction?: ReactNode;
+  /** Replaces the empty state of an unfiltered list. */
+  empty?: { title: string; description: string };
   /** Off for a seller: every row is theirs. */
   showSeller: boolean;
   /** Only when the actor sees more than one branch. */
@@ -53,6 +55,7 @@ export function ProspectTable({
   sort,
   hasFilters,
   createAction,
+  empty,
   showSeller,
   showBranch,
   assignees,
@@ -67,11 +70,11 @@ export function ProspectTable({
     return (
       <EmptyState
         icon={UsersRound}
-        title={hasFilters ? "Sin resultados" : "Sin prospectos"}
+        title={hasFilters ? "Sin resultados" : (empty?.title ?? "Sin prospectos")}
         description={
           hasFilters
             ? "Ningún prospecto coincide con los filtros aplicados."
-            : "Registra el primer prospecto para empezar a dar seguimiento."
+            : (empty?.description ?? "Registra el primer prospecto para empezar a dar seguimiento.")
         }
         action={hasFilters ? undefined : createAction}
       />
@@ -132,7 +135,16 @@ export function ProspectTable({
                   <NextFollowUp item={p} />
                 </p>
               ) : null}
-              {showSeller ? <div className="mt-1 text-sm">{seller(p)}</div> : null}
+              {showSeller ? (
+                <div className="mt-1 text-sm">
+                  {seller(p)}
+                  {p.previousSellerName ? (
+                    <span className="text-muted-foreground block">
+                      Era de {p.previousSellerName}
+                    </span>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
             {p.phone ? <PhoneActions phone={p.phone} name={nameOf(p)} /> : null}
           </li>
@@ -228,6 +240,11 @@ export function ProspectTable({
                 {showSeller ? (
                   <TableCell className="hidden max-w-44 truncate @min-[52rem]:table-cell">
                     {seller(p)}
+                    {p.previousSellerName ? (
+                      <span className="text-muted-foreground block truncate text-xs">
+                        Era de {p.previousSellerName}
+                      </span>
+                    ) : null}
                     {showBranch ? (
                       <span className="text-muted-foreground block truncate text-xs">
                         {p.branchName}

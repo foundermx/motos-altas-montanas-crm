@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, count, eq, inArray } from "drizzle-orm";
+import { and, asc, count, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 
 import type { DbExecutor } from "@/db/client";
 import { users } from "@/db/schema/auth";
@@ -169,6 +169,90 @@ export async function transferUserWork(
     followUps: movedFollowUps + rest.length,
     targetNames: targets.map((t) => t.name),
   };
+}
+
+/**
+ * Dismissal: every open lead of `member` is left without a seller ("Prospectos libres") for a
+ * manager to hand out. Its pending follow-ups wait with it, still in the name of who left: assigning
+ * a lead without a seller moves all its pending ones (`reassignPendingFollowUps`). Tasks on someone
+ * else's lead go to that lead's seller. Sold and lost leads stay as their history. Returns the leads.
+ */
+export async function releaseUserWork(
+  tx: DbExecutor,
+  ctx: TenantContext,
+  member: { userId: string; name: string },
+): Promise<PortfolioLead[]> {
+  const { leads } = await getUserWork(tx, ctx, member.userId);
+  if (leads.length > 0) {
+    await tx
+      .update(prospects)
+      .set({ assignedUserId: null })
+      .where(
+        and(
+          eq(prospects.tenantId, ctx.tenantId),
+          eq(prospects.assignedUserId, member.userId),
+          inArray(
+            prospects.id,
+            leads.map((l) => l.id),
+          ),
+        ),
+      );
+  }
+  for (const lead of leads) {
+    await recordActivity(tx, {
+      tenantId: ctx.tenantId,
+      actorUserId: ctx.userId,
+      action: "prospect.released",
+      entityType: "prospect",
+      entityId: lead.id,
+      entityLabel: lead.name,
+      branchId: lead.branchId,
+      changes: { assignedUser: { from: member.name, to: null } },
+      metadata: { fromUserId: member.userId },
+    });
+  }
+  await tx
+    .update(followUps)
+    .set({ assignedUserId: sql`${prospects.assignedUserId}` })
+    .from(prospects)
+    .where(
+      and(
+        eq(followUps.tenantId, ctx.tenantId),
+        eq(followUps.assignedUserId, member.userId),
+        eq(followUps.status, "pending"),
+        eq(prospects.id, followUps.prospectId),
+        eq(prospects.tenantId, followUps.tenantId),
+        isNotNull(prospects.assignedUserId),
+        ne(prospects.assignedUserId, member.userId),
+      ),
+    );
+  return leads;
+}
+
+/**
+ * Someone dismissed comes back while their old leads are still free: those pending follow-ups go to
+ * whoever re-adds them (the rule for a lead without a seller), or they would block the returning
+ * seller over leads that are no longer theirs.
+ */
+export async function detachFreeLeadFollowUps(
+  tx: DbExecutor,
+  ctx: TenantContext,
+  userId: string,
+): Promise<void> {
+  await tx
+    .update(followUps)
+    .set({ assignedUserId: ctx.userId })
+    .from(prospects)
+    .where(
+      and(
+        eq(followUps.tenantId, ctx.tenantId),
+        eq(followUps.assignedUserId, userId),
+        eq(followUps.status, "pending"),
+        eq(prospects.id, followUps.prospectId),
+        eq(prospects.tenantId, followUps.tenantId),
+        isNull(prospects.assignedUserId),
+      ),
+    );
 }
 
 /** Requests nobody can use any more: closed when their seller leaves. */

@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   boolean,
+  check,
   foreignKey,
   index,
   pgEnum,
@@ -56,6 +57,11 @@ export const memberships = pgTable(
      * sign-out and on inactivity. Written when the session is touched, not on every request.
      */
     lastSeenAt: tz(),
+    /**
+     * Dismissed ("Despedir"): gone from every list and never reactivated; only adding the same email
+     * again brings them back. The row stays because leads, sales and the activity log point to it.
+     */
+    removedAt: tz(),
     ...timestamps,
   },
   (t) => [
@@ -70,6 +76,7 @@ export const memberships = pgTable(
       foreignColumns: [branches.tenantId, branches.id],
       name: "memberships_tenant_branch_fk",
     }).onDelete("restrict"),
+    check("memberships_removed_is_inactive", sql`${t.removedAt} is null or ${t.isActive} = false`),
     index("memberships_user_id_idx").on(t.userId),
     index("memberships_tenant_id_branch_id_idx").on(t.tenantId, t.branchId),
     index("memberships_tenant_id_role_idx").on(t.tenantId, t.role),

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useDraftField } from "@/hooks/use-draft";
 
 import { SubmitButton } from "@/components/shared/submit-button";
 import { Button } from "@/components/ui/button";
@@ -29,14 +29,17 @@ export function MinLengthHint({ length, min }: { length: number; min: number }) 
 /** Cancelling a follow-up needs a reason. Mount it only while open. */
 export function CancelFollowUpDialog({
   onOpenChange,
+  draftKey,
   pending,
   onConfirm,
 }: {
   onOpenChange: (o: boolean) => void;
+  /** Same key as the `useDraftOpen` that opens it: the reason survives a refresh. */
+  draftKey: string;
   pending: boolean;
   onConfirm: (reason: string) => void;
 }) {
-  const [reason, setReason] = useState("");
+  const [reason, setReason] = useDraftField(draftKey, "reason", "");
   const length = reason.trim().length;
   return (
     <Dialog open onOpenChange={onOpenChange}>

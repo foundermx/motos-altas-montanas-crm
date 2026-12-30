@@ -4,6 +4,7 @@ import { AppSidebar } from "@/components/layout/app-sidebar";
 import { MobileNav } from "@/components/layout/mobile-nav";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { IdleGuard } from "@/features/auth/components/idle-guard";
+import { DraftOwnerProvider } from "@/hooks/use-draft";
 import { TemperatureLabelsProvider } from "@/features/prospects/components/temperature-labels-provider";
 import { resolveTemperatureLabels } from "@/features/prospects/prospect-labels";
 import { tenantSessionIdleMinutes } from "@/lib/auth/session-idle";
@@ -39,7 +40,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
         <AppSidebar ctx={ctx} />
         {/* Room for the bar fixed at the bottom on phones (`MobileNav`, or the page's own). */}
         <SidebarInset className="min-w-0 max-md:pb-[calc(4rem+env(safe-area-inset-bottom))]">
-          {children}
+          <DraftOwnerProvider userId={ctx.userId}>{children}</DraftOwnerProvider>
         </SidebarInset>
         <MobileNav
           variant={

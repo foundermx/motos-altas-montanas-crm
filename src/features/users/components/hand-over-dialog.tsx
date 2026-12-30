@@ -18,7 +18,9 @@ import {
 } from "@/components/ui/dialog";
 import { FieldError } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useDraftField } from "@/hooks/use-draft";
 
+import { removeMember } from "../actions/remove-member";
 import { setMembershipActive } from "../actions/set-membership-active";
 import { loadUserWork, transferPortfolio } from "../actions/transfer-portfolio";
 import { splitPortfolio, type PortfolioTarget } from "../services/split-portfolio";
@@ -40,11 +42,51 @@ function owned(work: UserWork): string {
 /** Names shown per receiver in the preview; the rest is a number. */
 const MAX_NAMES = 4;
 
+type Mode = "baja" | "despido" | "transfer";
+
+const COPY: Record<
+  Mode,
+  {
+    title: (name: string) => string;
+    description: string;
+    done: (name: string) => string;
+    confirm: string;
+    confirmWithWork: string;
+  }
+> = {
+  baja: {
+    title: (name) => `Desactivar a ${name}`,
+    description:
+      "Pierde el acceso de inmediato. No se borra nada: su historial y sus ventas se conservan.",
+    done: (name) => `${name} quedó de baja`,
+    confirm: "Desactivar",
+    confirmWithWork: "Reasignar y desactivar",
+  },
+  despido: {
+    title: (name) => `Despedir a ${name}`,
+    description:
+      "Pierde el acceso de inmediato y se borra de la lista de usuarios. No se puede reactivar: si regresa, dale de alta otra vez con el mismo correo. Sus ventas y su historial se conservan con su nombre.",
+    done: (name) => `Despediste a ${name}`,
+    confirm: "Despedir",
+    confirmWithWork: "Despedir",
+  },
+  transfer: {
+    title: (name) => `Pasar la cartera de ${name}`,
+    description:
+      "Sus prospectos abiertos cambian de vendedor; los seguimientos pendientes van con ellos.",
+    done: (name) => `Cartera de ${name} pasada`,
+    confirm: "Pasar cartera",
+    confirmWithWork: "Pasar cartera",
+  },
+};
+
 type Props = {
-  /** `baja` = deactivate and hand over; `transfer` = only hand over. */
-  mode: "baja" | "transfer";
+  /** `baja` = deactivate and hand over; `despido` = for good, leads go to "Prospectos libres"; `transfer` = only hand over. */
+  mode: Mode;
   member: { membershipId: string; userId: string; name: string };
   candidates: PortfolioTarget[];
+  /** Same key as the `useDraftDialog` that opens it: who was picked survives a refresh. */
+  draftKey: string;
   onClose: () => void;
 };
 
@@ -52,13 +94,15 @@ type Props = {
  * One step: what the member has in their name and who gets it (one seller, or several to share it),
  * with the exact split before confirming. Nothing is deleted. Mount it only while open.
  */
-export function HandOverDialog({ mode, member, candidates, onClose }: Props) {
+export function HandOverDialog({ mode, member, candidates, draftKey, onClose }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [work, setWork] = useState<UserWork | null>(null);
-  const [chosen, setChosen] = useState<string[]>([]);
+  const [chosen, setChosen] = useDraftField<string[]>(draftKey, "chosen", []);
   const [error, setError] = useState<string | null>(null);
-  const baja = mode === "baja";
+  const copy = COPY[mode];
+  /** A dismissal asks for nobody: managers hand the leads out later. */
+  const picks = mode !== "despido";
 
   useEffect(() => {
     let stale = false;
@@ -85,19 +129,19 @@ export function HandOverDialog({ mode, member, candidates, onClose }: Props) {
   function confirm() {
     setError(null);
     startTransition(async () => {
-      const result = baja
-        ? await setMembershipActive({
-            id: member.membershipId,
-            isActive: false,
-            transferTo: chosen,
-          })
-        : await transferPortfolio({ id: member.membershipId, transferTo: chosen });
+      const target = { id: member.membershipId, transferTo: chosen };
+      const result =
+        mode === "baja"
+          ? await setMembershipActive({ ...target, isActive: false })
+          : mode === "despido"
+            ? await removeMember({ id: member.membershipId })
+            : await transferPortfolio(target);
       if (result.status === "error") {
         setError(result.error.message);
         return;
       }
       toast.success(
-        `${baja ? `${member.name} quedó de baja` : `Cartera de ${member.name} pasada`}${hasWork ? ` · ${plural(work!.leads.length, "prospecto", "prospectos")} a ${targets.map((t) => t.name).join(", ")}` : ""}`,
+        `${copy.done(member.name)}${hasWork ? ` · ${plural(work!.leads.length, "prospecto", "prospectos")} a ${picks ? targets.map((t) => t.name).join(", ") : "Prospectos libres"}` : ""}`,
       );
       onClose();
       router.refresh();
@@ -108,14 +152,8 @@ export function HandOverDialog({ mode, member, candidates, onClose }: Props) {
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>
-            {baja ? `Desactivar a ${member.name}` : `Pasar la cartera de ${member.name}`}
-          </DialogTitle>
-          <DialogDescription>
-            {baja
-              ? "Pierde el acceso de inmediato. No se borra nada: su historial y sus ventas se conservan."
-              : "Sus prospectos abiertos cambian de vendedor; los seguimientos pendientes van con ellos."}
-          </DialogDescription>
+          <DialogTitle>{copy.title(member.name)}</DialogTitle>
+          <DialogDescription>{copy.description}</DialogDescription>
         </DialogHeader>
 
         {!work ? (
@@ -127,10 +165,13 @@ export function HandOverDialog({ mode, member, candidates, onClose }: Props) {
         ) : (
           <p className="border-primary/40 rounded-xl border bg-(--tint) px-4 py-3">
             <span className="font-medium">{member.name}</span> tiene {owned(work)}.
+            {picks
+              ? null
+              : " Sus prospectos abiertos pasan a Prospectos libres, con sus seguimientos, para que un gerente, supervisor o administrador los asigne a otro vendedor."}
           </p>
         )}
 
-        {!work || !hasWork ? null : options.length === 0 ? (
+        {!picks || !work || !hasWork ? null : options.length === 0 ? (
           <p>No hay otro vendedor activo en su sucursal. Da de alta o activa a uno primero.</p>
         ) : (
           <fieldset className="flex flex-col gap-2">
@@ -152,8 +193,10 @@ export function HandOverDialog({ mode, member, candidates, onClose }: Props) {
                       <Checkbox
                         checked={checked}
                         onCheckedChange={(v) =>
-                          setChosen((c) =>
-                            v === true ? [...c, o.userId] : c.filter((id) => id !== o.userId),
+                          setChosen(
+                            v === true
+                              ? [...chosen, o.userId]
+                              : chosen.filter((id) => id !== o.userId),
                           )
                         }
                       />
@@ -196,11 +239,13 @@ export function HandOverDialog({ mode, member, candidates, onClose }: Props) {
           <SubmitButton
             type="button"
             pending={pending}
-            variant={baja ? "destructive" : "default"}
-            disabled={!work || (hasWork && (targets.length === 0 || split!.orphans.length > 0))}
+            variant={mode === "transfer" ? "default" : "destructive"}
+            disabled={
+              !work || (picks && hasWork && (targets.length === 0 || split!.orphans.length > 0))
+            }
             onClick={confirm}
           >
-            {baja ? (hasWork ? "Reasignar y desactivar" : "Desactivar") : "Pasar cartera"}
+            {hasWork ? copy.confirmWithWork : copy.confirm}
           </SubmitButton>
         </DialogFooter>
       </DialogContent>

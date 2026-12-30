@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { TEMPERATURES, type TemperatureLabels } from "@/features/prospects/prospect-labels";
 import { temperatureRequirements } from "@/features/prospects/services/temperature";
 import type { ActionError } from "@/lib/actions/action-result";
+import { useFormDraft } from "@/hooks/use-draft";
 import { applyFieldErrors } from "@/lib/forms/apply-field-errors";
 
 import { updateTemperatureLabels } from "../actions/update-temperature-labels";
@@ -36,6 +37,8 @@ export function TemperatureLabelsForm({ labels }: { labels: TemperatureLabels })
       hot: { label: labels.hot.label },
     },
   });
+  // Saving resets the form to the new values, which drops the draft too.
+  useFormDraft(form, "temperature-labels");
 
   const watched = useWatch({ control: form.control });
 

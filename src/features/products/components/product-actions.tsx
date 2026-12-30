@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { Button } from "@/components/ui/button";
+import { useDraftOpen } from "@/hooks/use-draft";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -45,7 +46,8 @@ export function ProductActions({
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [editing, setEditing] = useState(false);
+  const draftKey = `product:${product.id}:edit`;
+  const [editing, setEditing] = useDraftOpen(draftKey);
   const [toggling, setToggling] = useState(false);
   const { isActive } = product;
 
@@ -109,6 +111,7 @@ export function ProductActions({
         product={product}
         currency={currency}
         brands={brands}
+        draftKey={draftKey}
       />
       <ConfirmDialog
         open={toggling}

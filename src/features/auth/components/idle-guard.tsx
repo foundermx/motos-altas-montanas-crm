@@ -15,6 +15,7 @@ import {
   AlertDialogMedia,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { forgetPushDevice } from "@/features/notifications/components/push-notices";
 
 import { signOut } from "../actions/sign-out";
 import { touchSession } from "../actions/touch-session";
@@ -142,7 +143,9 @@ export function IdleGuard({ idleMinutes }: { idleMinutes: number }) {
             variant="outline"
             onClick={(e) => {
               e.preventDefault();
-              void signOut().catch(() => router.replace("/login"));
+              void forgetPushDevice()
+                .then(() => signOut())
+                .catch(() => router.replace("/login"));
             }}
           >
             Cerrar sesión

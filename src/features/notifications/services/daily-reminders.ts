@@ -46,6 +46,8 @@ type Row = {
   dueToday: number;
   overdue: number;
   todayNames: string[];
+  /** Lead of the first follow-up due today: a single one opens it directly. */
+  todayProspectId: string | null;
 };
 
 export type TenantRemindersResult = {
@@ -126,6 +128,9 @@ async function remindTenant(
       todayNames: sql<
         string[]
       >`coalesce((array_agg(concat_ws(' ', ${prospects.firstName}, ${prospects.lastName}) order by ${followUps.dueAt}) filter (where ${followUps.dueAt} >= ${dayStart}::timestamptz and ${followUps.dueAt} <= ${dayEnd}::timestamptz))[1:${MAX_NAMES}], '{}')`,
+      todayProspectId: sql<
+        string | null
+      >`(array_agg(${prospects.id}::text order by ${followUps.dueAt}) filter (where ${followUps.dueAt} >= ${dayStart}::timestamptz and ${followUps.dueAt} <= ${dayEnd}::timestamptz))[1]`,
     })
     .from(followUps)
     .innerJoin(
@@ -170,7 +175,8 @@ async function remindTenant(
         title:
           r.dueToday === 1 ? "Hoy tienes 1 seguimiento" : `Hoy tienes ${r.dueToday} seguimientos`,
         body: `${names}${more}.`,
-        href: "/follow-ups",
+        href:
+          r.dueToday === 1 && r.todayProspectId ? `/prospects/${r.todayProspectId}` : "/follow-ups",
         dedupeKey: `due-today:${dayKey}`,
       });
     }

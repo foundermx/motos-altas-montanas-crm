@@ -17,6 +17,7 @@ import {
 } from "drizzle-orm";
 
 import { db } from "@/db/client";
+import { activityLogs } from "@/db/schema/activity-logs";
 import { users } from "@/db/schema/auth";
 import { branches } from "@/db/schema/branches";
 import { pipelineStages, type PipelineStageCategory } from "@/db/schema/catalogs";
@@ -51,6 +52,8 @@ export type ProspectListItem = {
   branchName: string;
   assignedUserId: string | null;
   assignedUserName: string | null;
+  /** Without a seller: who had it before being dismissed. Only read when listing "Sin asignar". */
+  previousSellerName: string | null;
   stage: { id: string; name: string; color: string; category: PipelineStageCategory };
   primaryProductName: string | null;
   lastContactAt: Date | null;
@@ -204,6 +207,18 @@ export async function listProspects(
       and not ${isClosed}
   )`;
 
+  const previousSellerName =
+    filters.assignedUserId === UNASSIGNED
+      ? sql<string | null>`(
+          select ${activityLogs.changes}->'assignedUser'->>'from' from ${activityLogs}
+          where ${activityLogs.tenantId} = ${prospects.tenantId}
+            and ${activityLogs.entityType} = 'prospect'
+            and ${activityLogs.entityId} = ${prospects.id}::text
+            and ${activityLogs.action} = 'prospect.released'
+          order by ${activityLogs.createdAt} desc limit 1
+        )`
+      : sql<string | null>`null`;
+
   const sortExpressions: Record<ProspectSortField, SQL> = {
     nextFollowUpAt: sql`${nextFollowUpAt}`,
     lastContactAt: sql`${prospects.lastContactAt}`,
@@ -237,6 +252,7 @@ export async function listProspects(
         branchName: branches.name,
         assignedUserId: prospects.assignedUserId,
         assignedUserName: users.name,
+        previousSellerName,
         stageId: pipelineStages.id,
         stageName: pipelineStages.name,
         stageColor: stageColorSql(pipelineStages.category),
@@ -277,6 +293,7 @@ export async function listProspects(
       branchName: r.branchName,
       assignedUserId: r.assignedUserId,
       assignedUserName: r.assignedUserName,
+      previousSellerName: r.previousSellerName,
       stage: { id: r.stageId, name: r.stageName, color: r.stageColor, category: r.stageCategory },
       primaryProductName: r.primaryProductName,
       lastContactAt: r.lastContactAt,

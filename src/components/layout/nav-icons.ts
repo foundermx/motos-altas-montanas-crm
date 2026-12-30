@@ -9,6 +9,7 @@ import {
   ListChecks,
   Settings,
   ShieldCheck,
+  UserSearch,
   Users,
   UsersRound,
 } from "lucide-react";
@@ -17,6 +18,7 @@ import {
 export const NAV_ICONS = {
   dashboard: LayoutDashboard,
   prospects: UsersRound,
+  freeProspects: UserSearch,
   pipeline: KanbanSquare,
   followUps: CalendarCheck,
   products: Bike,

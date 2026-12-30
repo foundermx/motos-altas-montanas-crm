@@ -128,3 +128,18 @@ export async function passwordResetCode(email: string): Promise<string | null> {
     await sql.end();
   }
 }
+
+/** Names of whoever has the pending follow-ups of a lead. Same database rule as `passwordResetCode`. */
+export async function pendingFollowUpOwners(prospectId: string): Promise<string[]> {
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error("DATABASE_URL is required to read the follow-ups");
+  const sql = postgres(url, { prepare: false, max: 1 });
+  try {
+    const rows = await sql<{ name: string }[]>`
+      select u.name from follow_ups f join users u on u.id = f.assigned_user_id
+      where f.prospect_id = ${prospectId} and f.status = 'pending'`;
+    return rows.map((r) => r.name);
+  } finally {
+    await sql.end();
+  }
+}

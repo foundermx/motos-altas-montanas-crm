@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTransition } from "react";
 import { toast } from "sonner";
 
 import { useRouter } from "@/components/layout/navigation-progress";
+import { useDraftField } from "@/hooks/use-draft";
 import { OptionSelect } from "@/components/shared/option-select";
 import { SubmitButton } from "@/components/shared/submit-button";
 import { Button } from "@/components/ui/button";
@@ -25,16 +26,18 @@ type Props = {
   /** Leads to hand over; only sellers who cover all their branches are offered. */
   leads: { id: string; name: string; branchId: string; assignedUserId: string | null }[];
   assignees: AssigneeOption[];
+  /** Same key as the `useDraftOpen` that opens it; none when it can't come back after a refresh. */
+  draftKey?: string;
   onClose: () => void;
   onDone?: () => void;
 };
 
 /** "Asignar" for one lead, "Reasignar a…" for several. Mount it only while open. */
-export function AssignDialog({ leads, assignees, onClose, onDone }: Props) {
+export function AssignDialog({ leads, assignees, draftKey, onClose, onDone }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const current = leads.length === 1 ? (leads[0]?.assignedUserId ?? "") : "";
-  const [value, setValue] = useState(current);
+  const [value, setValue] = useDraftField(draftKey ?? null, "assignedUserId", current);
   const options = assignees.filter((a) =>
     leads.every((p) => a.tenantWide || a.branchId === p.branchId),
   );

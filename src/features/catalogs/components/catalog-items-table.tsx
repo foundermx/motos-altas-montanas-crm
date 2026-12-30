@@ -20,13 +20,14 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { CatalogType } from "@/db/schema/catalogs";
+import { useDraftDialog } from "@/hooks/use-draft";
 import type { ActionResult } from "@/lib/actions/action-result";
 
 import { reorderCatalogItems, setCatalogItemActive } from "../actions/catalog-item-actions";
 import { CATALOG_TYPE_USAGE_LABEL } from "../catalog-type-labels";
 import type { CatalogItemWithUsage } from "../queries/list-catalog-items-with-usage";
 
-import { CatalogItemFormDialog, type CatalogItemFormData } from "./catalog-item-form-dialog";
+import { CatalogItemFormDialog } from "./catalog-item-form-dialog";
 
 export function CatalogItemsTable({
   type,
@@ -40,8 +41,10 @@ export function CatalogItemsTable({
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [formOpen, setFormOpen] = useState(false);
-  const [editing, setEditing] = useState<CatalogItemFormData | null>(null);
+  // "new" or the id being edited: reopens after a refresh with what was typed (hooks/use-draft.tsx).
+  const draftKey = `catalog:${type}`;
+  const [target, setTarget] = useDraftDialog<string>(draftKey);
+  const editing = items.find((i) => i.id === target) ?? null;
   const [toggling, setToggling] = useState<CatalogItemWithUsage | null>(null);
 
   function run(fn: () => Promise<ActionResult<unknown>>, message: string) {
@@ -67,12 +70,7 @@ export function CatalogItemsTable({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-end">
-        <Button
-          onClick={() => {
-            setEditing(null);
-            setFormOpen(true);
-          }}
-        >
+        <Button onClick={() => setTarget("new")}>
           <Plus />
           Agregar
         </Button>
@@ -138,15 +136,7 @@ export function CatalogItemsTable({
                       size="icon-sm"
                       aria-label="Editar"
                       disabled={pending}
-                      onClick={() => {
-                        setEditing({
-                          id: item.id,
-                          label: item.label,
-                          color: item.color,
-                          stageId: item.stageId,
-                        });
-                        setFormOpen(true);
-                      }}
+                      onClick={() => setTarget(item.id)}
                     >
                       <Pencil />
                     </Button>
@@ -170,9 +160,10 @@ export function CatalogItemsTable({
 
       <CatalogItemFormDialog
         type={type}
-        open={formOpen}
-        onOpenChange={setFormOpen}
+        open={target === "new" || editing !== null}
+        onOpenChange={(o) => !o && setTarget(null)}
         item={editing}
+        draftKey={draftKey}
         stageOptions={stageOptions}
       />
       <ConfirmDialog

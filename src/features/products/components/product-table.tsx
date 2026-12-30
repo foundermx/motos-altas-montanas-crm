@@ -3,7 +3,6 @@
 import { LayoutGrid, Package, Plus, Rows3 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useState } from "react";
 
 import { useRouter } from "@/components/layout/navigation-progress";
 import { DataTableShell } from "@/components/shared/data-table-shell";
@@ -21,6 +20,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { useDraftOpen } from "@/hooks/use-draft";
 import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/utils/format";
 
@@ -72,7 +72,7 @@ export function ProductTable({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useDraftOpen("product:new");
   const { items, total, page, pageSize } = result;
   const table = canManage && view === "table";
 
@@ -228,6 +228,7 @@ export function ProductTable({
           onOpenChange={setCreating}
           currency={currency}
           brands={brands}
+          draftKey="product:new"
         />
       ) : null}
     </>

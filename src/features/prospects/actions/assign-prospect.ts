@@ -31,6 +31,7 @@ export async function assignProspects(input: unknown) {
           });
           revalidatePath("/prospects");
           revalidatePath("/pipeline");
+          revalidatePath("/free-prospects");
           if (leads.length === 1) revalidatePath(`/prospects/${leads[0]?.id}`);
         }
         return { changed: changing.length };

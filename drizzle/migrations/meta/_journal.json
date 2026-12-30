@@ -113,6 +113,20 @@
       "when": 1797742514837,
       "tag": "0015_phone_change_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798567030783,
+      "tag": "0016_push_subscriptions",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798605092650,
+      "tag": "0017_member_removed_at",
+      "breakpoints": true
     }
   ]
 }

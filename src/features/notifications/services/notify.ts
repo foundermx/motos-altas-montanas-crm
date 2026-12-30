@@ -1,12 +1,15 @@
 import "server-only";
 
 import { and, eq, inArray, lt, sql } from "drizzle-orm";
+import { after } from "next/server";
 
 import { db, type DbExecutor } from "@/db/client";
 import { memberships, type MembershipRole } from "@/db/schema/memberships";
 import { notifications } from "@/db/schema/notifications";
 import { ROLE_PERMISSIONS, type Permission } from "@/lib/permissions/permissions";
 import { ROLES } from "@/lib/permissions/roles";
+
+import { pushPublicKey, sendPush } from "./push";
 
 /** Known notification kinds (the column is free text so new kinds need no migration). */
 export type NotificationKind =
@@ -20,7 +23,9 @@ export type NotificationKind =
   | "phone_change_approved"
   | "phone_change_rejected"
   | "stale_lead"
-  | "follow_up_reminder";
+  | "leads_released"
+  | "follow_up_reminder"
+  | "follow_up_due_soon";
 
 export type NewNotification = {
   userId: string;
@@ -38,6 +43,7 @@ export type NewNotification = {
  * refreshed instead: new text, unread again, `createdAt = now`. A stable key therefore keeps one
  * notice per ongoing state (overdue follow-ups) and a second run on the same day changes nothing.
  * Returns the user id of each notification inserted or refreshed (one entry per row).
+ * Those rows also go out as push notifications once the response is sent (`sendPush`).
  */
 export async function notify(
   executor: DbExecutor,
@@ -74,7 +80,11 @@ export async function notify(
           setWhere: lt(notifications.createdAt, opts.refreshBefore),
         })
       : insert.onConflictDoNothing({ target })
-  ).returning({ userId: notifications.userId });
+  ).returning({ id: notifications.id, userId: notifications.userId });
+  if (written.length > 0 && pushPublicKey()) {
+    const ids = written.map((r) => r.id);
+    after(() => sendPush(ids));
+  }
   return written.map((r) => r.userId);
 }
 

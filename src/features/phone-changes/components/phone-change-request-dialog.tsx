@@ -21,6 +21,7 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/c
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { ActionError } from "@/lib/actions/action-result";
+import { useFormDraft } from "@/hooks/use-draft";
 import { applyFieldErrors } from "@/lib/forms/apply-field-errors";
 
 import { requestPhoneChange } from "../actions/request-phone-change";
@@ -33,10 +34,12 @@ type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   currentPhone: string;
+  /** Same key as the `useDraftOpen` that opens it: what was typed survives a refresh. */
+  draftKey: string;
 };
 
 /** A seller asks to replace the WhatsApp number they already captured. */
-export function PhoneChangeRequestDialog({ open, onOpenChange, currentPhone }: Props) {
+export function PhoneChangeRequestDialog({ open, onOpenChange, currentPhone, draftKey }: Props) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
@@ -47,13 +50,15 @@ export function PhoneChangeRequestDialog({ open, onOpenChange, currentPhone }: P
             supervisor o un administrador; te avisaremos cuando lo resuelvan.
           </DialogDescription>
         </DialogHeader>
-        {open ? <PhoneChangeRequestForm onDone={() => onOpenChange(false)} /> : null}
+        {open ? (
+          <PhoneChangeRequestForm draftKey={draftKey} onDone={() => onOpenChange(false)} />
+        ) : null}
       </DialogContent>
     </Dialog>
   );
 }
 
-function PhoneChangeRequestForm({ onDone }: { onDone: () => void }) {
+function PhoneChangeRequestForm({ draftKey, onDone }: { draftKey: string; onDone: () => void }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [serverError, setServerError] = useState<ActionError | null>(null);
@@ -62,6 +67,7 @@ function PhoneChangeRequestForm({ onDone }: { onDone: () => void }) {
     resolver: zodResolver(requestPhoneChangeFormSchema),
     defaultValues: { requestedPhone: "", reason: "" },
   });
+  const clearDraft = useFormDraft(form, draftKey);
 
   function onSubmit(values: RequestPhoneChangeFormValues) {
     setServerError(null);
@@ -74,6 +80,7 @@ function PhoneChangeRequestForm({ onDone }: { onDone: () => void }) {
         }
         return;
       }
+      clearDraft();
       toast.success("Solicitud enviada");
       onDone();
       router.refresh();

@@ -1,6 +1,7 @@
 import { getReminderCounts } from "@/features/follow-ups/queries/get-reminder-counts";
 import { countPendingPhoneChanges } from "@/features/phone-changes/queries/list-phone-changes";
 import { countPendingExceptions } from "@/features/prospect-exceptions/queries/list-exceptions";
+import { countUnassignedProspects } from "@/features/prospects/queries/count-unassigned-prospects";
 import { can } from "@/lib/permissions/can";
 import type { TenantContext } from "@/lib/tenant/types";
 
@@ -63,9 +64,20 @@ export async function AppSidebar({ ctx }: { ctx: TenantContext }) {
       label: pending === 1 ? "1 solicitud pendiente" : `${pending} solicitudes pendientes`,
     };
   }
+  // Open leads without a seller, waiting for someone to hand them out.
+  const free = can(ctx, "prospects:assign") ? await countUnassignedProspects(ctx) : 0;
+  const freeBadge: NavBadge | null =
+    free > 0
+      ? {
+          count: free,
+          tone: "default",
+          label: free === 1 ? "1 prospecto libre" : `${free} prospectos libres`,
+        }
+      : null;
   const badges: Record<string, NavBadge | null> = {
     "/follow-ups": reminderBadge,
     "/authorizations": authorizationsBadge,
+    "/free-prospects": freeBadge,
   };
 
   return (

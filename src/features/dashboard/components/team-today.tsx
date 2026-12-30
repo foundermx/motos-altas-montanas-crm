@@ -7,7 +7,6 @@ import { listBlockedSellers } from "@/features/prospect-exceptions/queries/list-
 import { countPendingPhoneChanges } from "@/features/phone-changes/queries/list-phone-changes";
 import { countPendingExceptions } from "@/features/prospect-exceptions/queries/list-exceptions";
 import { countUnassignedProspects } from "@/features/prospects/queries/count-unassigned-prospects";
-import { UNASSIGNED } from "@/features/prospects/schemas/prospect-filters-schema";
 import type { UserOption } from "@/features/users/queries/get-assignable-users";
 import { can } from "@/lib/permissions/can";
 import type { TenantContext } from "@/lib/tenant/types";
@@ -76,9 +75,9 @@ async function TeamAlerts({ ctx }: { ctx: TenantContext }) {
       {
         icon: UserX,
         count: unassigned,
-        text: unassigned === 1 ? "prospecto sin vendedor" : "prospectos sin vendedor",
+        text: unassigned === 1 ? "prospecto libre" : "prospectos libres",
         action: "Asignar",
-        href: `/prospects?assignedUserId=${UNASSIGNED}`,
+        href: "/free-prospects",
       },
       {
         icon: Lock,
@@ -92,7 +91,7 @@ async function TeamAlerts({ ctx }: { ctx: TenantContext }) {
   if (alerts.length === 0) {
     return (
       <p className="text-muted-foreground bg-card rounded-2xl border px-5 py-4">
-        Todo en orden: sin solicitudes, prospectos sin vendedor ni vendedores bloqueados.
+        Todo en orden: sin solicitudes, prospectos libres ni vendedores bloqueados.
       </p>
     );
   }
