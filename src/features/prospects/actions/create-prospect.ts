@@ -20,6 +20,9 @@ import {
   overdueMessage,
 } from "@/features/prospect-exceptions/services/creation-gate";
 import { blockedAssigneeAudit } from "@/features/prospect-exceptions/services/blocked-assignee";
+import { consumeDuplicateApproval } from "@/features/duplicate-requests/services/duplicate-gate";
+import { DUPLICATE_BLOCKED_MESSAGE } from "@/features/duplicate-requests/services/duplicate-rules";
+import { openDuplicateRequest } from "@/features/duplicate-requests/services/open-duplicate-request";
 import { assertAssignable } from "@/features/users/queries/get-assignable-users";
 import { recordActivity } from "@/lib/audit";
 import { runAction } from "@/lib/actions/run-action";
@@ -33,7 +36,11 @@ import { tenantTimeZone } from "@/lib/utils/time-zone";
 
 import { createProspectSchema, type CreateProspectInput } from "../schemas/prospect-schema";
 import { allocateProspectFolio } from "../services/allocate-folio";
-import { assertNoDuplicateProspect, homonymLabel } from "../services/assert-no-duplicates";
+import {
+  assertNoDuplicateProspect,
+  describeMatch,
+  homonymLabel,
+} from "../services/assert-no-duplicates";
 import { CANCELLED_CATEGORY } from "../services/cancel-rules";
 import { conversionBlocker, CONVERTED_CATEGORY } from "../services/convert-rules";
 import { commercialColumns } from "../services/prospect-fields";
@@ -152,14 +159,17 @@ export async function createProspect(input: unknown) {
         const label = fullName(input.firstName, input.lastName);
         const phoneNormalized = normalizePhone(input.phone);
 
-        const prospect = await db.transaction(async (tx) => {
-          const homonyms = await assertNoDuplicateProspect(tx, ctx, {
+        const outcome = await db.transaction(async (tx) => {
+          const { homonyms, phoneGate } = await assertNoDuplicateProspect(tx, ctx, {
             phone: input.phone,
             phoneNormalized,
             firstName: input.firstName,
             lastName: input.lastName ?? null,
             confirmDuplicateName: input.confirmDuplicateName,
+            agreement: { assigneeUserId: assignedUserId, confirmed: input.confirmPhoneAgreement },
           });
+          // Another seller's client and no agreement yet: nothing written, the request is opened below.
+          if (phoneGate.kind === "blocked") return { blocked: phoneGate.match };
           const folio = await allocateProspectFolio(tx, ctx.tenantId);
 
           const [row] = await tx
@@ -191,6 +201,10 @@ export async function createProspect(input: unknown) {
           if (gate.kind === "exception") {
             const consumed = await consumeException(tx, ctx, gate.exceptionId, row.id);
             if (!consumed) throw AppError.businessRule(overdueMessage(gate.overdue));
+          }
+          if (phoneGate.kind === "approved") {
+            const consumed = await consumeDuplicateApproval(tx, ctx, phoneGate.requestId, row.id);
+            if (!consumed) throw AppError.businessRule(DUPLICATE_BLOCKED_MESSAGE);
           }
 
           await recordActivity(tx, {
@@ -226,6 +240,16 @@ export async function createProspect(input: unknown) {
               ...(gate.kind === "exception"
                 ? { exceptionId: gate.exceptionId, overdueCount: gate.overdue }
                 : {}),
+              ...(phoneGate.kind === "approved" || phoneGate.kind === "can_agree"
+                ? {
+                    phoneAgreement: {
+                      duplicateOfProspectId: phoneGate.match.id,
+                      duplicateOfFolio: phoneGate.match.folio,
+                      requestId: phoneGate.kind === "approved" ? phoneGate.requestId : null,
+                      agreedBy: phoneGate.kind === "can_agree" ? ctx.userId : null,
+                    },
+                  }
+                : {}),
             },
           });
 
@@ -258,8 +282,26 @@ export async function createProspect(input: unknown) {
               },
             });
           }
-          return row;
+          return { row };
         });
+
+        if (outcome.blocked) {
+          await openDuplicateRequest(ctx, {
+            match: outcome.blocked,
+            phone: input.phone,
+            phoneNormalized: phoneNormalized ?? "",
+            branchId,
+            branchName: branch.name,
+          });
+          revalidatePath("/authorizations");
+          throw AppError.businessRule(DUPLICATE_BLOCKED_MESSAGE, {
+            phone: [
+              `Ya lo atiende otro vendedor (${describeMatch(ctx, outcome.blocked)}). Avisamos a los gerentes; podrás registrarlo cuando lleguen a un acuerdo.`,
+            ],
+          });
+        }
+        const prospect = outcome.row;
+        if (!prospect) throw new Error("create returned no row");
 
         revalidatePath("/prospects");
         revalidatePath("/pipeline");

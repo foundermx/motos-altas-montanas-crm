@@ -4,6 +4,7 @@ import { Suspense, type ReactNode } from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { listBlockedSellers } from "@/features/prospect-exceptions/queries/list-blocked-sellers";
+import { countPendingDuplicateRequests } from "@/features/duplicate-requests/queries/list-duplicate-requests";
 import { countPendingPhoneChanges } from "@/features/phone-changes/queries/list-phone-changes";
 import { countPendingExceptions } from "@/features/prospect-exceptions/queries/list-exceptions";
 import { countUnassignedProspects } from "@/features/prospects/queries/count-unassigned-prospects";
@@ -56,13 +57,15 @@ async function TeamPerformance({
 
 async function TeamAlerts({ ctx }: { ctx: TenantContext }) {
   const canAuthorize = can(ctx, "prospects:authorize_exception");
-  const [pendingExceptions, pendingPhoneChanges, blockedSellers, unassigned] = await Promise.all([
-    canAuthorize ? countPendingExceptions(ctx) : 0,
-    can(ctx, "users:approve_phone_change") ? countPendingPhoneChanges(ctx) : 0,
-    canAuthorize ? listBlockedSellers(ctx) : [],
-    can(ctx, "prospects:assign") ? countUnassignedProspects(ctx) : 0,
-  ]);
-  const pending = pendingExceptions + pendingPhoneChanges;
+  const [pendingExceptions, pendingDuplicates, pendingPhoneChanges, blockedSellers, unassigned] =
+    await Promise.all([
+      canAuthorize ? countPendingExceptions(ctx) : 0,
+      canAuthorize ? countPendingDuplicateRequests(ctx) : 0,
+      can(ctx, "users:approve_phone_change") ? countPendingPhoneChanges(ctx) : 0,
+      canAuthorize ? listBlockedSellers(ctx) : [],
+      can(ctx, "prospects:assign") ? countUnassignedProspects(ctx) : 0,
+    ]);
+  const pending = pendingExceptions + pendingDuplicates + pendingPhoneChanges;
   const blocked = blockedSellers.length;
   const alerts: { icon: LucideIcon; count: number; text: string; action: string; href: string }[] =
     [

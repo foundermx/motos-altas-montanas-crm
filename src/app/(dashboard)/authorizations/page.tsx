@@ -3,6 +3,8 @@ import { forbidden } from "next/navigation";
 
 import { AppHeader } from "@/components/layout/app-header";
 import { PageHeader } from "@/components/shared/page-header";
+import { DuplicateRequestsTable } from "@/features/duplicate-requests/components/duplicate-requests-table";
+import { listDuplicateRequests } from "@/features/duplicate-requests/queries/list-duplicate-requests";
 import { PhoneChangesTable } from "@/features/phone-changes/components/phone-changes-table";
 import { listPhoneChanges } from "@/features/phone-changes/queries/list-phone-changes";
 import { BlockedSellers } from "@/features/prospect-exceptions/components/blocked-sellers";
@@ -22,9 +24,10 @@ export default async function AuthorizationsPage() {
   if (!can(ctx, "prospects:authorize_exception")) forbidden();
 
   const canPhoneChanges = can(ctx, "users:approve_phone_change");
-  const [sellers, rows, phoneChanges] = await Promise.all([
+  const [sellers, rows, duplicates, phoneChanges] = await Promise.all([
     listBlockedSellers(ctx),
     listProspectExceptions(ctx),
+    listDuplicateRequests(ctx),
     canPhoneChanges ? listPhoneChanges(ctx) : [],
   ]);
   const pending = rows.filter((r) => r.status === "pending");
@@ -43,6 +46,24 @@ export default async function AuthorizationsPage() {
         </Section>
         <Section id="history-title" title="Historial">
           <ExceptionHistory items={history} now={new Date()} />
+        </Section>
+        <Section
+          id="duplicates-title"
+          title="Clientes repetidos"
+          count={duplicates.filter((r) => r.status === "pending").length}
+        >
+          <p className="text-muted-foreground -mt-1 px-5">
+            Un vendedor intentó registrar un cliente que ya atiende otro vendedor. Cuando lo hablen,
+            el gerente de la sucursal del cliente original, el Director o el Supervisor presiona
+            «Llegamos a un acuerdo» y el vendedor ya puede registrarlo. El lead original no cambia.
+          </p>
+          <DuplicateRequestsTable
+            rows={duplicates.map((r) => ({
+              ...r,
+              createdAt: r.createdAt.toISOString(),
+              decidedAt: r.decidedAt?.toISOString() ?? null,
+            }))}
+          />
         </Section>
         {canPhoneChanges ? (
           <Section

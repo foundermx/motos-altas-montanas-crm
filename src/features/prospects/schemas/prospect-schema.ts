@@ -187,6 +187,8 @@ export const createProspectSchema = prospectFieldsSchema
     /** Required when the initial stage is past Nuevo (`needsFirstInteraction`). */
     firstInteractionTypeId: optionalUuid,
     firstInteractionOutcomeId: optionalUuid,
+    /** An authorizer pressed «Llegamos a un acuerdo» for a phone that is another seller's lead. */
+    confirmPhoneAgreement: z.boolean().default(false),
   })
   .superRefine(refineCommercial)
   .transform(applyForcedTemperature);
@@ -212,6 +214,8 @@ export const checkProspectDuplicatesSchema = z.object({
   lastName: z.string().trim().max(80).optional().default(""),
   /** Prospect being edited (excluded from the matches). */
   excludeId: uuidSchema.optional(),
+  /** Who the new lead is for (a repeated phone of their own lead is a plain block). */
+  assignedUserId: optionalUserId,
 });
 export type CheckProspectDuplicatesInput = z.infer<typeof checkProspectDuplicatesSchema>;
 

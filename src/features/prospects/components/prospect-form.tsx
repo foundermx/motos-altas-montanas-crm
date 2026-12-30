@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Handshake } from "lucide-react";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
@@ -28,6 +29,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { ActionError } from "@/lib/actions/action-result";
 import { applyFieldErrors } from "@/lib/forms/apply-field-errors";
 import { cn } from "@/lib/utils";
+import { normalizePhone } from "@/lib/utils/phone";
 
 import type {
   CreditStatus,
@@ -36,7 +38,10 @@ import type {
   PaymentMethod,
 } from "@/db/schema/prospects";
 
-import { checkProspectDuplicates } from "../actions/check-prospect-duplicates";
+import {
+  checkProspectDuplicates,
+  type PhoneDuplicateStatus,
+} from "../actions/check-prospect-duplicates";
 import { createProspect } from "../actions/create-prospect";
 import { updateProspect } from "../actions/update-prospect";
 import {
@@ -162,7 +167,12 @@ export function ProspectForm({
   const [serverError, setServerError] = useState<ActionError | null>(null);
   const temperatureLabels = useTemperatureLabels();
   /** Phone already registered (immediate check on blur; the server re-checks on save). */
-  const [phoneDuplicate, setPhoneDuplicate] = useState<string | null>(null);
+  const [phoneDuplicate, setPhoneDuplicate] = useState<{
+    label: string;
+    status: PhoneDuplicateStatus;
+  } | null>(null);
+  /** An authorizer pressed «Llegamos a un acuerdo» for another seller's client. */
+  const [phoneAgreed, setPhoneAgreed] = useState(false);
   /** Prospects with the same name: a warning the user may override. */
   const [nameMatches, setNameMatches] = useState<string[]>([]);
   const [nameConfirmed, setNameConfirmed] = useState(false);
@@ -284,9 +294,22 @@ export function ProspectForm({
         firstName,
         lastName,
         excludeId: initial?.id,
+        assignedUserId: form.getValues("assignedUserId") || undefined,
       });
       if (result.status !== "success") return;
-      setPhoneDuplicate(result.data.phone);
+      // Editing without touching the phone: legacy or agreed duplicates stay editable.
+      const phoneKept =
+        mode === "edit" && normalizePhone(phone) === normalizePhone(initial?.phone ?? "");
+      const nextPhone =
+        result.data.phone && result.data.phoneStatus && !phoneKept
+          ? { label: result.data.phone, status: result.data.phoneStatus }
+          : null;
+      setPhoneDuplicate((prev) => {
+        if (prev?.label !== nextPhone?.label || prev?.status !== nextPhone?.status) {
+          setPhoneAgreed(false);
+        }
+        return nextPhone;
+      });
       // In edit mode the current name is not a "new" duplicate unless it was renamed.
       const renamed =
         mode === "create" ||
@@ -307,7 +330,7 @@ export function ProspectForm({
       const result =
         mode === "edit" && initial?.id
           ? await updateProspect({ ...payload, id: initial.id })
-          : await createProspect(payload);
+          : await createProspect({ ...payload, confirmPhoneAgreement: phoneAgreed });
       if (result.status === "error") {
         setErrorTick((t) => t + 1);
         if (result.error.code === "CONFLICT" && result.error.fieldErrors?.firstName) {
@@ -315,6 +338,13 @@ export function ProspectForm({
           setNameMatches(result.error.fieldErrors.firstName);
           return;
         }
+        if (result.error.code === "CONFLICT" && result.error.fieldErrors?.phone) {
+          // Another seller's client and the actor may agree: the check shows the button.
+          checkDuplicates();
+          return;
+        }
+        // Blocked: the managers were just told; the check now reads "pending".
+        if (result.error.fieldErrors?.phone) checkDuplicates();
         applyFieldErrors(form.setError, result.error);
         if (!result.error.fieldErrors || Object.keys(result.error.fieldErrors).length === 0) {
           setServerError(result.error);
@@ -399,7 +429,12 @@ export function ProspectForm({
                     id="p-phone"
                     {...field}
                     inputMode="tel"
-                    aria-invalid={fieldState.invalid || Boolean(phoneDuplicate)}
+                    aria-invalid={
+                      fieldState.invalid ||
+                      (Boolean(phoneDuplicate) &&
+                        phoneDuplicate?.status !== "approved" &&
+                        !(phoneDuplicate?.status === "can_agree" && phoneAgreed))
+                    }
                     onBlur={() => {
                       field.onBlur();
                       checkDuplicates();
@@ -408,7 +443,7 @@ export function ProspectForm({
                   {fieldState.error ? (
                     <FieldError>{fieldState.error.message}</FieldError>
                   ) : phoneDuplicate ? (
-                    <FieldError>Este teléfono ya está registrado: {phoneDuplicate}</FieldError>
+                    <PhoneDuplicateNotice duplicate={phoneDuplicate} agreed={phoneAgreed} />
                   ) : null}
                 </Field>
               )}
@@ -604,6 +639,26 @@ export function ProspectForm({
             ) : null}
           </FieldGroup>
         </FieldSet>
+      ) : null}
+
+      {phoneDuplicate?.status === "can_agree" && !phoneAgreed ? (
+        <Alert>
+          <AlertTitle>Este cliente ya lo atiende otro vendedor</AlertTitle>
+          <AlertDescription>
+            <p>{phoneDuplicate.label}</p>
+            <p>Si ya lo hablaron, puedes registrarlo. El lead original no cambia.</p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mt-1"
+              onClick={() => setPhoneAgreed(true)}
+            >
+              <Handshake />
+              Llegamos a un acuerdo
+            </Button>
+          </AlertDescription>
+        </Alert>
       ) : null}
 
       {nameMatches.length > 0 && !nameConfirmed ? (
@@ -896,10 +951,53 @@ export function ProspectForm({
         >
           Cancelar
         </Button>
-        <SubmitButton pending={pending} disabled={nameMatches.length > 0 && !nameConfirmed}>
+        <SubmitButton
+          pending={pending}
+          disabled={
+            (nameMatches.length > 0 && !nameConfirmed) ||
+            (phoneDuplicate?.status === "can_agree" && !phoneAgreed)
+          }
+        >
           {mode === "edit" ? "Guardar cambios" : "Crear prospecto"}
         </SubmitButton>
       </div>
     </form>
+  );
+}
+
+/** What a repeated phone means, under the field (see `PhoneDuplicateStatus`). */
+function PhoneDuplicateNotice({
+  duplicate,
+  agreed,
+}: {
+  duplicate: { label: string; status: PhoneDuplicateStatus };
+  agreed: boolean;
+}) {
+  const { label, status } = duplicate;
+  if (status === "approved") {
+    return (
+      <FieldDescription className="text-foreground font-medium">
+        Los gerentes llegaron a un acuerdo: ya puedes registrar este cliente.
+      </FieldDescription>
+    );
+  }
+  if (status === "can_agree" && agreed) {
+    return (
+      <FieldDescription className="text-foreground font-medium">
+        Se registrará por acuerdo ({label}).
+      </FieldDescription>
+    );
+  }
+  if (status === "taken") return <FieldError>Este teléfono ya está registrado: {label}</FieldError>;
+  if (status === "can_agree") {
+    return <FieldError>Este cliente ya lo atiende otro vendedor: {label}</FieldError>;
+  }
+  return (
+    <FieldError>
+      Este cliente ya lo atiende otro vendedor ({label}).{" "}
+      {status === "pending"
+        ? "Ya avisamos a los gerentes; podrás registrarlo cuando lleguen a un acuerdo."
+        : "Al guardar avisaremos a los gerentes para que lleguen a un acuerdo."}
+    </FieldError>
   );
 }

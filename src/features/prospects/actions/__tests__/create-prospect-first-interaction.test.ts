@@ -79,7 +79,7 @@ vi.mock("@/features/users/queries/get-assignable-users", () => ({
   assertAssignable: async (_ctx: unknown, uid: string) => ({ id: uid, name: "Vendedor" }),
 }));
 vi.mock("@/features/prospects/services/assert-no-duplicates", () => ({
-  assertNoDuplicateProspect: async () => h.homonyms,
+  assertNoDuplicateProspect: async () => ({ homonyms: h.homonyms, phoneGate: { kind: "none" } }),
   homonymLabel: () => "#7 Ana Prueba",
 }));
 vi.mock("@/features/prospects/services/allocate-folio", () => ({

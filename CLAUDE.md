@@ -96,7 +96,7 @@ cantidad en `prospect_products` — varias solo de contado, reglas en `services/
 cold|warm|hot con reglas en `features/prospects/services/temperature.ts` (financiado sin aprobar ⇒ cold; aprobado ⇒ al menos warm; hot = warm + enganche);
 `payment_instrument` card|cash (financiado ⇒ tarjeta); `phone_normalized` para duplicados
 tenant-wide; soft delete `deleted_at` + `deletion_reason` manual|inactivity), `interactions`, `follow_ups` (pending|completed|cancelled),
-`prospect_creation_exceptions` (vendedor con vencidos pide 1 alta; admin/supervisor o el gerente de su sucursal autoriza), `notifications` (in-app, campana; también salen como Web Push a los dispositivos de `push_subscriptions` vía
+`prospect_creation_exceptions` (vendedor con vencidos pide 1 alta; admin/supervisor o el gerente de su sucursal autoriza), `prospect_duplicate_requests` (teléfono que ya es lead de OTRO vendedor ⇒ el alta se frena, avisa a gerentes de ambas sucursales + admin/supervisor y pasa una vez con «Llegamos a un acuerdo» del gerente de la sucursal del lead original o admin/supervisor; `features/duplicate-requests`), `notifications` (in-app, campana; también salen como Web Push a los dispositivos de `push_subscriptions` vía
 `services/push.ts` + `public/sw.js`, llaves `VAPID_*`; cada aviso lleva en `href` la pantalla exacta de lo que avisa —
 el lead, la agenda filtrada, la sección de Autorizaciones— y, si la sesión ya se cerró, el login regresa ahí con `?next=`
 (`lib/auth/next-path.ts`); recordatorio de cada seguimiento minutos antes de su hora con el schedule de 15 min

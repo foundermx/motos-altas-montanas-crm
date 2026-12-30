@@ -10,7 +10,7 @@ import {
 } from "./helpers";
 
 test.describe("requerimientos del cliente (parte 1)", () => {
-  test("un teléfono ya registrado no se puede volver a dar de alta en ninguna sucursal", async ({
+  test("un teléfono de otro vendedor no se registra hasta que los gerentes llegan a un acuerdo", async ({
     page,
   }) => {
     const phone = uniquePhone();
@@ -24,17 +24,36 @@ test.describe("requerimientos del cliente (parte 1)", () => {
     await page.context().clearCookies();
     await login(page, USERS.branchManagerNorte);
     await page.goto("/prospects/new");
-    await fillProspectForm(page, {
-      firstName: `E2E${uniqueSuffix()}`,
-      phone: `+52 ${phone.slice(0, 3)} ${phone.slice(3, 6)} ${phone.slice(6)}`,
-    });
-    // Immediate check on blur…
-    await expect(page.getByText(/Este teléfono ya está registrado/)).toBeVisible();
-    // …and the server refuses it on save.
+    const firstName = `E2E${uniqueSuffix()}`;
+    const otherFormat = `+52 ${phone.slice(0, 3)} ${phone.slice(3, 6)} ${phone.slice(6)}`;
+    await fillProspectForm(page, { firstName, phone: otherFormat });
+    // Immediate check on blur, without the other branch's details…
+    await expect(
+      page.getByText(/Este cliente ya lo atiende otro vendedor \(en otra sucursal\)/),
+    ).toBeVisible();
+    // …and the server refuses it on save, telling the managers.
     await page.getByRole("button", { name: "Crear prospecto" }).click();
-    await expect(page.getByText(/Ya registrado: en otra sucursal/)).toBeVisible();
-    await expect(page.getByText(/Ya registrado: #\d+/)).toHaveCount(0);
+    await expect(page.getByText(/Avisamos a los gerentes/)).toBeVisible();
+    await expect(page.getByText(/otro vendedor \(#\d+/)).toHaveCount(0);
     await expect(page).toHaveURL(/\/prospects\/new$/);
+
+    // The manager of the client's branch agrees.
+    await page.context().clearCookies();
+    await login(page, USERS.branchManagerCentro);
+    await page.goto("/authorizations");
+    // The phone is stored normalized (digits), however it was typed.
+    const request = page.getByRole("row").filter({ hasText: `Tel. ${phone}` });
+    await request.getByRole("button", { name: "Llegamos a un acuerdo" }).click();
+    await expect(request.getByText("Acuerdo", { exact: true })).toBeVisible();
+
+    // Now it goes through, once.
+    await page.context().clearCookies();
+    await login(page, USERS.branchManagerNorte);
+    await page.goto("/prospects/new");
+    await fillProspectForm(page, { firstName, phone: otherFormat });
+    await expect(page.getByText(/Los gerentes llegaron a un acuerdo/)).toBeVisible();
+    await page.getByRole("button", { name: "Crear prospecto" }).click();
+    await page.waitForURL(/\/prospects\/[0-9a-f-]{36}$/);
   });
 
   test("vendedor con seguimientos vencidos queda bloqueado hasta que lo autorizan", async ({
