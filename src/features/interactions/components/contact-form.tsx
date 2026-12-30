@@ -58,6 +58,8 @@ type Props = {
   /** Same key as the dialog's `useDraftDialog`: what was typed survives a refresh. */
   draftKey: string;
   onDone: () => void;
+  /** Type to start with, e.g. the call type after tapping "Llamar" (a follow-up's own type wins). */
+  defaultTypeId?: string;
 } & (
   | { prospectId: string; /** ISO: start of the alta day. */ earliestAt: string; followUp?: never }
   | {
@@ -72,7 +74,7 @@ type Props = {
  * fields, the note is required), and schedules the next step in the same save.
  */
 export function ContactForm(props: Props) {
-  const { stageId, draftKey, onDone, followUp } = props;
+  const { stageId, draftKey, onDone, followUp, defaultTypeId } = props;
   const router = useRouter();
   const { types, outcomes, stages, timeZone } = useContactCatalog();
   const [pending, startTransition] = useTransition();
@@ -81,7 +83,7 @@ export function ContactForm(props: Props) {
   const [typeId, setTypeId] = useDraftField(
     draftKey,
     "typeId",
-    followUp?.typeId ?? (types.length === 1 ? (types[0]?.id ?? "") : ""),
+    followUp?.typeId ?? defaultTypeId ?? (types.length === 1 ? (types[0]?.id ?? "") : ""),
   );
   const [outcomeId, setOutcomeId] = useDraftField(draftKey, "outcomeId", "");
   /** "Mover a <etapa>" starts checked whenever the chosen outcome offers a stage. */
