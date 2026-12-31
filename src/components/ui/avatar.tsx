@@ -15,8 +15,11 @@ function Avatar({
     <AvatarPrimitive.Root
       data-slot="avatar"
       data-size={size}
+      // No `mix-blend` on the ring (shadcn ships one): over the fixed glass light every blended
+      // avatar is its own GPU layer, and inside a card with superellipse corners each layer gets a
+      // card-sized mask. 50 rows of Actividad ran Chrome out of tile memory and the page went blank.
       className={cn(
-        "group/avatar after:border-border relative flex size-8 shrink-0 rounded-full select-none after:absolute after:inset-0 after:rounded-full after:border after:mix-blend-darken data-[size=lg]:size-10 data-[size=sm]:size-6 dark:after:mix-blend-lighten",
+        "group/avatar after:border-border relative flex size-8 shrink-0 rounded-full select-none after:absolute after:inset-0 after:rounded-full after:border data-[size=lg]:size-10 data-[size=sm]:size-6",
         className,
       )}
       {...props}
